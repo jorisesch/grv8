@@ -4,6 +4,8 @@ A groovebox for EDM, built on SuperCollider. Songs are made of parts (intro, bui
 fill, outro…) that you edit on a step grid or as live code and chain into a song. It runs in
 the browser, as an iPad and Mac app, and with a Novation Launchkey MK4.
 
+**Play it now: [www.esch.nyc/grv8](https://www.esch.nyc/grv8/)** (works offline after the first visit).
+
 ## Run it
 
 ```sh
