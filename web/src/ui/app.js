@@ -844,15 +844,7 @@ export class App {
     this.overlay.classList.add('gone');
     // the overlay keeps catching taps for a moment: on touch screens the tap that starts the engine
     // is followed by a click, which must not press whatever lies underneath
-    setTimeout(() => {
-      this.overlay.classList.add('off');
-      // the first press after the engine starts, of anything, ends the play button's pulse
-      const calm = () => {
-        this.playBtn.classList.remove('beckon');
-        for (const ev of ['pointerdown', 'keydown']) window.removeEventListener(ev, calm, true);
-      };
-      for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, calm, true);
-    }, 450);
+    setTimeout(() => this.overlay.classList.add('off'), 450);
     this.powered = true;
     // MIDI controllers (Chrome asks once for permission; the Mac and iPad apps use CoreMIDI)
     this.midi.start().catch((e) => console.warn('MIDI unavailable', e));
