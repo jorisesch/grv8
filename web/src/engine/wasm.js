@@ -1,0 +1,91 @@
+// scsynth compiled to WebAssembly, running in an AudioWorklet in this page
+// (SuperSonic, https://github.com/samaaron/supersonic).
+
+import { BaseEngine } from './engine.js';
+import { wallNtp } from './osc.js';
+import { SAMPLE_BUF } from './samples.js';
+import { unlockAudio } from './unlock.js';
+
+const vendor = (p) => new URL(`vendor/${p}`, document.baseURI).href;
+
+export class WasmEngine extends BaseEngine {
+  constructor() {
+    super();
+    this.id = 'wasm';
+    this.label = 'WASM';
+    this.latency = 0.1;
+    this.sonic = null;
+    this.analyser = null;
+  }
+
+  async boot(master) {
+    this.setStatus('booting');
+    try {
+      const { SuperSonic } = await import(/* @vite-ignore */ vendor('supersonic/supersonic.js'));
+      this.sonic = new SuperSonic({
+        workerBaseURL: vendor('supersonic/workers/'),
+        coreBaseURL: vendor('supersonic-core/'),
+        baseURL: vendor('supersonic/'),
+        // Our own context, created inside the first tap so iOS lets it play.
+        audioContext: unlockAudio(),
+        scsynthOptions: { numOutputBusChannels: 2, numAudioBusChannels: 128, realTimeMemorySize: 16384 },
+      });
+      this.sonic.on('in', (msg) => this.onReply(msg));
+      // 'setup' fires on first boot and whenever a recovery brings back a
+      // fresh engine, so the node tree is rebuilt in both cases.
+      this.masterValues = master;
+      this.sonic.on('setup', () => this.setupGraph(this.masterValues));
+      await this.sonic.init();
+      await this.sonic.clock?.settled?.();
+      const ctx = this.sonic.audioContext;
+      this.analyser = ctx.createAnalyser();
+      this.analyser.fftSize = 2048;
+      this.analyser.smoothingTimeConstant = 0.6;
+      this.sonic.node.connect(this.analyser);
+      this.setStatus('ready');
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && this.sonic) this.sonic.recover().catch(() => {});
+      });
+    } catch (e) {
+      console.error(e);
+      this.setStatus('error', e.message ?? String(e));
+      throw e;
+    }
+  }
+
+  onReply(msg) {
+    if (Array.isArray(msg) && msg[0] === '/status.reply') {
+      this.stats = { synths: msg[3], cpu: msg[5], peak: msg[6] };
+    }
+    if (Array.isArray(msg) && msg[0] === '/fail') console.warn('scsynth:', msg.slice(1).join(' '));
+  }
+
+  now() { return this.sonic?.clock?.now?.() || wallNtp(); }
+
+  sendRaw(bytes) { this.sonic?.sendOSC(bytes); }
+
+  setMaster(values) {
+    this.masterValues = { ...this.masterValues, ...values };
+    super.setMaster(values);
+  }
+
+  async loadDefs(defs) {
+    for (const d of defs) await this.sonic.loadSynthDef(d.bytes);
+  }
+
+  async sync() { await this.sonic.sync(); }
+
+  async loadSamples(samples) {
+    for (const [i, s] of samples.entries()) await this.sonic.loadSample(SAMPLE_BUF + i, s.bytes.slice().buffer);
+  }
+
+  async resume() { await this.sonic?.audioContext?.resume(); }
+
+  async shutdown() {
+    try { await this.sonic?.shutdown(); } catch { /* already gone */ }
+    this.sonic = null;
+    this.analyser = null;
+    this.setStatus('off');
+  }
+}
+

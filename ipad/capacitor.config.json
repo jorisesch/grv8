@@ -1,0 +1,10 @@
+{
+  "appId": "local.grv8.groovebox",
+  "appName": "GRV-8",
+  "webDir": "../web/dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b0b0c",
+    "scrollEnabled": false
+  }
+}

@@ -1,0 +1,399 @@
+// The sequencer runs in the page and schedules ahead: every tick it sends
+// timestamped OSC bundles for the steps due in the next `engine.latency`
+// seconds, so timing is kept by the engine's clock, not by JS timers.
+
+import { FX_PARAMS, MACHINES } from '../model/machines.js';
+import { applyLfos, lfoSlots } from '../model/lfo.js';
+import { fillParts, stepAt, trackLen } from '../model/project.js';
+import { GenHistory, evolve, genOf } from '../model/gen.js';
+import { mixBpm, planMix, shapeTrack } from '../model/dj.js';
+import { BUS, GROUP_VOICES, lfoBus } from '../engine/engine.js';
+import { f } from '../engine/osc.js';
+
+const midicps = (n) => 440 * 2 ** ((n - 69) / 12);
+
+// A worker's timer keeps ticking when the tab is in the background.
+function makeTicker(ms, fn) {
+  const src = `setInterval(() => postMessage(0), ${ms});`;
+  const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  w.onmessage = fn;
+  return w;
+}
+
+export function stepDuration(bpm) { return 60 / bpm / 4; }
+
+const MIX_KEYS = ['amp', 'pan', 'revSend', 'dlySend', 'transpose', ...FX_PARAMS.map((s) => s.key)];
+
+/**
+ * OSC /s_new messages for one step of one track.
+ * ctx (optional): pos = position in steps for the LFOs, seed = track number,
+ * from = the note a tied note slides from, lenScale = shorter notes for retrigs.
+ */
+export function voiceMessages(track, step, stepDur, ctx = {}) {
+  const m = MACHINES[track.machine];
+  const locks = step.locks ?? {};
+  // ctx.buses: { control: bus } for LFOs running in the engine; those controls read the bus
+  // unless this step locks them. Other LFOs are sampled here, at the note's start.
+  const buses = ctx.buses ?? {};
+  const moved = ctx.pos != null ? applyLfos(track, ctx.pos, ctx.seed ?? 0, buses) : track;
+  const mix = { ...moved.mix, ...pick(locks, MIX_KEYS) };
+  const params = { ...moved.params, ...pick(locks, m.params.map((p) => p.key)) };
+  const val = (k, v) => (buses[k] != null && locks[k] == null ? `c${buses[k]}` : f(v));
+  const args = [
+    'out', m.kind === 'drum' ? BUS.drums : BUS.music,
+    'rev', BUS.rev, 'dly', BUS.dly, 'key', BUS.key, 'keyAmt', f(m.key ? 1 : 0),
+    'amp', f(mix.amp * (step.vel ?? 0.8)), 'pan', val('pan', Math.max(-1, Math.min(1, mix.pan))),
+    'revSend', val('revSend', mix.revSend), 'dlySend', val('dlySend', mix.dlySend),
+    ...Object.entries(params).flatMap(([k, v]) => [k, val(k, v)]),
+  ];
+  // Insert effects only travel when they are in use.
+  for (const s of FX_PARAMS) if (buses[s.key] != null || (mix[s.key] != null && mix[s.key] !== s.def)) args.push(s.key, val(s.key, mix[s.key]));
+  if (m.pitched || m.sustained) args.push('sus', f(Math.max(0.02, (step.len ?? 1) * stepDur * 0.92 * (ctx.lenScale ?? 1))));
+  if (m.accent) args.push('acc', f((step.vel ?? 0.8) >= 1 ? 1 : 0));
+  if (m.glide && ctx.from != null) args.push('from', f(midicps(ctx.from + Math.round(mix.transpose ?? 0))));
+  if (!m.pitched) return [['/s_new', m.def, -1, 0, GROUP_VOICES, ...args]];
+  const notes = step.notes?.length ? step.notes : [track.baseNote];
+  const gain = notes.length > 1 ? 1 / Math.sqrt(notes.length) : 1;
+  return notes.map((n) => ['/s_new', m.def, -1, 0, GROUP_VOICES, ...args,
+    'freq', f(midicps(n + Math.round(mix.transpose ?? 0))), 'amp', f(mix.amp * (step.vel ?? 0.8) * gain)]);
+}
+
+function pick(obj, keys) {
+  const out = {};
+  for (const k of keys) if (obj[k] != null) out[k] = obj[k];
+  return out;
+}
+
+export class Sequencer extends EventTarget {
+  constructor(store) {
+    super();
+    this.store = store; // { project, engine }
+    this.playing = false;
+    this.partId = store.project.parts[0]?.id;
+    this.queued = null;
+    this.queuedSong = null; // song chain entry the queued part starts, when one was picked
+    this.songMode = false;
+    this.songIndex = 0;
+    this.songRepeat = 0;
+    this.fillHeld = false;
+    this.fillUntil = 0;    // FILL tapped: the fill runs until this.pos reaches this step
+    this.stepIndex = 0;
+    this.nextTime = 0;
+    this.pos = 0;          // steps since play, the LFO clock
+    this.fillIndex = 0;    // which of the project's fill parts FILL plays
+    this.roll = null;      // { track } while ROLL is held
+    this.rec = null;       // { track, values, until }: knob moves being recorded
+    this.genHistory = new GenHistory(); // earlier versions of tracks that evolve (G)
+    this.tied = [];        // per track: { note, until } of the last note, for slides
+    // DJ mode (see model/dj.js): { on(), next() -> project, started(plan), handover(project, plan) }
+    this.dj = null;
+    this.mix = null;       // while a song mixes into the next: { plan, b, step, tied }
+    this.ticker = makeTicker(20, () => this.tick());
+  }
+
+  get project() { return this.store.project; }
+  get engine() { return this.store.engine; }
+  part(id = this.partId) { return this.project.parts.find((p) => p.id === id); }
+
+  /** The tempo now: the project's, or the glide while DJ mode mixes two songs. */
+  tempo() { return this.mix ? mixBpm(this.mix.plan, this.mix.step / 16) : this.project.bpm; }
+
+  emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+
+  play() {
+    if (!this.engine?.ready) return false;
+    if (this.playing) return true;
+    if (!this.part()) this.partId = this.project.parts[0]?.id;
+    if (this.songMode && this.project.song.length) {
+      this.songIndex = Math.min(this.songIndex, this.project.song.length - 1);
+      this.songRepeat = 0;
+      this.partId = this.project.song[this.songIndex].part;
+    }
+    this.playing = true;
+    this.stepIndex = 0;
+    this.pos = 0;
+    this.tied = [];
+    this.nextTime = this.engine.now() + this.engine.latency + 0.05;
+    this.engine.resetLfos(this.nextTime);
+    this.startedAt = performance.now() + (this.engine.latency + 0.05) * 1000;
+    this.emit('transport', { playing: true });
+    this.emit('part', { partId: this.partId });
+    this.tick();
+    return true;
+  }
+
+  stop() {
+    this.playing = false;
+    this.queued = null;
+    this.queuedSong = null;
+    this.fillUntil = 0;
+    this.mix = null;
+    this.engine?.panic();
+    this.emit('transport', { playing: false });
+    this.emit('step', { partId: this.partId, step: -1 });
+  }
+
+  /**
+   * Queue a part to start at the end of the current one (or now, when stopped). Queuing the part
+   * that is playing starts it again from the top, also in song mode, where the chain would
+   * otherwise move on. songIdx: the song chain entry to continue from, when one was picked.
+   */
+  cue(partId, songIdx = null) {
+    if (!this.playing) { this.partId = partId; this.emit('part', { partId }); return; }
+    this.queued = partId;
+    this.queuedSong = songIdx;
+    this.emit('queue', { partId: this.queued });
+  }
+
+  setSongMode(on, index = this.songIndex) {
+    this.songMode = on;
+    this.songIndex = index;
+    this.songRepeat = 0;
+    if (on && this.project.song.length && !this.playing) {
+      this.partId = this.project.song[Math.min(index, this.project.song.length - 1)].part;
+      this.emit('part', { partId: this.partId });
+    }
+    this.emit('song', { on, index: this.songIndex, repeat: this.songRepeat });
+  }
+
+  tick() {
+    if (!this.playing || !this.engine?.ready) return;
+    const horizon = this.engine.now() + this.engine.latency;
+    let guard = 0;
+    while (this.nextTime < horizon && guard++ < 64) {
+      let part = this.part();
+      if (!part) { this.stop(); return; }
+      if (this.stepIndex >= part.length) {
+        this.advance();
+        part = this.part();
+        if (!part) { this.stop(); return; }
+      }
+      const dur = stepDuration(this.tempo());
+      this.scheduleStep(part, this.stepIndex, this.nextTime);
+      if (this.mix) this.scheduleMix(this.nextTime);
+      this.stepIndex++;
+      this.pos++;
+      this.nextTime += dur;
+      if (this.mix && this.mix.step >= this.mix.plan.bars * 16) this.handover();
+    }
+  }
+
+  advance() {
+    this.stepIndex = 0;
+    const prevIdx = this.songIndex;
+    if (this.mix && !this.queued) {
+      // A keeps looping the part it mixes out of until the mix is over
+      this.partId = this.mix.plan.aPart;
+    } else if (this.queued) {
+      this.partId = this.queued;
+      this.queued = null;
+      if (this.songMode) {
+        const song = this.project.song;
+        // the entry that was picked; else the current one when it is this part; else its first entry
+        let idx = song[this.queuedSong]?.part === this.partId ? this.queuedSong
+          : song[this.songIndex]?.part === this.partId ? this.songIndex
+            : song.findIndex((s) => s.part === this.partId);
+        if (idx >= 0) { this.songIndex = idx; this.songRepeat = 0; }
+      }
+      this.queuedSong = null;
+    } else if (this.songMode && this.project.song.length) {
+      const song = this.project.song;
+      this.songRepeat++;
+      if (this.songRepeat >= (song[this.songIndex]?.repeat ?? 1)) {
+        this.songRepeat = 0;
+        this.songIndex = (this.songIndex + 1) % song.length;
+      }
+      this.partId = song[this.songIndex].part;
+      // DJ mode: reaching the last entry of the chain (or coming round to the top) starts the mix
+      const last = song.length - 1;
+      if (this.dj?.on() && !this.mix && ((this.songIndex === last && prevIdx !== last) || (prevIdx === last && this.songIndex === 0))) this.startMix();
+    }
+    this.emit('queue', { partId: this.queued });
+    const at = this.nextTime;
+    this.later(at, () => {
+      this.emit('part', { partId: this.partId });
+      this.emit('song', { on: this.songMode, index: this.songIndex, repeat: this.songRepeat });
+    });
+  }
+
+  /** The fill part FILL plays now: the project can mark several, fillIndex picks one. */
+  fillPart() {
+    const fills = fillParts(this.project);
+    return fills.length ? fills[this.fillIndex % fills.length] : null;
+  }
+
+  /**
+   * FILL was tapped rather than held: play the fill to the end of this bar, and through the next
+   * one too when the bar is almost over, so a tap is always heard.
+   */
+  fillTap() {
+    const left = 16 - (this.stepIndex % 16);
+    this.fillUntil = this.pos + left + (left < 4 ? 16 : 0);
+  }
+
+  /** True when at least one track is armed to take its steps from the fill while FILL is held. */
+  armed() { return this.project.tracks.some((t) => t.fillArm); }
+
+  /** DJ mode: song A starts mixing into the next song. */
+  startMix() {
+    const b = this.dj.next();
+    if (!b?.parts?.length) return;
+    const plan = planMix(this.project, b);
+    this.mix = { plan, b, step: 0, tied: [] };
+    this.partId = plan.aPart;
+    this.dj.started?.(plan, b);
+  }
+
+  /** Ends a mix early: A just carries on (DJ switched off). */
+  cancelMix() {
+    if (!this.mix) return;
+    this.mix = null;
+    if (this.songMode && this.project.song.length) this.songIndex = this.project.song.length - 1;
+  }
+
+  /** Song B's step of the mix, on the same clock as A's. */
+  scheduleMix(time) {
+    const mix = this.mix;
+    const { plan, b } = mix;
+    const bar = mix.step / 16;
+    const part = b.parts.find((p) => p.id === plan.bPart);
+    const i = mix.step % part.length;
+    const dur = stepDuration(this.tempo());
+    const t = time + (i % 2 === 1 ? (b.swing ?? 0) * 0.5 * dur : 0);
+    const msgs = [];
+    const later = [];
+    b.tracks.forEach((track, ti) => {
+      const step = stepAt(part, ti, i);
+      if (!step || track.mute) return;
+      const shaped = shapeTrack(plan, 'b', ti, track, bar);
+      if (!shaped) return;
+      if ((step.prob ?? 1) < 1 && Math.random() > step.prob) return;
+      // B's LFOs are sampled per note: the engine's LFO slots belong to A until the handover
+      this.voices(shaped, ti, step, mix.tied, dur, t, { pos: this.pos, seed: ti, buses: {} }, msgs, later);
+    });
+    if (msgs.length) this.engine.bundle(t, msgs);
+    for (const [at, m] of later) this.engine.bundle(at, m);
+    mix.step++;
+  }
+
+  /** The mix is over: song B becomes the project and carries on from the entry after its mix part. */
+  handover() {
+    const { plan, b, tied } = this.mix;
+    this.mix = null;
+    this.dj.handover(b, plan); // replaces the project in place, so this.project is B from here on
+    const song = this.project.song;
+    this.songMode = true;
+    this.songIndex = song.length ? Math.min(plan.bNext, song.length - 1) : 0;
+    this.songRepeat = 0;
+    this.partId = song.length ? song[this.songIndex].part : this.project.parts[0].id;
+    this.queued = null;
+    this.queuedSong = null;
+    this.stepIndex = 0;
+    this.tied = tied;
+    this.engine.resetLfos(this.nextTime);
+    const at = this.nextTime;
+    this.later(at, () => {
+      this.emit('part', { partId: this.partId });
+      this.emit('song', { on: true, index: this.songIndex, repeat: 0 });
+    });
+  }
+
+  /**
+   * Messages for one step of one track: ties carry the note on, slides need a tie, retrigs split
+   * the step. Shared by the playing song and the song DJ mode mixes in.
+   */
+  voices(track, ti, step, tied, dur, t, ctx, msgs, later) {
+    const m = MACHINES[track.machine];
+    if (m.pitched && !step.notes && tied[ti]) step = { ...step, notes: [tied[ti].note] };
+    if (m.glide) {
+      const last = tied[ti];
+      // A slide needs a tie: the note before is at least two steps long and reaches this one.
+      if (last && last.len >= 2 && last.until >= this.pos && step.notes?.length === 1) ctx.from = last.note;
+    }
+    if (m.pitched && step.notes?.length) tied[ti] = { note: step.notes[0], len: step.len ?? 1, until: this.pos + (step.len ?? 1) };
+    const n = Math.max(1, Math.min(8, Math.round(step.retrig ?? 1)));
+    if (n === 1) { msgs.push(...voiceMessages(track, step, dur, ctx)); return; }
+    ctx.lenScale = 1 / n;
+    for (let k = 0; k < n; k++) {
+      const hit = voiceMessages(track, k ? { ...step, vel: (step.vel ?? 0.8) * 0.85 } : step, dur, k ? { ...ctx, from: null } : ctx);
+      k ? later.push([t + (k * dur) / n, hit]) : msgs.push(...hit);
+    }
+  }
+
+  scheduleStep(part, i, time) {
+    const { project } = this;
+    const dur = stepDuration(this.tempo());
+    const swingOffset = i % 2 === 1 ? (project.swing ?? 0) * 0.5 * dur : 0;
+    const t = time + swingOffset;
+    const anySolo = project.tracks.some((tr) => tr.solo);
+    // FILL: while it is held (or, after a tap, until the bar ends) tracks take their steps from the
+    // fill part, in time with the bar. With F on some tracks only those do; with no F, all do.
+    const filling = this.fillHeld || this.pos < this.fillUntil;
+    const trackFill = filling ? this.fillPart() : null;
+    const anyArmed = this.armed();
+    const msgs = [];
+    const later = []; // [time, messages] for retrigs inside the step
+    const hits = [];
+    project.tracks.forEach((track, ti) => {
+      const src = trackFill && (track.fillArm || !anyArmed) && trackFill.id !== part.id ? trackFill : part;
+      // G (GEN): each time the track comes round it changes a little. The change is written into the
+      // part as ordinary steps, so switching G off keeps what is there.
+      if (track.gen?.on && src === part && this.pos > 0) {
+        const tl = trackLen(part, ti);
+        if (i % tl === 0) {
+          const now = part.tracks[ti].slice(0, tl);
+          const next = evolve(track, now, genOf(track), Math.random, this.genHistory.home(part, ti, now));
+          if (next) {
+            this.genHistory.push(part.id, ti, now);
+            this.genHistory.wrote(part.id, ti, next);
+            for (let k = 0; k < part.length; k++) part.tracks[ti][k] = k < tl ? next[k] : null;
+            this.recorded = true;
+          }
+        }
+      }
+      let step = stepAt(src, ti, i);
+      // Recording knob moves: the value is written into each trig the playhead passes.
+      const rec = this.rec;
+      if (rec && rec.track === ti && step && src === part && performance.now() < rec.until) {
+        step.locks = { ...(step.locks ?? {}), ...rec.values };
+        this.recorded = true;
+      }
+      const rolling = this.roll?.track === ti;
+      if (rolling) step = { vel: 0.7, len: 1, ...(step ?? {}), prob: 1, retrig: Math.max(2, step?.retrig ?? 1) };
+      if (!step || track.mute || (anySolo && !track.solo)) return;
+      if ((step.prob ?? 1) < 1 && Math.random() > step.prob) return;
+      // DJ mode: while mixing into the next song this track fades, hands over or morphs
+      const mix = this.mix;
+      const played = mix ? shapeTrack(mix.plan, 'a', ti, track, mix.step / 16, mix.b.tracks[mix.plan.kickB]) : track;
+      if (!played) return;
+      this.voices(played, ti, step, this.tied, dur, t, { pos: this.pos, seed: ti, buses: this.lfoBuses(track, ti) }, msgs, later);
+      hits.push(ti);
+    });
+    this.engine.bundle(t, msgs);
+    for (const [at, m] of later) this.engine.bundle(at, m);
+    const partId = part.id;
+    this.later(t, () => this.emit('step', { partId, step: i, hits }));
+  }
+
+  /** Runs fn when the engine's clock reaches `time`, for UI that follows the sound. */
+  later(time, fn) {
+    const delay = (time - this.engine.now()) * 1000;
+    setTimeout(fn, Math.max(0, delay));
+  }
+
+  /** { control: bus } for this track's LFOs that run in the engine. */
+  lfoBuses(track, ti) {
+    const out = {};
+    for (const slot of lfoSlots(track, 1)) out[slot.dest] = lfoBus(ti, slot.n);
+    return out;
+  }
+
+  /** Plays one track now: for step keys and track pads while auditioning. */
+  audition(ti, step = { vel: 0.8, len: 2 }) {
+    if (!this.engine?.ready) return;
+    const track = this.project.tracks[ti];
+    const s = track.pitched && !step.notes ? { ...step, notes: [track.baseNote] } : step;
+    this.engine.bundle(this.engine.now() + 0.03, voiceMessages(track, s, stepDuration(this.project.bpm), { pos: this.pos, seed: ti, buses: this.lfoBuses(track, ti) }));
+    this.emit('audition', { track: ti });
+  }
+}

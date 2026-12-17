@@ -1,0 +1,270 @@
+// Machines: one per SynthDef in synthdefs/groovebox.scd. Each lists the
+// controls shown on the SRC page, in encoder order, with their ranges.
+// `kind` decides routing (drum bus or ducked music bus) and whether steps
+// carry notes.
+
+const p = (key, label, min, max, def, curve = 'lin', unit = '') => ({ key, label, min, max, def, curve, unit });
+
+export const MACHINES = {
+  kick: {
+    def: 'gb_kick', label: 'KICK', kind: 'drum', key: true,
+    params: [
+      p('tune', 'TUNE', 30, 90, 45, 'exp', 'Hz'),
+      p('sweep', 'SWEP', 1, 10, 4, 'exp'),
+      p('pdecay', 'PDEC', 0.01, 0.3, 0.05, 'exp', 's'),
+      p('decay', 'DEC', 0.08, 2, 0.45, 'exp', 's'),
+      p('click', 'CLIK', 0, 1, 0.4),
+      p('drive', 'DRIV', 0, 1, 0.3),
+    ],
+  },
+  clap: {
+    def: 'gb_clap', label: 'CLAP', kind: 'drum',
+    params: [
+      p('tone', 'TONE', 400, 4000, 1200, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.05, 1.2, 0.25, 'exp', 's'),
+      p('spread', 'SPRD', 0.004, 0.02, 0.012, 'exp', 's'),
+      p('snap', 'SNAP', 0, 1, 0.5),
+    ],
+  },
+  snare: {
+    def: 'gb_snare', label: 'SNAR', kind: 'drum',
+    params: [
+      p('tune', 'TUNE', 100, 400, 180, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.05, 0.8, 0.2, 'exp', 's'),
+      p('snap', 'SNAP', 0, 1, 0.6),
+      p('tone', 'BODY', 0, 1, 0.5),
+    ],
+  },
+  hat: {
+    def: 'gb_hat', label: 'HAT', kind: 'drum',
+    params: [
+      p('tone', 'TONE', 3000, 14000, 8000, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.01, 1.2, 0.05, 'exp', 's'),
+      p('metal', 'METL', 0, 1, 0.5),
+    ],
+  },
+  perc: {
+    def: 'gb_perc', label: 'PERC', kind: 'drum',
+    params: [
+      p('freq', 'FREQ', 60, 1200, 300, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.03, 1, 0.18, 'exp', 's'),
+      p('bend', 'BEND', 1, 4, 1.5, 'exp'),
+      p('noise', 'NOIS', 0, 1, 0.2),
+      p('ring', 'RING', 0, 1, 0.3),
+    ],
+  },
+  sweep: {
+    def: 'gb_sweep', label: 'SWEP', kind: 'fx', sustained: true,
+    params: [
+      p('lo', 'LOW', 60, 2000, 300, 'exp', 'Hz'),
+      p('hi', 'HIGH', 1000, 16000, 9000, 'exp', 'Hz'),
+      p('res', 'RES', 0, 1, 0.3),
+      p('dir', 'DIR', 0, 1, 1),
+    ],
+  },
+  bass: {
+    def: 'gb_bass', label: 'BASS', kind: 'synth', pitched: true,
+    params: [
+      p('wave', 'WAVE', 0, 1, 0.3),
+      p('sub', 'SUB', 0, 1, 0.5),
+      p('cutoff', 'FREQ', 40, 8000, 600, 'exp', 'Hz'),
+      p('res', 'RES', 0, 1, 0.3),
+      p('envAmt', 'ENV', 0, 1, 0.5),
+      p('fdecay', 'FDEC', 0.02, 1, 0.15, 'exp', 's'),
+      p('drive', 'DRIV', 0, 1, 0.3),
+      p('release', 'REL', 0.01, 1, 0.05, 'exp', 's'),
+    ],
+  },
+  stab: {
+    def: 'gb_stab', label: 'STAB', kind: 'synth', pitched: true,
+    params: [
+      p('detune', 'DTUN', 0, 1, 0.25),
+      p('cutoff', 'FREQ', 100, 12000, 3000, 'exp', 'Hz'),
+      p('res', 'RES', 0, 1, 0.2),
+      p('envAmt', 'ENV', 0, 1, 0.4),
+      p('fdecay', 'FDEC', 0.02, 1, 0.2, 'exp', 's'),
+      p('attack', 'ATK', 0.001, 1, 0.003, 'exp', 's'),
+      p('release', 'REL', 0.01, 2, 0.15, 'exp', 's'),
+    ],
+  },
+  pad: {
+    def: 'gb_pad', label: 'PAD', kind: 'synth', pitched: true,
+    params: [
+      p('attack', 'ATK', 0.01, 4, 0.4, 'exp', 's'),
+      p('release', 'REL', 0.05, 6, 1.2, 'exp', 's'),
+      p('detune', 'DTUN', 0, 1, 0.3),
+      p('cutoff', 'FREQ', 100, 10000, 1800, 'exp', 'Hz'),
+      p('res', 'RES', 0, 1, 0.1),
+      p('motion', 'MOTN', 0, 1, 0.3),
+    ],
+  },
+  pluck: {
+    def: 'gb_pluck', label: 'PLUK', kind: 'synth', pitched: true,
+    params: [
+      p('index', 'INDX', 0, 8, 2),
+      p('ratio', 'RATI', 0.5, 8, 2, 'exp'),
+      p('decay', 'DEC', 0.05, 2, 0.3, 'exp', 's'),
+      p('cutoff', 'FREQ', 200, 16000, 6000, 'exp', 'Hz'),
+    ],
+  },
+  tom: {
+    def: 'gb_tom', label: 'TOM', kind: 'drum',
+    params: [
+      p('tune', 'TUNE', 50, 400, 110, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.05, 1.5, 0.35, 'exp', 's'),
+      p('bend', 'BEND', 1, 4, 1.6, 'exp'),
+      p('skin', 'SKIN', 0, 1, 0.25),
+      p('drive', 'DRIV', 0, 1, 0.2),
+    ],
+  },
+  cym: {
+    def: 'gb_cym', label: 'CYM', kind: 'drum',
+    params: [
+      p('tone', 'TONE', 2000, 12000, 6000, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.1, 6, 1.2, 'exp', 's'),
+      p('metal', 'METL', 0, 1, 0.6),
+      p('bell', 'BELL', 0, 1, 0.2),
+      p('wash', 'WASH', 0, 1, 0.5),
+    ],
+  },
+  // glide: tied notes slide into the next one. accent: accented steps hit the filter harder.
+  acid: {
+    def: 'gb_acid', label: 'ACID', kind: 'synth', pitched: true, glide: true, accent: true,
+    params: [
+      p('wave', 'WAVE', 0, 1, 0),
+      p('cutoff', 'FREQ', 60, 5000, 400, 'exp', 'Hz'),
+      p('res', 'RES', 0, 1, 0.8),
+      p('envAmt', 'ENV', 0, 1, 0.7),
+      p('fdecay', 'FDEC', 0.03, 1.5, 0.18, 'exp', 's'),
+      p('accent', 'ACNT', 0, 1, 0.6),
+      p('slide', 'SLID', 0.005, 0.3, 0.06, 'exp', 's'),
+      p('drive', 'DRIV', 0, 1, 0.4),
+    ],
+  },
+  fm: {
+    def: 'gb_fm', label: 'FM', kind: 'synth', pitched: true,
+    params: [
+      p('ratio', 'RATI', 0.5, 8, 1, 'exp'),
+      p('index', 'INDX', 0, 12, 3),
+      p('idecay', 'IDEC', 0.02, 2, 0.2, 'exp', 's'),
+      p('feedback', 'FDBK', 0, 1, 0.2),
+      p('sub', 'SUB', 0, 1, 0.4),
+      p('drive', 'DRIV', 0, 1, 0.2),
+      p('release', 'REL', 0.01, 1.5, 0.08, 'exp', 's'),
+    ],
+  },
+  wave: {
+    def: 'gb_wave', label: 'WAVE', kind: 'synth', pitched: true,
+    params: [
+      p('pos', 'POS', 0, 1, 0.4),
+      p('scan', 'SCAN', -1, 1, 0.3),
+      p('rate', 'RATE', 0.02, 4, 0.5, 'exp', 's'),
+      p('detune', 'DTUN', 0, 1, 0.2),
+      p('cutoff', 'FREQ', 100, 16000, 4000, 'exp', 'Hz'),
+      p('res', 'RES', 0, 1, 0.2),
+      p('attack', 'ATK', 0.001, 2, 0.005, 'exp', 's'),
+      p('release', 'REL', 0.01, 4, 0.25, 'exp', 's'),
+    ],
+  },
+  // Sampler: plays the built-in samples. Notes set the speed (C4 = as recorded), so a stab
+  // plays riffs; CUT stops each hit at the end of its step for hard chopped stutters.
+  smp: {
+    def: 'gb_smp', label: 'SMPL', kind: 'drum', pitched: true,
+    params: [
+      p('smp', 'SMPL', 0, 14, 0),
+      p('start', 'STRT', 0, 0.95, 0),
+      p('tune', 'TUNE', -12, 12, 0),
+      p('len', 'LEN', 0.02, 4, 4, 'exp', 's'),
+      p('cut', 'CUT', 0, 1, 0),
+      p('back', 'BACK', 0, 1, 0),
+    ],
+  },
+  vox: {
+    def: 'gb_vox', label: 'VOX', kind: 'synth', pitched: true,
+    params: [
+      p('vowel', 'VOWL', 0, 1, 0.2),
+      p('talk', 'TALK', -1, 1, 0.4),
+      p('rate', 'RATE', 0.02, 2, 0.15, 'exp', 's'),
+      p('buzz', 'BUZZ', 0, 1, 0.5),
+      p('detune', 'DTUN', 0, 1, 0.2),
+      p('bright', 'BRIT', 0, 1, 0.5),
+      p('attack', 'ATK', 0.001, 2, 0.01, 'exp', 's'),
+      p('release', 'REL', 0.01, 4, 0.15, 'exp', 's'),
+    ],
+  },
+};
+
+/**
+ * The built-in samples, in SMPL knob order: web/public/samples/NN-name.wav, rendered from
+ * synthdefs/samples.scd. All synthesized here (formant shouts, modal metal, noise), none
+ * taken from a record. Add new ones at the end so saved songs keep their sounds.
+ */
+export const SAMPLE_NAMES = ['hey', 'ha', 'huh', 'orch', 'brass', 'choir', 'metal', 'anvil', 'hammer', 'glass', 'steam', 'boom', 'gate', 'radio', 'chain'];
+/** SMPL knob value for a sample name: smp('orch') = 3. */
+export const smp = (name) => {
+  const i = SAMPLE_NAMES.indexOf(name);
+  if (i < 0) throw new Error(`no sample ${name}`);
+  return i;
+};
+
+/** Per-track mix controls, shown on the MIX page. */
+export const MIX_PARAMS = [
+  p('amp', 'LEVL', 0, 1.2, 0.7),
+  p('pan', 'PAN', -1, 1, 0),
+  p('revSend', 'REV', 0, 1, 0),
+  p('dlySend', 'DLY', 0, 1, 0),
+  p('transpose', 'TRNS', -24, 24, 0),
+];
+
+/** Per-track insert effects, shown on the FX page. Stored with the mix values; the keys are SynthDef controls. */
+export const FX_PARAMS = [
+  p('fxDist', 'DIST', 0, 1, 0),
+  p('fxCrush', 'CRSH', 0, 1, 0),
+  p('fxLpf', 'LPF', 100, 20000, 20000, 'exp', 'Hz'),
+  p('fxHpf', 'HPF', 20, 8000, 20, 'exp', 'Hz'),
+];
+
+/** Everything on a track that a step can lock and an LFO can move. */
+export function trackParamSpecs(machine) {
+  return [...(MACHINES[machine]?.params ?? []), ...MIX_PARAMS.filter((s) => s.key !== 'transpose'), ...FX_PARAMS];
+}
+
+/** Global controls on the master (MST) page; the keys are gb_master args. */
+export const MASTER_PARAMS = [
+  p('volume', 'VOL', 0, 1.2, 0.8),
+  p('duck', 'DUCK', 0, 0.95, 0.6),
+  p('duckRelease', 'DREL', 0.03, 0.6, 0.18, 'exp', 's'),
+  p('revSize', 'SIZE', 0, 1, 0.7),
+  p('revDamp', 'DAMP', 0, 1, 0.5),
+  p('dlyFb', 'FDBK', 0, 0.9, 0.45),
+  p('lpf', 'LPF', 200, 20000, 20000, 'exp', 'Hz'),
+  p('hpf', 'HPF', 20, 2000, 20, 'exp', 'Hz'),
+];
+
+export const MACHINE_ORDER = Object.keys(MACHINES);
+export const SYNTHDEF_NAMES = [...new Set(Object.values(MACHINES).map((m) => m.def)), 'gb_master', 'gb_lfo'];
+
+export function paramToUnit(spec, v) {
+  const x = spec.curve === 'exp'
+    ? Math.log(v / spec.min) / Math.log(spec.max / spec.min)
+    : (v - spec.min) / (spec.max - spec.min);
+  return Math.min(1, Math.max(0, x));
+}
+
+export function unitToParam(spec, u) {
+  u = Math.min(1, Math.max(0, u));
+  return spec.curve === 'exp' ? spec.min * (spec.max / spec.min) ** u : spec.min + (spec.max - spec.min) * u;
+}
+
+export function formatParam(spec, v) {
+  if (spec.key === 'transpose') return (v > 0 ? '+' : '') + Math.round(v);
+  if (spec.key === 'pan') return Math.abs(v) < 0.02 ? 'C' : (v < 0 ? 'L' : 'R') + Math.round(Math.abs(v) * 64);
+  if (spec.unit === 'Hz') return v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 1 : 2) + 'k' : Math.round(v) + '';
+  if (spec.key === 'smp') return (SAMPLE_NAMES[Math.round(v)] ?? '?').toUpperCase();
+  if (spec.key === 'cut' || spec.key === 'back') return v > 0.5 ? 'ON' : 'OFF';
+  if (spec.key === 'tune' && spec.min < 0) return (v > 0 ? '+' : '') + v.toFixed(1);
+  if (spec.key === 'scan') return (v > 0 ? '+' : '') + Math.round(v * 100);
+  if (spec.unit === 's') return v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + 's';
+  if (spec.max <= 1.2 && spec.min >= -1) return Math.round(v * 100) + '';
+  return v.toFixed(v < 10 ? 2 : 1);
+}

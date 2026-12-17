@@ -1,0 +1,248 @@
+// Sound presets per machine, and kits: whole sets of sounds that replace the
+// project's sounds while its patterns stay. User presets and kits are kept in
+// the browser (localStorage), next to the built-in ones.
+
+import { storage } from '../storage.js';
+import { MACHINES } from './machines.js';
+import { setMachine } from './project.js';
+
+export const PRESETS = {
+  kick: [
+    ['808 LONG', { tune: 42, sweep: 3, pdecay: 0.04, decay: 1.1, click: 0.15, drive: 0.1 }],
+    ['909 PUNCH', { tune: 50, sweep: 5, pdecay: 0.05, decay: 0.4, click: 0.6, drive: 0.35 }],
+    ['TECHNO RUMBLE', { tune: 42, sweep: 4, pdecay: 0.06, decay: 0.7, click: 0.3, drive: 0.65 }],
+    ['HOUSE ROUND', { tune: 46, sweep: 3.5, pdecay: 0.05, decay: 0.5, click: 0.3, drive: 0.2 }],
+    ['HARD', { tune: 55, sweep: 7, pdecay: 0.07, decay: 0.35, click: 0.8, drive: 0.85 }],
+    ['TIGHT DNB', { tune: 58, sweep: 5, pdecay: 0.03, decay: 0.2, click: 0.6, drive: 0.4 }],
+  ],
+  clap: [
+    ['909 CLAP', { tone: 1200, decay: 0.25, spread: 0.012, snap: 0.5 }],
+    ['808 CLAP', { tone: 1000, decay: 0.4, spread: 0.011, snap: 0.3 }],
+    ['TIGHT', { tone: 1800, decay: 0.12, spread: 0.007, snap: 0.7 }],
+    ['BIG ROOM', { tone: 900, decay: 0.8, spread: 0.013, snap: 0.4 }],
+  ],
+  snare: [
+    ['909 SNARE', { tune: 190, decay: 0.22, snap: 0.7, tone: 0.5 }],
+    ['808 SNARE', { tune: 170, decay: 0.3, snap: 0.45, tone: 0.75 }],
+    ['GATED', { tune: 170, decay: 0.34, snap: 0.75, tone: 0.6 }],
+    ['RIMMY', { tune: 320, decay: 0.08, snap: 0.3, tone: 0.9 }],
+    ['DNB CRACK', { tune: 220, decay: 0.16, snap: 0.9, tone: 0.55 }],
+  ],
+  hat: [
+    ['CLOSED', { tone: 8000, decay: 0.04, metal: 0.5 }],
+    ['OPEN', { tone: 9000, decay: 0.3, metal: 0.6 }],
+    ['808 TICK', { tone: 6500, decay: 0.03, metal: 0.85 }],
+    ['SHAKER', { tone: 5500, decay: 0.07, metal: 0.05 }],
+    ['SIZZLE', { tone: 11000, decay: 0.55, metal: 0.35 }],
+  ],
+  perc: [
+    ['RIM', { freq: 900, decay: 0.05, bend: 1.2, noise: 0.15, ring: 0.4 }],
+    ['CONGA', { freq: 260, decay: 0.2, bend: 1.4, noise: 0.08, ring: 0.5 }],
+    ['COWBELL', { freq: 560, decay: 0.22, bend: 1, noise: 0, ring: 1 }],
+    ['CLAVE', { freq: 1150, decay: 0.06, bend: 1, noise: 0, ring: 0.7 }],
+    ['ZAP', { freq: 180, decay: 0.15, bend: 4, noise: 0.05, ring: 0.1 }],
+  ],
+  tom: [
+    ['LOW', { tune: 85, decay: 0.45, bend: 1.6, skin: 0.2, drive: 0.2 }],
+    ['MID', { tune: 130, decay: 0.35, bend: 1.6, skin: 0.25, drive: 0.2 }],
+    ['HIGH', { tune: 190, decay: 0.28, bend: 1.5, skin: 0.3, drive: 0.2 }],
+    ['808 BOOM', { tune: 70, decay: 0.9, bend: 2.2, skin: 0.05, drive: 0.35 }],
+  ],
+  cym: [
+    ['RIDE', { tone: 6000, decay: 0.9, metal: 0.55, bell: 0.35, wash: 0.25 }],
+    ['CRASH', { tone: 5000, decay: 3, metal: 0.7, bell: 0.05, wash: 0.8 }],
+    ['BELL', { tone: 4000, decay: 1.4, metal: 0.4, bell: 1, wash: 0.05 }],
+    ['SPLASH', { tone: 8000, decay: 0.6, metal: 0.8, bell: 0, wash: 0.7 }],
+  ],
+  sweep: [
+    ['RISER', { lo: 300, hi: 9000, res: 0.3, dir: 1 }],
+    ['FALL', { lo: 200, hi: 10000, res: 0.3, dir: 0 }],
+    ['WHISTLE', { lo: 800, hi: 14000, res: 0.85, dir: 1 }],
+  ],
+  bass: [
+    ['SUB', { wave: 0.8, sub: 1, cutoff: 180, res: 0.1, envAmt: 0.2, fdecay: 0.2, drive: 0.2, release: 0.08 }],
+    ['PLUCK BASS', { wave: 0.3, sub: 0.5, cutoff: 420, res: 0.35, envAmt: 0.6, fdecay: 0.15, drive: 0.3, release: 0.05 }],
+    ['REESE', { wave: 0.15, sub: 0.7, cutoff: 520, res: 0.4, envAmt: 0.3, fdecay: 0.3, drive: 0.7, release: 0.1 }],
+    ['RUMBLE', { wave: 0, sub: 0.9, cutoff: 180, res: 0.2, envAmt: 0.3, fdecay: 0.2, drive: 0.5, release: 0.15 }],
+    ['SQUARE', { wave: 1, sub: 0.3, cutoff: 900, res: 0.25, envAmt: 0.35, fdecay: 0.2, drive: 0.25, release: 0.06 }],
+    ['ROLLING', { wave: 0.2, sub: 0.6, cutoff: 500, res: 0.25, envAmt: 0.5, fdecay: 0.12, drive: 0.3, release: 0.04 }],
+  ],
+  acid: [
+    ['303 SAW', { wave: 0, cutoff: 400, res: 0.8, envAmt: 0.7, fdecay: 0.18, accent: 0.6, slide: 0.06, drive: 0.4 }],
+    ['303 SQUARE', { wave: 1, cutoff: 350, res: 0.78, envAmt: 0.65, fdecay: 0.22, accent: 0.6, slide: 0.06, drive: 0.35 }],
+    ['SCREAM', { wave: 0, cutoff: 700, res: 0.95, envAmt: 0.9, fdecay: 0.3, accent: 0.9, slide: 0.08, drive: 0.8 }],
+    ['RUBBER', { wave: 0.3, cutoff: 220, res: 0.6, envAmt: 0.45, fdecay: 0.1, accent: 0.4, slide: 0.12, drive: 0.2 }],
+  ],
+  fm: [
+    ['FM BASS', { ratio: 1, index: 3, idecay: 0.2, feedback: 0.2, sub: 0.4, drive: 0.2, release: 0.08 }],
+    ['DONK', { ratio: 2, index: 5, idecay: 0.09, feedback: 0.1, sub: 0.3, drive: 0.3, release: 0.05 }],
+    ['GROWL', { ratio: 0.5, index: 8, idecay: 0.6, feedback: 0.7, sub: 0.5, drive: 0.5, release: 0.1 }],
+    ['GLASS BASS', { ratio: 3, index: 2, idecay: 0.3, feedback: 0, sub: 0.6, drive: 0.05, release: 0.2 }],
+    ['ORGAN', { ratio: 2, index: 1.2, idecay: 1.5, feedback: 0.05, sub: 0.7, drive: 0.1, release: 0.06 }],
+  ],
+  stab: [
+    ['SUPERSAW', { detune: 0.45, cutoff: 2600, res: 0.2, envAmt: 0.3, fdecay: 0.2, attack: 0.003, release: 0.3 }],
+    ['RAVE STAB', { detune: 0.25, cutoff: 3000, res: 0.2, envAmt: 0.4, fdecay: 0.2, attack: 0.003, release: 0.15 }],
+    ['DUB CHORD', { detune: 0.2, cutoff: 900, res: 0.3, envAmt: 0.5, fdecay: 0.25, attack: 0.003, release: 0.4 }],
+    ['KEYS', { detune: 0.15, cutoff: 1500, res: 0.15, envAmt: 0.3, fdecay: 0.3, attack: 0.003, release: 0.35 }],
+    ['SOFT LEAD', { detune: 0.3, cutoff: 2400, res: 0.2, envAmt: 0.3, fdecay: 0.2, attack: 0.01, release: 0.3 }],
+    ['HOOVER', { detune: 0.9, cutoff: 1800, res: 0.35, envAmt: 0.6, fdecay: 0.5, attack: 0.02, release: 0.25 }],
+  ],
+  vox: [
+    ['TALKBOX', { vowel: 0.15, talk: 0.5, rate: 0.12, buzz: 0.4, detune: 0.2, bright: 0.5, attack: 0.01, release: 0.12 }],
+    ['ROBOT', { vowel: 0.5, talk: 0, rate: 0.1, buzz: 0.9, detune: 0.05, bright: 0.7, attack: 0.003, release: 0.08 }],
+    ['CHOIR', { vowel: 0.75, talk: -0.2, rate: 0.8, buzz: 0.2, detune: 0.6, bright: 0.3, attack: 0.4, release: 1.2 }],
+    ['WAH BASS', { vowel: 0.9, talk: -0.8, rate: 0.08, buzz: 1, detune: 0.1, bright: 0.2, attack: 0.003, release: 0.06 }],
+    ['SHOUT', { vowel: 0, talk: 0.3, rate: 0.05, buzz: 0.6, detune: 0.3, bright: 0.8, attack: 0.003, release: 0.1 }],
+  ],
+  // one preset per sample, played whole; turn CUT on to chop it to the step
+  smp: ['hey', 'ha', 'huh', 'orch', 'brass', 'choir', 'metal', 'anvil', 'hammer', 'glass', 'steam', 'boom', 'gate', 'radio', 'chain']
+    .map((name, i) => [name.toUpperCase(), { smp: i, start: 0, tune: 0, len: 4, cut: 0, back: 0 }]),
+  wave: [
+    ['GLASS', { pos: 0.1, scan: 0.4, rate: 0.3, detune: 0.2, cutoff: 6000, res: 0.15, attack: 0.005, release: 0.4 }],
+    ['VOCAL', { pos: 0.9, scan: -0.6, rate: 0.8, detune: 0.15, cutoff: 3000, res: 0.4, attack: 0.02, release: 0.3 }],
+    ['DIGI BASS', { pos: 0.75, scan: -0.5, rate: 0.15, detune: 0.1, cutoff: 1400, res: 0.3, attack: 0.003, release: 0.1 }],
+    ['SWEEP PAD', { pos: 0.2, scan: 0.8, rate: 2.5, detune: 0.5, cutoff: 2500, res: 0.2, attack: 0.6, release: 1.8 }],
+    ['PWM LEAD', { pos: 0.7, scan: 0.3, rate: 1.2, detune: 0.35, cutoff: 5000, res: 0.2, attack: 0.005, release: 0.25 }],
+  ],
+  pad: [
+    ['WARM', { attack: 0.5, release: 1.5, detune: 0.3, cutoff: 1500, res: 0.1, motion: 0.3 }],
+    ['BRIGHT', { attack: 0.3, release: 1.2, detune: 0.4, cutoff: 4000, res: 0.15, motion: 0.4 }],
+    ['DARK', { attack: 1.2, release: 3, detune: 0.25, cutoff: 700, res: 0.2, motion: 0.5 }],
+    ['STRINGS', { attack: 0.15, release: 0.8, detune: 0.55, cutoff: 3000, res: 0.05, motion: 0.15 }],
+  ],
+  pluck: [
+    ['FM PLUCK', { index: 1.8, ratio: 2, decay: 0.25, cutoff: 6500 }],
+    ['BELL', { index: 3.5, ratio: 3.5, decay: 0.9, cutoff: 9000 }],
+    ['MARIMBA', { index: 1.2, ratio: 4, decay: 0.2, cutoff: 4000 }],
+    ['SOFT ARP', { index: 0.8, ratio: 1, decay: 0.3, cutoff: 3000 }],
+  ],
+};
+
+// ---------------------------------------------------------------- kits
+
+// A kit lists one sound per role. A track's role comes from its machine and
+// settings (roleOfTrack), so a kit fits any song whatever order its tracks are in.
+const k = (machine, preset, mix = {}) => ({ machine, params: Object.fromEntries([PRESETS[machine].find((x) => x[0] === preset)].map((x) => Object.entries(x[1])).flat()), mix });
+
+export const KITS = [
+  { id: '808', name: '808', detail: 'long kick, ticking hats, booming toms, sub bass', sounds: {
+    kick: k('kick', '808 LONG'), snare: k('snare', '808 SNARE'), clap: k('clap', '808 CLAP'), hat: k('hat', '808 TICK'),
+    ohat: k('hat', 'OPEN'), perc: k('perc', 'COWBELL'), tom: k('tom', '808 BOOM'), cym: k('cym', 'RIDE'),
+    bass: k('bass', 'SUB'), lead: k('pluck', 'SOFT ARP'), pad: k('pad', 'WARM') } },
+  { id: '909', name: '909', detail: 'punchy kick, snappy clap and snare, bright hats', sounds: {
+    kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
+    ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
+    bass: k('bass', 'PLUCK BASS'), lead: k('stab', 'RAVE STAB'), pad: k('pad', 'BRIGHT') } },
+  { id: 'acid', name: 'ACID', detail: 'hard kick, 303 line with slides, rave stabs', sounds: {
+    kick: k('kick', 'HARD'), snare: k('snare', '909 SNARE'), clap: k('clap', 'TIGHT'), hat: k('hat', 'CLOSED'),
+    ohat: k('hat', 'SIZZLE'), perc: k('perc', 'ZAP'), tom: k('tom', 'LOW'), cym: k('cym', 'SPLASH'),
+    bass: k('acid', '303 SAW'), lead: k('stab', 'HOOVER'), pad: k('pad', 'DARK') } },
+  { id: 'trance', name: 'TRANCE', detail: 'rolling bass, supersaw lead, wide pad', sounds: {
+    kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', 'BIG ROOM'), hat: k('hat', 'CLOSED'),
+    ohat: k('hat', 'OPEN'), perc: k('perc', 'CLAVE'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
+    bass: k('bass', 'ROLLING'), lead: k('stab', 'SUPERSAW'), pad: k('pad', 'BRIGHT') } },
+  { id: 'techno', name: 'TECHNO', detail: 'rumbling kick and bass, dub chord, ride', sounds: {
+    kick: k('kick', 'TECHNO RUMBLE'), snare: k('snare', 'RIMMY'), clap: k('clap', 'TIGHT'), hat: k('hat', 'CLOSED'),
+    ohat: k('hat', 'SIZZLE'), perc: k('perc', 'RIM'), tom: k('tom', 'LOW'), cym: k('cym', 'RIDE'),
+    bass: k('bass', 'RUMBLE'), lead: k('stab', 'DUB CHORD'), pad: k('pad', 'DARK') } },
+  { id: 'garage', name: 'GARAGE', detail: 'round kick, cracking snare, shaker, FM donk bass, keys', sounds: {
+    kick: k('kick', 'HOUSE ROUND'), snare: k('snare', 'DNB CRACK'), clap: k('clap', 'TIGHT'), hat: k('hat', 'SHAKER'),
+    ohat: k('hat', 'OPEN'), perc: k('perc', 'CONGA'), tom: k('tom', 'HIGH'), cym: k('cym', 'RIDE'),
+    bass: k('fm', 'DONK'), lead: k('stab', 'KEYS'), pad: k('pad', 'WARM') } },
+  { id: 'synthwave', name: 'SYNTHWAVE', detail: 'gated snare, big toms, square bass, singing lead', sounds: {
+    kick: k('kick', 'HOUSE ROUND'), snare: k('snare', 'GATED', { revSend: 0.45 }), clap: k('clap', 'BIG ROOM'), hat: k('hat', 'CLOSED'),
+    ohat: k('hat', 'OPEN'), perc: k('perc', 'COWBELL'), tom: k('tom', 'LOW', { revSend: 0.4 }), cym: k('cym', 'CRASH'),
+    bass: k('bass', 'SQUARE'), lead: k('stab', 'SOFT LEAD'), pad: k('pad', 'STRINGS') } },
+  { id: 'digital', name: 'DIGITAL', detail: 'FM and wave-scanning sounds: growl bass, glass lead, sweeping pad', sounds: {
+    kick: k('kick', 'TIGHT DNB'), snare: k('snare', 'DNB CRACK'), clap: k('clap', 'TIGHT'), hat: k('hat', '808 TICK'),
+    ohat: k('hat', 'SIZZLE'), perc: k('perc', 'ZAP'), tom: k('tom', 'HIGH'), cym: k('cym', 'BELL'),
+    bass: k('fm', 'GROWL'), lead: k('wave', 'GLASS'), pad: k('wave', 'SWEEP PAD') } },
+];
+
+const FALLBACK = { clap: 'snare', snare: 'clap', tom: 'perc', perc: 'tom', cym: 'ohat', ohat: 'hat' };
+
+/** What a track does in the song: kick, snare, clap, hat, ohat, perc, tom, cym, bass, lead, pad, fx, or null. */
+export function roleOfTrack(track) {
+  const m = track.machine;
+  if (MACHINES[m]?.custom) return null;
+  if (m === 'smp') return null; // a song's samples are its signature: kits leave them alone
+  if (m === 'hat') return (track.params.decay ?? 0) > 0.12 ? 'ohat' : 'hat';
+  if (m === 'stab' || m === 'pluck' || m === 'vox') return 'lead';
+  if (m === 'wave') return (track.params.attack ?? 0) > 0.2 ? 'pad' : 'lead';
+  if (m === 'acid' || m === 'fm') return 'bass';
+  if (m === 'sweep') return 'fx';
+  return m; // kick, snare, clap, perc, tom, cym, bass, pad
+}
+
+const soundOf = (track) => ({ machine: track.machine, params: { ...track.params }, mix: { ...track.mix } });
+
+/** The kit that is on, or null when the song plays its own sounds. */
+export function activeKit(project) { return project.kit?.name ?? null; }
+
+/** Puts back the sounds the song had before any kit. Returns how many tracks changed. */
+export function restoreOriginalKit(project) {
+  const base = project.kit?.base;
+  if (!base) return 0;
+  let changed = 0;
+  project.tracks.forEach((track, i) => {
+    const sound = base[i];
+    if (!sound || !MACHINES[sound.machine]) return;
+    setMachine(track, sound.machine, sound.params);
+    track.mix = { ...track.mix, ...sound.mix };
+    changed++;
+  });
+  delete project.kit;
+  return changed;
+}
+
+/**
+ * Replaces the sounds of a project with a kit's, track by track, by role.
+ * Names, levels, pans, mutes, LFOs and all patterns stay; a kit sound's own mix
+ * values (e.g. a reverb send) are applied on top. Returns how many tracks changed.
+ */
+export function applyKit(project, kit) {
+  let changed = 0;
+  // Remember the song's own sounds the first time a kit goes on, so ORIGINAL can bring them back.
+  project.kit = { name: kit.name, base: project.kit?.base ?? project.tracks.map(soundOf) };
+  for (const track of project.tracks) {
+    const role = roleOfTrack(track);
+    const sound = kit.sounds[role] ?? kit.sounds[FALLBACK[role]];
+    if (!sound || !MACHINES[sound.machine]) continue;
+    setMachine(track, sound.machine, sound.params);
+    Object.assign(track.mix, sound.mix ?? {});
+    changed++;
+  }
+  return changed;
+}
+
+/** Turns the project's current sounds into a kit (first track of each role wins). */
+export function kitFromProject(project, name) {
+  const sounds = {};
+  for (const track of project.tracks) {
+    const role = roleOfTrack(track);
+    if (role && role !== 'fx' && !sounds[role]) sounds[role] = { machine: track.machine, params: { ...track.params }, mix: {} };
+  }
+  return { id: `user:${name}`, name, detail: 'saved from a song', user: true, sounds };
+}
+
+// ---------------------------------------------------------------- user library (this browser)
+
+const PRESET_KEY = 'grv8.presets.v1';
+const KIT_KEY = 'grv8.kits.v1';
+const read = (key, empty) => { try { return JSON.parse(storage.get(key) ?? 'null') ?? empty; } catch { return empty; } };
+
+export const userPresets = (machine) => read(PRESET_KEY, {})[machine] ?? [];
+export function saveUserPreset(machine, name, params) {
+  const all = read(PRESET_KEY, {});
+  all[machine] = [...(all[machine] ?? []).filter((x) => x[0] !== name), [name, { ...params }]];
+  storage.set(PRESET_KEY, JSON.stringify(all));
+}
+export function deleteUserPreset(machine, name) {
+  const all = read(PRESET_KEY, {});
+  all[machine] = (all[machine] ?? []).filter((x) => x[0] !== name);
+  storage.set(PRESET_KEY, JSON.stringify(all));
+}
+export const userKits = () => read(KIT_KEY, []);
+export function saveUserKit(kit) { storage.set(KIT_KEY, JSON.stringify([...userKits().filter((x) => x.name !== kit.name), kit])); }
+export function deleteUserKit(name) { storage.set(KIT_KEY, JSON.stringify(userKits().filter((x) => x.name !== name))); }

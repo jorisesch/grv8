@@ -1,0 +1,211 @@
+# GRV-8 manual
+
+Everything the app does, page by page. The short version is in the [README](../README.md).
+
+## Songs
+
+The SONGS dialog groups the songs into albums that fold open and shut (by style or mood). The grouping is one table, `ALBUMS` in `web/src/model/songs.js`.
+
+**SONGS** in the top bar loads a built-in song (undo brings yours back) and switches SONG mode on, so PLAY runs the whole arrangement; press SONG to loop one part instead. They live in
+[`web/src/model/songs.js`](../web/src/model/songs.js), [`songs-more.js`](../web/src/model/songs-more.js), [`songs-edm.js`](../web/src/model/songs-edm.js) and [`songs-prog.js`](../web/src/model/songs-prog.js) as plain notation, and are a good place to copy ideas from:
+
+**FORM** in the song panel rearranges the song's parts into another shape: classic, short,
+big build, double drop, breakdown, journey or DJ tool. It picks parts by name (INTRO, VERSE,
+BUILD, DROP, BREAK, OUTRO and similar), so it works on your own songs too. Forms live in
+[`web/src/model/forms.js`](../web/src/model/forms.js).
+
+## On an iPad
+
+The app is touch-ready: tap step keys, drag encoders, hold a step to lock a value, double-tap an
+encoder to reset it. Only the WASM engine works there (the LOCAL engine needs Docker on the same
+machine). Three ways to get it onto the iPad:
+
+* Serve the built app (`npm run build`, then host `web/dist/` anywhere with HTTPS) and use
+  **Share → Add to Home Screen** in Safari. After one visit online it also works offline.
+* On the same network as your computer: `npm run dev -- --host` and open `http://<computer>:5173`
+  (no offline use, and Safari needs HTTPS for home-screen installs).
+
+* As a real app that works with no network: [`ipad/`](../ipad/README.md) wraps the built app for Xcode.
+  With a free Apple ID the install lasts 7 days; `./ipad/install.sh` puts it back with one command.
+
+Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move them between devices.
+
+## Playing
+
+* **Space** play / stop · **1–0** select track · **Shift+number** mute · **Q W E R T Y** pages · **Tab** grid ⇄ code · **F** (hold) fill · **G** (hold) roll · **Ctrl+Z** undo
+* **Step keys**: click to toggle a trig. Hold (or right-click / shift-click) to select steps, then turn encoders to **lock** a parameter on just those steps. Double-click an encoder to remove its lock.
+* **TRIG** page: note, velocity, length, probability and retrig (2 to 8 hits inside the step) of the selected steps; part length, swing and tempo.
+* **SRC** page: the track's sound (machine). **MIX**: level, pan, reverb/delay sends, transpose. **MST**: master bus, sidechain duck, reverb, delay, filters.
+* **Hot knobs** (the row above the step keys) work on the whole mix, for playing live: **FILTER** (left closes a low pass, right opens a high pass, the middle is off), **ECHO** (throws the mix into the tempo delay), **WASH** (dissolves it into a big reverb) and **RISE** (build-up noise while the bass thins out; it springs back to zero when you let go, for the drop). Double-click one to reset it. They are smoothed in the engine and are not saved with the song.
+* **FX** page: insert effects for the track: overdrive, sample-rate crush, low pass and high pass. They lock per step like any other control.
+* **LFO** page: two LFOs per track. Knob A (and E for the second) picks what the LFO moves: any SRC, MIX or FX control of that track. SHAPE is sine, triangle, ramp, square or random; EVERY is the length of one cycle in steps or bars; DEPTH is how far it swings around the control's own setting (negative turns it upside down). The screen shows the highest and lowest value it reaches and a dot running along the shape. LFOs run inside the engine in time with the tempo, so a note keeps moving while it sounds, a held pad included. Level and transpose are the exception: those are set once per note.
+* **Step locks** (the red bars): a step can hold its own knob values. Hold a step key (or right-click it), open SRC, FX or MIX and turn a knob: only that step changes, and it gets a red bar. The line under the step keys lists what a selected or hovered step holds. Double-click a LOCKED knob to remove its value; tap the step again when done.
+* **Copy a step**: hold a step, press COPY (Ctrl/Cmd+C), hold another step (shift-click for several) and press PASTE (Ctrl/Cmd+V). It copies accent and velocity, length, chance, retrig and the step's own knob values and keeps the target's note; PASTE+NOTE (Ctrl/Cmd+Shift+V) takes the note too.
+* **Slides** (ACID machine only): a note of LEN 2 or more that reaches the next note makes that one slide in; such steps show a small arrow.
+* **REC** records knob moves: while the song plays, turn a SRC, MIX or FX knob and the value is written into every trig of that track as it passes. TOOLS → CLEAR LOCKS removes them again.
+* **TOOLS** (next to the parts) works on the selected track in the current part: euclidean rhythm, random pattern, shift left / right, reverse, thin out, clear, and double the part length. All of it can be undone.
+* **Parts**: click a part to play it next (it switches at the end of the current one). **FILL** swaps in the fill part's steps while held, in time with the bar; a tap plays the fill to the end of the bar. **SONG** plays the chain; click a chip's ×N to change its repeats.
+* **DJ** (next to SONG, or key **J**): the built-in songs play forever, album after album, each one mixing into the next while its last part runs. Over 16 bars the next song's hats fade in, the kick morphs into the next song's kick while the tempo glides, kick and bass swap on bar 9 (never two at once), and the old song fades out. Songs more than 20 BPM apart echo out and cut instead. The line under SONG shows the next song, or the mix bar by bar.
+* **Fills**: FILL PART ± marks the current part as a fill; a song can have several, and the button next to it picks which one FILL plays. Press **F** on a track to light it: with F lit on some tracks, FILL changes only those tracks and the rest carry on. With no F lit, FILL changes every track.
+* **ROLL** (hold) repeats the selected track in 32nd notes.
+* **Tracks**: **+** adds a track (up to 16), **−** removes the selected one, NAME renames it. **SCENES** 1 to 4 remember which tracks are muted. Mute some tracks with M, then tap an empty scene number to save that; tap a lit number to get it back, hold a number to overwrite it, and CLR then a number empties it. The line under the row says what each scene holds, and hovering a scene outlines the M buttons it would change.
+
+## MIDI controllers
+
+GRV-8 drives a **Novation Launchkey MK4** (built for the 49; the 61 works the same, the 25 and 37
+have no faders). Plug it in and press power: GRV-8 finds it, puts it in DAW mode and lights it up.
+It works in Chrome on a computer (Chrome asks once for permission to use MIDI devices: allow it,
+the keyboard's screen needs it), and in the iPad and Mac apps ([`ipad/`](../ipad/README.md)). Safari
+has no MIDI, so on an iPad or Mac without Chrome use the app.
+
+| On the Launchkey | In GRV-8 |
+| --- | --- |
+| Pads, top row | Parts 1 to 8: tap to play next. The part playing is bright, the one queued flashes. ▲ ▼ next to the pads page to parts 9 to 16 |
+| Pads, bottom row | Select a track and hear it (white is selected, dim red muted). Shift + pad: solo (yellow) |
+| Buttons under faders 1 to 8 | Mute the track of the fader above: lit plays, dark is muted. Shift + button: F, the fill arm (orange) |
+| Track ◀ ▶ | Move faders, buttons and bottom pads between tracks 1 to 8 and 9 to 16 |
+| Faders 1 to 8 | Track levels |
+| Fader 9 | Master volume |
+| Button 9 | Pick the next fill part |
+| Knobs 1 to 8 | The encoders A to H of the page on screen. Shift turns them finely |
+| Knob page ▲ ▼ | Previous / next page: TRIG SRC MIX FX LFO GEN MST HOT |
+| Scene ▶ (right of the pads) | FILL: tap plays the fill to the end of the bar, hold keeps it going |
+| Function | ROLL on the selected track while held |
+| Play, Stop, Record, Loop | Play, stop, REC, SONG on/off |
+| Undo | Undo. Shift + Undo: redo |
+| Pitch wheel | Hot FILTER: down closes a low pass, up opens a high pass, letting go turns it off |
+| Mod wheel | Hot RISE |
+| Keys | Play the selected track. Synths hold as long as the key is down |
+
+A one-page printable manual is in [`docs/launchkey/`](launchkey/GRV-8-Launchkey-manual.pdf).
+
+**Faders pick up.** A fader does nothing until it reaches the value it controls, so loading a
+song or turning a knob on screen never makes the sound jump. The keyboard's screen says which
+way to move it. The knobs turn the value from wherever it is, so they never jump either.
+
+The code is in `web/src/midi/`. Each controller is one driver file in `web/src/midi/drivers/`;
+see the notes at the top of `drivers/index.js` to add one.
+
+## Kits and presets
+
+**KITS** in the top bar swaps every sound in the song for a kit while the patterns stay: 808, 909, acid, trance, techno, garage, synthwave and digital. A kit finds each track by what it does (kick, snare, hat, bass, lead, pad...), so it works on any song. Every song comes with its own sounds: **ORIGINAL** at the top of the list brings them back, the dot marks what is on, and the button reads `KIT: 808` while a kit is on. SAVE AS KIT keeps the current song's sounds as your own kit.
+
+**PRESET** next to the machine list has ready-made sounds for the selected track's machine, and saves your own. Kits and presets you save stay in the browser on that device.
+
+Machines: kick, clap, snare, hat, perc, tom, cymbal, sweep; bass, acid (303 style: tie two notes and the second slides, accents open the filter), FM bass, stab (supersaw), wave (scans a row of waveforms like a wavetable), vox (a talkbox-like voice: VOWL picks a vowel, TALK moves it during each note, and an LFO on VOWL makes it speak), pad and pluck. The sampler (SMPL) plays 15 built-in samples: shouts (HEY, HA, HUH), an orchestra hit, a brass stab, a choir, metal, anvil, hammer, glass, steam, boom, a gated snare, radio chatter and a chain. SMPL picks the sample, notes set its speed (C4 = as recorded, so ORCH and BRASS play riffs), STRT moves the start point, BACK plays it backwards and CUT stops each hit at the end of its step for hard chopped stutters; lock SMPL on single steps to chop between samples. The samples are synthesized in [`synthdefs/samples.scd`](../synthdefs/samples.scd) (re-render with `synthdefs/build-samples.sh`), none are taken from records. Sources are in [`synthdefs/groovebox.scd`](../synthdefs/groovebox.scd); kits and presets in [`web/src/model/presets.js`](../web/src/model/presets.js).
+
+## Live code
+
+Press **CODE** (or Tab). Each line is a track, each token a 16th step:
+
+While a part plays, the step that is sounding lights up on every line of the code view (a held note stays lit under its `_`), including on text you have not applied yet.
+
+```
+@len 16
+kick:  X... x... X... x...        x hit, X accent, o ghost, . rest, x? = 50%
+chat:  xoxo xoxo xoxo xoxX
+bass:  . a1 a2' a1   . c2 c3' c2  notes; ! accent, ' ghost
+pad:   a3+c4+e4 _ _ _   . . . .   chords with +, _ holds the note
+```
+
+A short line repeats to fill the part (`kick: x...` is four on the floor).
+**Ctrl+Enter** applies, or turn on **LIVE** to apply as you type.
+
+### Step edit
+
+Press **STEP** (or **Ctrl+E**) to type straight into the steps, like a tracker. A box marks the step cursor; every key is applied at once, sounds the step and can be undone on its own (Ctrl+Z).
+
+| Key | Does |
+| --- | --- |
+| Arrows | move one step, or to the track above/below (Shift: four steps); a click puts the cursor on a step |
+| `x` `X` `o` | hit, accent, ghost (on a melodic track: the last note again) |
+| `a`–`g` | a note, the one closest to the last note; Shift makes it sharp |
+| `0`–`8` | the octave of the note just written |
+| `+` `-` / `[` `]` | a semitone / an octave up or down (drums: velocity up or down) |
+| `!` `'` `?` | accent, ghost, 50% chance on or off |
+| `.` Delete / Backspace | clear and move on / move back and clear |
+| `_` | hold the note before on through this step |
+| Space, Enter, Tab | play/stop, hear the track, back to the grid |
+
+Writing moves the cursor on; the keys that change a step (`0`–`8`, `+ - [ ] ! ' ?`) change the one just written. With a MIDI keyboard (the Launchkey), the keys write their note at the cursor in step edit, and keys pressed together make a chord.
+
+## SuperCollider
+
+The built-in sounds are SynthDefs in [`synthdefs/groovebox.scd`](../synthdefs/groovebox.scd).
+After changing them, run `./synthdefs/build.sh` (uses a local `sclang`, or the Docker image).
+
+In the app, **SC** has two tabs. **TRACK SOUND** shows (read only) the SynthDef the selected track plays; it follows the track and the MACHINE menu, and **EDIT A COPY** puts a standalone copy into your code. **YOUR CODE** is a SuperCollider editor. With the LOCAL engine running,
+**COMPILE** sends your code to sclang in the container; each new SynthDef becomes a
+machine you can put on a track (**USE ON T#**). The compiled SynthDef is saved in
+the project, so it also plays on the WASM engine afterwards.
+
+## On a phone
+
+On a phone-sized screen (up to 600 px wide, or a phone held sideways) GRV-8 is for playing only: the parts (tap to switch), FILL and ROLL, the four hot knobs, a mute (M), fill (F) and evolve (G) button per track, and the song chain. The bar at the bottom has the name of the song (tap it for the song list), stop, play and the tempo; SONGS, KITS and LOAD are at the top.
+
+There is no editing on a phone, and no scenes: the screen, the knob pages, the step keys, the code and SC views and the buttons that change a song are left to bigger screens. Messages appear as a strip above the bar. Tablets and desktops keep the full layout.
+
+## Track length
+
+**STPS** on the TRIG page is the length of the selected track in the current part, 1 to 64 steps. The part is as long as its longest track; shorter tracks keep their steps and loop inside it (drawn fainter on the screen), so a 32-step bass line can run over 16-step drums, and odd lengths give polymeters. A longer track starts as a repeat of what it had. TOOLS > DOUBLE LENGTH doubles every track.
+
+## Generative tracks: G and the GEN page
+
+Every track has a small **G** (for GEN) next to M, S and F. Lit, the track evolves: each time it
+loops it changes a little (a hit moves, appears or leaves, an accent or ghost note, a note steps
+to a neighbour in the scale). It wanders around its original rather than drifting away from it,
+and the first step is never dropped.
+
+- **Tap G again**: G goes off and the original pattern comes back, in every part.
+- **Hold G** (or shift-click): G goes off and the track keeps what you hear, as ordinary steps
+  you can edit by hand. That version is then the pattern.
+
+A step you change by hand while G is lit becomes part of the original.
+
+The **GEN** page (key U) holds the knobs, all for the selected track in the part you are editing:
+
+| Knob | Does |
+|---|---|
+| HITS, ROT | spread that many hits evenly over the bar (a Euclidean rhythm), then turn the bar |
+| DICE | a new phrase for every number: notes from the scale on bass and leads, accents and ghosts on drums. OFF keeps your own notes |
+| RANGE, SCALE, ROOT | which notes DICE and evolving may use (ROOT AUTO takes the track's lowest note) |
+| EVOLVE | how much a G track changes per loop |
+| BACK | hear one of the last 8 versions of an evolving track again. Hold G to keep it |
+
+Turning HITS, ROT or DICE always starts from the pattern as it was before you touched them, so
+turning back returns it, and UNDO takes back a whole knob move.
+
+## AI help (optional)
+
+The **AI** bar under the code editors asks Claude to write or change the current
+part ("make the hats busier", "write a 32-step acid drop"), or to write a SynthDef.
+Set your Anthropic API key with **KEY**; it is stored only in this browser's
+localStorage and sent only to api.anthropic.com. Every change is undoable.
+
+The key is an Anthropic API key from console.anthropic.com (it starts with
+`sk-ant-`) on an account with credit. A Claude.ai login or subscription does not
+include one. When a request fails, the status line says why and what to do
+(no key, key rejected, no credit, rate limit, or api.anthropic.com unreachable).
+
+## Layout
+
+```
+synthdefs/      SynthDef sources (sclang) and build script
+web/            the app (Vite, plain JS)
+  src/engine/   OSC, WASM engine, local engine
+  src/seq/      lookahead sequencer
+  src/model/    machines, project, notation, SynthDef parsing
+  src/ui/       screen, encoders, views
+  src/midi/     MIDI: Web MIDI or the apps' CoreMIDI bridge, pickup, and one driver per controller in drivers/
+  public/synthdefs/   compiled .scsyndef files (committed)
+docker/         local engine image: scsynth + sclang + WebSocket bridge
+```
+
+## Licences
+
+GRV-8 is released under the GNU Affero General Public License v3.0 or later (see
+[LICENSE](../LICENSE)). That matches its engines: SuperSonic (the WASM engine) is AGPL-3.0,
+and SuperCollider is GPL-3.0. If you host a changed GRV-8 for others, the AGPL asks you to
+offer them its source.
+
+All sounds are synthesized (no samples from records) and the built-in songs are original.

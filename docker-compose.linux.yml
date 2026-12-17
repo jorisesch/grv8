@@ -1,0 +1,11 @@
+# Linux: use the host's PulseAudio / PipeWire socket directly.
+#   docker compose -f docker-compose.yml -f docker-compose.linux.yml up --build
+services:
+  groovebox:
+    # run as your user so the PulseAudio socket accepts the connection
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      PULSE_SERVER: unix:/run/pulse/native
+      HOME: /tmp
+    volumes:
+      - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse/native:/run/pulse/native

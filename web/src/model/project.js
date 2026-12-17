@@ -1,0 +1,264 @@
+// Project = tracks (sounds) + parts (patterns) + song (a chain of parts).
+// A part holds steps for every track; a song lists parts with repeat counts.
+
+import { FX_PARAMS, MACHINES, MASTER_PARAMS, MIX_PARAMS } from './machines.js';
+import { makeLfo } from './lfo.js';
+import { parsePart } from './notation.js';
+import { registerProjectSynths } from './synthdef.js';
+
+export const PART_COLORS = ['#ff4f2e', '#ffb02e', '#e8e8e8', '#38d9a9', '#4dabf7', '#b197fc', '#f783ac', '#8ce99a'];
+
+const BASE_NOTES = { bass: 33, stab: 57, pad: 57, pluck: 69, acid: 33, fm: 33, wave: 57, smp: 60 };
+
+export const MIN_TRACKS = 4;
+export const MAX_TRACKS = 16;
+export const SCENES = 4;
+
+const mixDefaults = () => Object.fromEntries([...MIX_PARAMS, ...FX_PARAMS].map((s) => [s.key, s.def]));
+
+export function makeTrack(name, machine, mix = {}, params = {}) {
+  const m = MACHINES[machine];
+  const defaults = mixDefaults();
+  return {
+    name,
+    machine,
+    pitched: !!m.pitched,
+    baseNote: BASE_NOTES[machine] ?? 48,
+    params: Object.fromEntries(m.params.map((s) => [s.key, params[s.key] ?? s.def])),
+    mix: { ...defaults, ...mix },
+    lfos: [makeLfo(), makeLfo()],
+    mute: false,
+  };
+}
+
+/** Changes a track's machine, keeping its name, mix and mute. `params` overrides the machine's defaults. */
+export function setMachine(track, machine, params = {}) {
+  const fresh = makeTrack(track.name, machine, track.mix, params);
+  Object.assign(track, { machine, pitched: fresh.pitched, baseNote: fresh.baseNote, params: fresh.params });
+  // An LFO aimed at a control the new machine does not have is switched off.
+  for (const lfo of track.lfos ?? []) if (lfo.dest && !(lfo.dest in track.params) && !(lfo.dest in track.mix)) lfo.dest = null;
+}
+
+/** A track name no other track uses (notation finds tracks by name). */
+export function uniqueTrackName(project, base) {
+  const taken = new Set(project.tracks.map((t) => t.name));
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}${n}`)) return `${base}${n}`;
+}
+
+/** Adds a track at the end, with an empty row in every part. Returns its index, or -1 when full. */
+export function addTrack(project, machine) {
+  if (project.tracks.length >= MAX_TRACKS) return -1;
+  project.tracks.push(makeTrack(uniqueTrackName(project, MACHINES[machine].label), machine));
+  for (const part of project.parts) { part.tracks.push(new Array(part.length).fill(null)); part.lens?.push(part.length); }
+  for (const scene of project.scenes ?? []) scene?.mutes.push(false);
+  return project.tracks.length - 1;
+}
+
+/** Removes a track and its steps from every part. */
+export function removeTrack(project, index) {
+  if (project.tracks.length <= MIN_TRACKS || !project.tracks[index]) return false;
+  project.tracks.splice(index, 1);
+  // originals of evolving tracks are kept by track number: forget them rather than shift them
+  for (const part of project.parts) { part.tracks.splice(index, 1); part.lens?.splice(index, 1); delete part.home; }
+  for (const scene of project.scenes ?? []) scene?.mutes.splice(index, 1);
+  return true;
+}
+
+/** The parts that can play as a fill, in the order they were marked. */
+export function fillParts(project) {
+  return (project.fills ?? []).map((id) => project.parts.find((p) => p.id === id)).filter(Boolean);
+}
+
+/** Marks or unmarks a part as a fill. project.fillPart stays the first one. */
+export function toggleFill(project, partId) {
+  const fills = (project.fills ?? []).filter((id) => project.parts.some((p) => p.id === id));
+  project.fills = fills.includes(partId) ? fills.filter((id) => id !== partId) : [...fills, partId];
+  project.fillPart = project.fills[0] ?? null;
+  return project.fills.includes(partId);
+}
+
+let partSeq = 0;
+export function newPartId() { return `p${Date.now().toString(36)}${(partSeq++).toString(36)}`; }
+
+export function makePart(name, tracks, notation = '', length = 16, color = PART_COLORS[0]) {
+  const part = { id: newPartId(), name, color, length, tracks: tracks.map(() => new Array(length).fill(null)) };
+  if (notation) applyNotation(part, tracks, notation);
+  return part;
+}
+
+/** Applies notation to a part in place. Tracks the text doesn't name are left as they are. */
+export function applyNotation(part, tracks, text) {
+  const parsed = parsePart(text, tracks, part.tracks, part.length);
+  resizePart(part, parsed.length);
+  for (const [ti, steps] of Object.entries(parsed.tracks)) part.tracks[ti] = steps;
+  return parsed;
+}
+
+/** How many steps a track plays in a part before it loops. Tracks can be shorter than the part. */
+export function trackLen(part, ti) {
+  return Math.max(1, Math.min(part.lens?.[ti] ?? part.length, part.length));
+}
+
+/** The step a track plays at step i of the part. */
+export function stepAt(part, ti, i) {
+  return part.tracks[ti]?.[(i % part.length) % trackLen(part, ti)] ?? null;
+}
+
+// What a longer track is filled with: the bars it already has (whole bars when
+// it has any, else the largest power of two), so growing one step at a time
+// with the knob repeats the pattern instead of repeating its first step.
+function loopBase(len) {
+  if (len >= 16) return Math.floor(len / 16) * 16;
+  return 2 ** Math.floor(Math.log2(Math.max(1, len)));
+}
+
+/**
+ * Sets one track's length in a part. The part is as long as its longest track; shorter tracks
+ * loop inside it and keep their steps. A longer track repeats what it had (base = how much of it).
+ */
+export function setTrackLength(part, ti, length, base = null) {
+  const n = part.tracks.length;
+  const lens = Array.from({ length: n }, (_, i) => trackLen(part, i));
+  const old = lens[ti];
+  const len = Math.max(1, Math.min(64, Math.round(length)));
+  if (len === old) return;
+  lens[ti] = len;
+  const total = Math.max(...lens);
+  const from = Math.min(old, base ?? loopBase(old));
+  part.tracks = part.tracks.map((steps, i) => {
+    const out = new Array(total).fill(null);
+    const keep = i === ti ? Math.min(old, len) : lens[i];
+    for (let k = 0; k < keep && k < total; k++) out[k] = steps[k] ?? null;
+    if (i === ti) for (let k = old; k < len; k++) out[k] = cloneStep(steps[k % from]);
+    return out;
+  });
+  part.length = total;
+  part.lens = lens.every((l) => l === total) ? undefined : lens;
+  if (!part.lens) delete part.lens;
+}
+
+/** Sets the length of the whole part: every track gets that length, looping tracks are written out. */
+export function resizePart(part, length) {
+  if (length === part.length && !part.lens) return;
+  part.tracks = part.tracks.map((steps, ti) => {
+    const tl = trackLen(part, ti);
+    const out = new Array(length).fill(null);
+    for (let i = 0; i < length; i++) out[i] = i < tl ? (steps[i] ?? null) : cloneStep(steps[i % tl]);
+    return out;
+  });
+  part.length = length;
+  delete part.lens;
+}
+
+export function cloneStep(s) {
+  if (!s) return null;
+  return { ...s, notes: s.notes ? [...s.notes] : undefined, locks: s.locks ? { ...s.locks } : undefined };
+}
+
+export function clonePart(part, name) {
+  return { ...structuredClone(part), id: newPartId(), name: name ?? part.name };
+}
+
+export function defaultTracks() {
+  return [
+    makeTrack('KICK', 'kick', { amp: 0.9 }),
+    makeTrack('CLAP', 'clap', { amp: 0.55, revSend: 0.2 }),
+    makeTrack('C.HAT', 'hat', { amp: 0.35, pan: 0.15 }),
+    makeTrack('O.HAT', 'hat', { amp: 0.3, pan: -0.15 }, { decay: 0.28, tone: 9000 }),
+    makeTrack('SWEEP', 'sweep', { amp: 0.25, revSend: 0.4, dlySend: 0.15 }),
+    makeTrack('BASS', 'bass', { amp: 0.6 }, { cutoff: 420, envAmt: 0.6, res: 0.35 }),
+    makeTrack('STAB', 'stab', { amp: 0.32, revSend: 0.3, dlySend: 0.25 }),
+    makeTrack('PAD', 'pad', { amp: 0.25, revSend: 0.5 }),
+  ];
+}
+
+// The demo song: 126 BPM in A minor.
+const DEMO = {
+  INTRO: `
+kick:  x... x... x... x...
+chat:  ..x. ..x. ..x. ..xo
+pad:   a3+c4+e4 _ _ _   _ _ _ _   _ _ _ _   _ _ . .`,
+  BUILD: `
+kick:  x... x... x... x...
+clap:  .... x... ..x. x.xx
+chat:  x.x. x.x. xxx. xxxX
+sweep: x___ ____ ____ ____
+stab:  . . a4+c5+e5' .   . . a4+c5+e5' .   . . a4+c5+e5 .   a4+c5+e5 . a4+c5+e5 a4+c5+e5!
+pad:   a3+c4+e4 _ _ _   _ _ _ _   g3+c4+e4 _ _ _   _ _ _ _`,
+  DROP: `
+kick:  X... x... X... x...
+clap:  .... X... .... X...
+chat:  xoxo xoxo xoxo xoxX
+ohat:  ..x. ..x. ..x. ..x.
+bass:  . a1 a2' a1   . a1 a2' a1   . c2 c3' c2   . g1 g2' g1
+stab:  . . a4+c5+e5 .   . . . a4+c5+e5   . . c5+e5+g5 .   . . g4+b4+d5 .
+pad:   a3+c4+e4 _ _ _   _ _ _ _   c4+e4+g4 _ _ _   g3+b3+d4 _ _ _`,
+  BREAK: `
+chat:  .... .... .... ..o.
+stab:  a4+c5+e5' . . .   . . . .   . . . .   . . c5+e5+g5' .
+pad:   f3+a3+c4 _ _ _   _ _ _ _   e3+g3+c4 _ _ _   _ _ _ _`,
+  FILL: `
+kick:  x... x... x.x. xxxx
+clap:  x.x. x.x. xxxx XXXX
+chat:  xxxx xxxx xxxx xxxx
+sweep: ..x_ ____ ____ ____`,
+  OUTRO: `
+kick:  x... x... x... x...
+chat:  ..x. ..x. ..x. ..x.
+ohat:  .... .... .... ..x.`,
+};
+
+export function demoProject() {
+  const tracks = defaultTracks();
+  const parts = Object.entries(DEMO).map(([name, text], i) => makePart(name, tracks, text, 16, PART_COLORS[i]));
+  const byName = Object.fromEntries(parts.map((p) => [p.name, p.id]));
+  // The FILL sweep falls instead of rising.
+  const fill = parts.find((p) => p.name === 'FILL');
+  const sw = fill.tracks[4].find(Boolean);
+  if (sw) sw.locks = { dir: 0 };
+  return {
+    version: 1,
+    name: 'FIRST LIGHT',
+    synths: [],
+    bpm: 126,
+    swing: 0,
+    tracks,
+    parts,
+    fillPart: byName.FILL,
+    fills: [byName.FILL],
+    scenes: [null, null, null, null],
+    song: [
+      ['INTRO', 2], ['BUILD', 1], ['DROP', 4], ['BREAK', 2], ['BUILD', 1], ['DROP', 4], ['OUTRO', 2],
+    ].map(([n, repeat]) => ({ part: byName[n], repeat })),
+    master: Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])),
+  };
+}
+
+export function validateProject(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.tracks) || !Array.isArray(p.parts)) throw new Error('not a groovebox project');
+  if (p.tracks.length < 1 || p.tracks.length > MAX_TRACKS) throw new Error(`a project has 1 to ${MAX_TRACKS} tracks`);
+  p.synths ??= [];
+  registerProjectSynths(p);
+  for (const t of p.tracks) if (!MACHINES[t.machine]) throw new Error(`unknown machine ${t.machine}`);
+  p.song ??= [];
+  p.master = { ...Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])), ...(p.master ?? {}) };
+  p.swing ??= 0;
+  // Older projects: no insert effects, LFOs, scenes or list of fills yet.
+  for (const t of p.tracks) {
+    t.mix = { ...mixDefaults(), ...t.mix };
+    t.lfos = [0, 1].map((i) => ({ ...makeLfo(), ...(t.lfos?.[i] ?? {}) }));
+  }
+  for (const part of p.parts) {
+    while (part.tracks.length < p.tracks.length) part.tracks.push(new Array(part.length).fill(null));
+    part.tracks.length = p.tracks.length;
+    if (part.lens && part.lens.length !== p.tracks.length) delete part.lens;
+  }
+  p.fills = (p.fills ?? (p.fillPart ? [p.fillPart] : [])).filter((id) => p.parts.some((x) => x.id === id));
+  p.fillPart = p.fills[0] ?? null;
+  p.scenes = Array.from({ length: SCENES }, (_, i) => {
+    const sc = p.scenes?.[i];
+    return sc ? { mutes: p.tracks.map((_, ti) => !!sc.mutes?.[ti]) } : null;
+  });
+  return p;
+}
