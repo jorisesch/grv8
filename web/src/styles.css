@@ -83,6 +83,16 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .transport:active { transform: translateY(1px); box-shadow: 0 1px 0 #0008; }
 .icon-play { width: 0; height: 0; border-left: 10px solid var(--dim); border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-left: 2px; }
 .icon-stop { width: 10px; height: 10px; background: var(--dim); border-radius: 1px; }
+/* a song is loaded but browsers only make sound after a press: the triangle breathes a soft green until
+   the first play or the first press after the engine starts. Slow and smooth, unlike the hard blinks elsewhere. */
+.transport.play.beckon .icon-play { animation: beckon 2.4s ease-in-out infinite; }
+@keyframes beckon {
+  0%, 100% { border-left-color: var(--dim); filter: none; }
+  50% { border-left-color: #39d98a; filter: drop-shadow(0 0 3px rgba(57, 217, 138, 0.55)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transport.play.beckon .icon-play { animation: none; border-left-color: #39d98a; }
+}
 .transport.play.on .icon-play { border-left-color: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
 .bpm {
   background: #070707; border: 1px solid var(--line); border-radius: 3px; padding: 4px 10px; min-width: 82px;
