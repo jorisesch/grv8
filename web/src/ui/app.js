@@ -26,7 +26,6 @@ import { askText, pick, pickGrouped } from './dialog.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
 import { WasmEngine } from '../engine/wasm.js';
-import { LocalEngine } from '../engine/local.js';
 import { installUnlock, unlockAudio } from '../engine/unlock.js';
 import { Midi } from '../midi/midi.js';
 
@@ -73,7 +72,6 @@ export class App {
     this.recording = false;
     this.message = null;
     this.powered = false;
-    this.engineId = storage.get('grv8.engine') ?? 'wasm';
     this.midi = new Midi(this);
     this.build();
     this.refreshMachines();
@@ -256,9 +254,6 @@ export class App {
     // top bar
     this.engineLed = h('span.led');
     this.engineText = h('span.engine-status', 'OFF');
-    this.engineBtns = Object.fromEntries(['wasm', 'local'].map((id) => [id, h('button.seg', {
-      on: { click: () => this.switchEngine(id) }, title: id === 'wasm' ? 'scsynth in this page (WebAssembly)' : 'scsynth in Docker on this computer',
-    }, id.toUpperCase())]));
     this.cpuText = h('span.cpu', '');
     // the play triangle breathes green until the song first plays, so the way in is obvious (see beckon in styles.css)
     this.playBtn = h('button.transport.play.beckon', { title: 'Play (space)', on: { click: () => this.togglePlay() } }, h('i.icon-play'));
@@ -280,7 +275,7 @@ export class App {
 
     const top = h('header.topbar',
       h('div.brand', h('span.logo', 'GRV-8'), this.nameEl),
-      h('div.engine', this.engineLed, h('div.segs', this.engineBtns.wasm, this.engineBtns.local), this.engineText, this.cpuText),
+      h('div.engine', { title: 'Sound engine: SuperCollider (scsynth) running in this page' }, this.engineLed, this.engineText, this.cpuText),
       this.menu,
       h('div.transport-group', this.stopBtn, this.playBtn, this.bpmEl));
 
@@ -823,7 +818,6 @@ export class App {
 
   renderEngine() {
     const e = this.store.engine;
-    for (const id of ['wasm', 'local']) this.engineBtns[id].classList.toggle('on', this.engineId === id);
     const status = e?.status ?? 'off';
     this.engineLed.className = `led ${status}`;
     this.engineText.textContent = status === 'error' ? 'ERROR' : status.toUpperCase();
@@ -850,7 +844,7 @@ export class App {
     this.powered = true;
     // MIDI controllers (Chrome asks once for permission; the Mac and iPad apps use CoreMIDI)
     this.midi.start().catch((e) => console.warn('MIDI unavailable', e));
-    await this.startEngine(this.engineId);
+    await this.startEngine();
   }
 
   /** Tells the engine's LFO synths what each track's LFOs are doing now. */
@@ -893,18 +887,17 @@ export class App {
     if (this.page === 'hot') this.renderKnobs();
   }
 
-  async startEngine(id) {
+  async startEngine() {
     this.booting = true;
     const wasPlaying = this.seq.playing;
     if (wasPlaying) this.seq.stop();
     await this.store.engine?.shutdown();
-    const engine = id === 'wasm' ? new WasmEngine() : new LocalEngine();
+    const engine = new WasmEngine();
     for (const syn of this.project.synths ?? []) engine.extraDefs.set(syn.name, b64.decode(syn.data));
     this.store.engine = engine;
     engine.addEventListener('status', () => {
       this.renderEngine();
       if (engine.status === 'error' && this.seq.playing) this.seq.stop();
-      this.synthView.renderStatus();
     });
     this.renderEngine();
     this.say(`STARTING ${engine.label} ENGINE`);
@@ -914,18 +907,9 @@ export class App {
       this.say(`${engine.label} ENGINE READY`);
       if (wasPlaying) this.seq.play();
     } catch (e) {
-      const hint = id === 'local' ? ' (run docker compose up)' : '';
-      this.say(`ENGINE ERROR: ${e.message}${hint}`.toUpperCase(), true, 6000);
+      this.say(`ENGINE ERROR: ${e.message}`.toUpperCase(), true, 6000);
     }
     this.booting = false;
-    this.synthView.renderStatus();
-  }
-
-  switchEngine(id) {
-    this.engineId = id;
-    storage.set('grv8.engine', id);
-    if (this.powered) this.startEngine(id);
-    this.renderEngine();
   }
 
   togglePlay() { this.seq.playing ? this.stop() : this.play(); }

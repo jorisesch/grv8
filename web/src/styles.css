@@ -63,9 +63,6 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .project-name:hover, .project-name:focus { border-bottom-color: var(--faint); color: var(--text); }
 
 .engine { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.segs { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 2px; }
-.seg { background: transparent; border: 0; border-radius: 2px; padding: 4px 9px; color: var(--dim); font-weight: 700; font-size: 10px; letter-spacing: 0.12em; }
-.seg.on { background: var(--key-hi); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,0.06) inset; }
 .engine-status { font: 700 10px var(--mono); color: var(--dim); min-width: 6ch; }
 .cpu { font: 500 10px var(--mono); color: var(--faint); min-width: 11ch; }
 .led { width: 8px; height: 8px; border-radius: 50%; background: #333; box-shadow: 0 0 0 1px rgba(0,0,0,0.5) inset; }
@@ -326,7 +323,7 @@ html.phone .dj-line { order: 9; }
 .sc-title { --part: #4dabf7; }
 .code-head .small.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 .code.sc.readonly .code-text { caret-color: transparent; }
-.code-head [hidden] { display: none; }
+.code-head [hidden], .synth-list[hidden] { display: none; }
 .code-step { font: 600 10px var(--mono); color: var(--accent); min-width: 6ch; }
 .grow { flex: 1; }
 .hint { font-size: 9px; color: var(--faint); letter-spacing: 0.14em; font-weight: 700; }
@@ -459,7 +456,6 @@ html:not(.phone) .hot-row { display: none; }
   html:not(.phone) .project-name { width: 12ch; }
   html:not(.phone) .engine { gap: 5px; }
   html:not(.phone) .engine-status, html:not(.phone) .cpu { display: none; }
-  html:not(.phone) .seg { padding: 4px 6px; letter-spacing: 0.08em; }
   html:not(.phone) .menu .small { padding: 5px 6px; letter-spacing: 0.06em; }
   html:not(.phone) .transport-group { gap: 5px; }
   html:not(.phone) .transport { width: 36px; }
@@ -517,7 +513,7 @@ html.phone .mini { padding: 8px 9px; font-size: 10px; }
 
 /* top bar: name and the menu that loads things; transport lives in the bottom bar */
 html.phone .topbar { gap: 10px; padding: 0 0 8px; flex-wrap: nowrap; order: 0; }
-html.phone .project-name, html.phone .engine .segs, html.phone .engine-status, html.phone .cpu { display: none; }
+html.phone .project-name, html.phone .engine-status, html.phone .cpu { display: none; }
 html.phone .engine { margin-left: 0; }
 html.phone .logo { font-size: 14px; }
 html.phone .menu { flex: 1; min-width: 0; justify-content: flex-end; }

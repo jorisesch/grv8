@@ -18,8 +18,7 @@ BUILD, DROP, BREAK, OUTRO and similar), so it works on your own songs too. Forms
 ## On an iPad
 
 The app is touch-ready: tap step keys, drag encoders, hold a step to lock a value, double-tap an
-encoder to reset it. Only the WASM engine works there (the LOCAL engine needs Docker on the same
-machine). Three ways to get it onto the iPad:
+encoder to reset it. Three ways to get it onto the iPad:
 
 * Serve the built app (`npm run build`, then host `web/dist/` anywhere with HTTPS) and use
   **Share → Add to Home Screen** in Safari. After one visit online it also works offline.
@@ -133,12 +132,11 @@ Writing moves the cursor on; the keys that change a step (`0`–`8`, `+ - [ ] ! 
 ## SuperCollider
 
 The built-in sounds are SynthDefs in [`synthdefs/groovebox.scd`](../synthdefs/groovebox.scd).
-After changing them, run `./synthdefs/build.sh` (uses a local `sclang`, or the Docker image).
+After changing them, run `./synthdefs/build.sh` (needs SuperCollider's `sclang`).
 
-In the app, **SC** has two tabs. **TRACK SOUND** shows (read only) the SynthDef the selected track plays; it follows the track and the MACHINE menu, and **EDIT A COPY** puts a standalone copy into your code. **YOUR CODE** is a SuperCollider editor. With the LOCAL engine running,
-**COMPILE** sends your code to sclang in the container; each new SynthDef becomes a
-machine you can put on a track (**USE ON T#**). The compiled SynthDef is saved in
-the project, so it also plays on the WASM engine afterwards.
+In the app, **SC** shows (read only) the SynthDef the selected track plays; it follows the
+track and the MACHINE menu. A project that carries its own compiled SynthDefs still plays
+them, and lists them under the code with **USE ON T#**.
 
 ## On a phone
 
@@ -193,19 +191,18 @@ include one. When a request fails, the status line says why and what to do
 ```
 synthdefs/      SynthDef sources (sclang) and build script
 web/            the app (Vite, plain JS)
-  src/engine/   OSC, WASM engine, local engine
+  src/engine/   OSC and the WASM engine (SuperSonic)
   src/seq/      lookahead sequencer
   src/model/    machines, project, notation, SynthDef parsing
   src/ui/       screen, encoders, views
   src/midi/     MIDI: Web MIDI or the apps' CoreMIDI bridge, pickup, and one driver per controller in drivers/
   public/synthdefs/   compiled .scsyndef files (committed)
-docker/         local engine image: scsynth + sclang + WebSocket bridge
 ```
 
 ## Licences
 
 GRV-8 is released under the GNU Affero General Public License v3.0 or later (see
-[LICENSE](../LICENSE)). That matches its engines: SuperSonic (the WASM engine) is AGPL-3.0,
+[LICENSE](../LICENSE)). That matches its engine: SuperSonic (scsynth in WebAssembly) is AGPL-3.0,
 and SuperCollider is GPL-3.0. If you host a changed GRV-8 for others, the AGPL asks you to
 offer them its source.
 

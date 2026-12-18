@@ -104,22 +104,3 @@ and a one-sentence note on what you did. Keep tracks the user did not ask about 
     additionalProperties: false,
   });
 }
-
-/** Returns { code, note }: SuperCollider SynthDef code. */
-export async function assistSynth({ code, request }) {
-  const system = `You write SuperCollider SynthDefs for GRV-8, a groovebox whose engine is scsynth (also in WebAssembly).
-Rules for every SynthDef:
-- It must be a plain SynthDef(...).add; expression; no server boot, no Routines, no GUI, no Buffers or samples.
-- Arguments: out=16, rev=20, dly=22, amp=0.5, pan=0, revSend=0, dlySend=0, freq=220 (for pitched sounds), sus=0.2 (note length in seconds), plus your own sound controls with sensible defaults.
-- Write the signal to Out.ar(out, sig), Out.ar(rev, sig * revSend) and Out.ar(dly, sig * dlySend), stereo (use Pan2 or Balance2).
-- Free itself when done (an envelope with doneAction: 2).
-- Use only core UGens from SuperCollider 3.13 (no sc3-plugins).
-- Name it with a gbx_ prefix.
-Return the full code (you may keep other SynthDefs from the user's code) and a one-sentence note.`;
-  return ask(system, `Current code:\n\n${code}\n\nRequest: ${request}`, {
-    type: 'object',
-    properties: { code: { type: 'string' }, note: { type: 'string' } },
-    required: ['code', 'note'],
-    additionalProperties: false,
-  });
-}
