@@ -78,9 +78,9 @@ export class App {
     this.bindSequencer();
     // DJ mode is on from the start, with the chain playing, so PLAY runs the whole song and then
     // mixes into the next one, forever. DJ (or J) turns it off.
-    this.djOn = true;
+    this.djOn = this.project.song.length > 0;
     this.bindDj();
-    if (this.project.song.length) this.seq.setSongMode(true, 0);
+    if (this.djOn) this.seq.setSongMode(true, 0);
     this.bindKeys();
     store.addEventListener('change', (e) => this.onChange(e.detail.what));
     this.renderAll();
@@ -962,7 +962,15 @@ export class App {
       this.selSteps.clear(); this.renderParts(); this.renderSteps(); this.renderKnobs(); this.codeView.syncFromPart(true);
     });
     seq.addEventListener('queue', () => { this.renderParts(); this.renderSong(); });
-    seq.addEventListener('song', () => this.renderSong());
+    seq.addEventListener('song', () => {
+      // DJ mixes at the end of the chain, so it needs SONG: turning SONG off turns DJ off too.
+      if (this.djOn && !seq.songMode) {
+        this.djOn = false;
+        seq.cancelMix();
+        this.say('DJ OFF (LOOPING ONE PART)');
+      }
+      this.renderSong();
+    });
     seq.addEventListener('transport', () => { this.renderEngine(); this.renderSong(); this.renderSteps(); });
   }
 
