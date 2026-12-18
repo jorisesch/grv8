@@ -1,0 +1,11 @@
+<!-- Source for the GRV-8 app icon: the header wordmark, white on black with the red dot.
+     Render #big at 1024x1024 (iOS AppIcon, then scale to 512 and 180 for the web) and #fav at 64x64 (scale to 32 for favicon-32.png). Needs the Inter font. -->
+<!doctype html><html><head><style>
+html,body{margin:0;background:#0b0b0c}
+.box{width:1024px;height:1024px;display:flex;align-items:center;justify-content:center;background:#0b0b0c}
+.logo{font:800 165px/1 "Inter";letter-spacing:0.14em;color:#f1f1f1;margin-left:0.14em;white-space:nowrap}
+.logo::after{content:'';display:inline-block;width:46px;height:46px;margin-left:8px;border-radius:50%;background:#ff4f2e;vertical-align:31px;box-shadow:0 0 40px #ff4f2e}
+.fav{width:64px;height:64px;display:flex;align-items:center;justify-content:center;background:#0b0b0c}
+.fav .logo{font-size:48px;letter-spacing:0;margin:0}
+.fav .logo::after{width:16px;height:16px;margin-left:3px;vertical-align:16px;box-shadow:0 0 6px #ff4f2e}
+</style></head><body><div class="box" id="big"><span class="logo">GRV-8</span></div><div class="fav" id="fav"><span class="logo">8</span></div></body></html>

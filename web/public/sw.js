@@ -1,7 +1,7 @@
 // Offline support: after one visit online, the app (including the WASM
 // engine and SynthDefs) loads from this cache with no connection.
-const CACHE = 'grv8-v2';
-const CORE = ['./', 'manifest.webmanifest', 'icon-180.png',
+const CACHE = 'grv8-v3';
+const CORE = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'favicon-32.png',
   'synthdefs.json', 'samples.json', 'manual/', 'vendor/supersonic/supersonic.js',
   'vendor/supersonic-core/wasm/clockwork-scsynth.wasm',
   'vendor/supersonic-core/workers/clockwork_audio_worklet.js'];
