@@ -76,7 +76,11 @@ export class App {
     this.build();
     this.refreshMachines();
     this.bindSequencer();
+    // DJ mode is on from the start, with the chain playing, so PLAY runs the whole song and then
+    // mixes into the next one, forever. DJ (or J) turns it off.
+    this.djOn = true;
     this.bindDj();
+    if (this.project.song.length) this.seq.setSongMode(true, 0);
     this.bindKeys();
     store.addEventListener('change', (e) => this.onChange(e.detail.what));
     this.renderAll();
