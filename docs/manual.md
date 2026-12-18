@@ -1,6 +1,7 @@
 # GRV-8 manual
 
 Everything the app does, page by page. The short version is in the [README](../README.md).
+The illustrated manual for players is at [www.esch.nyc/grv8/manual](https://www.esch.nyc/grv8/manual/) (`web/public/manual/`); keep the two in step.
 
 ## Songs
 
