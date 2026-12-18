@@ -85,7 +85,7 @@ public class MidiBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func receive(_ list: UnsafePointer<MIDIPacketList>, from id: String) {
         lock.lock()
-        let splitter = parsers[id] ?? MidiSplitter()
+        let splitter = parsers[id] ?? MidiSplitter(name: sources[id].map(Self.endpointName) ?? id)
         parsers[id] = splitter
         lock.unlock()
         // Apple's own packet walker (iOS 14+): handles the packed, unaligned layout of the list.
@@ -133,6 +133,9 @@ public class MidiBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
 /// Splits a byte stream into whole MIDI messages (running status, SysEx across packets).
 final class MidiSplitter {
+    let clock: ClockWatch
+    init(name: String = "MIDI") { clock = ClockWatch(name: name) }
+
     private var status: UInt8 = 0
     private var pending: [UInt8] = []
     private var sysex: [UInt8]?
@@ -143,7 +146,11 @@ final class MidiSplitter {
             // real-time bytes may arrive anywhere; GRV-8 only listens to start, continue and stop,
             // so clock (F8, 24 a beat) and active sensing (FE) are dropped here instead of
             // flooding the bridge (and Xcode's console) with a message each
-            if b >= 0xF8 { if b == 0xFA || b == 0xFB || b == 0xFC { out.append([b]) }; continue }
+            if b >= 0xF8 {
+                if b == 0xF8 { clock.tick() }
+                if b == 0xFA || b == 0xFB || b == 0xFC { out.append([b]) }
+                continue
+            }
             if var s = sysex {
                 s.append(b)
                 if b == 0xF7 { out.append(s); sysex = nil } else if b & 0x80 != 0 { sysex = nil } else { sysex = s }
@@ -173,6 +180,38 @@ final class MidiSplitter {
             }
         }
         return out
+    }
+}
+
+/// Watches incoming MIDI clock without passing it on, and logs only when it misbehaves:
+/// a tick much later than the steady rate (dropped or stalled clock), or ticks far too fast.
+/// A pause of over a second counts as the clock having stopped, which is not an error.
+final class ClockWatch {
+    private let name: String
+    private var last: UInt64 = 0
+    private var average: Double = 0 // ms between ticks, smoothed
+    private var steady = 0 // ticks in a row since the clock (re)started
+    private var lastLog: UInt64 = 0
+
+    init(name: String) { self.name = name }
+
+    func tick() {
+        let now = DispatchTime.now().uptimeNanoseconds
+        defer { last = now }
+        guard last != 0 else { return }
+        let ms = Double(now - last) / 1_000_000
+        if ms > 1000 { steady = 0; average = 0; return } // stopped and started again
+        steady += 1
+        if steady < 24 { average = average == 0 ? ms : average * 0.8 + ms * 0.2; return } // settling
+        // USB batches ticks, so only a big miss counts: over 3x late, or 4x too fast
+        if ms > average * 3 + 5 || ms * 4 < average {
+            if now - lastLog > 1_000_000_000 { // at most one line a second
+                lastLog = now
+                NSLog("GRV-8 MIDI clock from %@: tick after %.1f ms, expected about %.1f ms", name, ms, average)
+            }
+            return
+        }
+        average = average * 0.95 + ms * 0.05
     }
 }
 
