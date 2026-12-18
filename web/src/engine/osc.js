@@ -1,5 +1,4 @@
-// Minimal OSC 1.0 encoder/decoder. Both engines take the same bytes:
-// SuperSonic through sendOSC(), the local scsynth through the WebSocket bridge.
+// Minimal OSC 1.0 encoder/decoder; SuperSonic takes these bytes through sendOSC().
 
 const NTP_EPOCH_OFFSET = 2208988800; // seconds from 1900 to 1970
 

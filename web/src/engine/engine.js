@@ -1,7 +1,5 @@
-// Shared engine logic. An engine is anything that takes scsynth OSC:
-// WasmEngine (SuperSonic in this page) or LocalEngine (scsynth in Docker,
-// reached through the WebSocket bridge). Both get the same SynthDefs, the
-// same node tree and the same messages, so a song sounds the same on either.
+// Shared engine logic: anything that takes scsynth OSC. The one engine is
+// WasmEngine (SuperSonic, scsynth compiled to WebAssembly, in this page).
 
 import { encodeBundle, encodeMessage, f } from './osc.js';
 import { SYNTHDEF_NAMES } from '../model/machines.js';
