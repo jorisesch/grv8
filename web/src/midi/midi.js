@@ -28,7 +28,8 @@ export class Midi {
       if (port.grv8Tapped === port.onmidimessage && port.onmidimessage) continue;
       const inner = port.onmidimessage;
       const tapped = (e) => {
-        if (performance.now() < this.monitorUntil) {
+        // clock and active sensing come many times a second: not worth showing
+        if (performance.now() < this.monitorUntil && e.data[0] !== 0xf8 && e.data[0] !== 0xfe) {
           const hex = [...e.data].slice(0, 8).map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
           this.app.say(`MIDI ${shortName(port.name)}: ${hex}${inner ? '' : ' (NOT LISTENED TO)'}`, false, 2500);
         }

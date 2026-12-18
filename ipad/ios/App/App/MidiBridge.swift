@@ -140,7 +140,10 @@ final class MidiSplitter {
     func feed(_ bytes: [UInt8]) -> [[UInt8]] {
         var out: [[UInt8]] = []
         for b in bytes {
-            if b >= 0xF8 { out.append([b]); continue } // clock, start, stop: may arrive anywhere
+            // real-time bytes may arrive anywhere; GRV-8 only listens to start, continue and stop,
+            // so clock (F8, 24 a beat) and active sensing (FE) are dropped here instead of
+            // flooding the bridge (and Xcode's console) with a message each
+            if b >= 0xF8 { if b == 0xFA || b == 0xFB || b == 0xFC { out.append([b]) }; continue }
             if var s = sysex {
                 s.append(b)
                 if b == 0xF7 { out.append(s); sysex = nil } else if b & 0x80 != 0 { sysex = nil } else { sysex = s }
