@@ -269,6 +269,8 @@ export class App {
       h('button.small', { on: { click: () => fileInput.click() }, title: 'Load a project JSON file' }, 'LOAD'),
       h('button.small', { on: { click: () => this.pickSong() }, title: 'Load one of the built-in songs' }, 'SONGS'),
       (this.kitBtn = h('button.small', { on: { click: () => this.pickKit() }, title: 'Swap every sound for a kit; the patterns stay. ORIGINAL brings the song\'s own sounds back.' }, 'KITS')),
+      // the manual opens in a new tab; inside the iPad/Mac app there are no tabs, so it opens in place (it links back)
+      h('a.small.help', { href: 'manual/', ...(window.Capacitor ? {} : { target: '_blank', rel: 'noopener' }), title: 'The GRV-8 manual' }, '?'),
       fileInput);
 
     const top = h('header.topbar',

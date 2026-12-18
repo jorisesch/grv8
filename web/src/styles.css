@@ -104,6 +104,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   font-weight: 700; letter-spacing: 0.1em; box-shadow: 0 1px 0 #0008, 0 1px 0 rgba(255,255,255,0.04) inset;
 }
 .small { padding: 5px 9px; font-size: 10px; }
+a.small { display: inline-flex; align-items: center; text-decoration: none; }
 .mini { padding: 3px 6px; font-size: 9px; }
 .small:hover, .mini:hover { color: var(--text); }
 .small:active, .mini:active { transform: translateY(1px); }

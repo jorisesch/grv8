@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="color-scheme" content="dark">
+<title>GRV-8 manual</title>
+<meta name="description" content="The GRV-8 manual: songs, parts and fills, the step grid, sound pages, live code, the Launchkey and more.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23161618'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23ff4f2e'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0b0b0c; --body: #19191b; --body-hi: #212124; --panel: #121214; --line: #2a2a2e;
+  --key: #232326; --key-hi: #2d2d31; --text: #d9d9db; --bright: #f2f2f3; --dim: #8a8a91; --faint: #4d4d54;
+  --accent: #ff4f2e; --accent-soft: rgba(255,79,46,0.14); --ok: #38d9a9; --code: #6fd6e8; --amber: #ffb547;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --r: 3px; --nav: 248px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--bright); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+::selection { background: var(--accent); color: #fff; }
+
+/* ------------------------------------------------ navigation */
+nav.toc { position: fixed; inset: 0 auto 0 0; width: var(--nav); padding: 28px 22px 40px; overflow-y: auto;
+  border-right: 1px solid var(--line); background: linear-gradient(180deg, var(--body-hi), var(--body) 140px); }
+.brand { display: flex; align-items: baseline; gap: 10px; text-decoration: none; color: var(--bright); margin-bottom: 4px; }
+.logo { font: 800 20px/1 var(--sans); letter-spacing: 0.18em; color: var(--bright); }
+.logo::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--accent); vertical-align: 3px; box-shadow: 0 0 10px var(--accent); }
+.brand small { font: 700 10px var(--mono); letter-spacing: 0.2em; color: var(--dim); }
+.open-app { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 22px 0 26px; padding: 9px 12px; text-decoration: none;
+  font: 800 11px var(--sans); letter-spacing: 0.16em; color: var(--bright); border-radius: var(--r);
+  background: linear-gradient(180deg, var(--key-hi), var(--key)); border: 1px solid #000a; box-shadow: 0 2px 0 #0008, 0 1px 0 rgba(255,255,255,0.06) inset; }
+.open-app::before { content: ''; border-left: 8px solid var(--ok); border-top: 5px solid transparent; border-bottom: 5px solid transparent; filter: drop-shadow(0 0 4px var(--ok)); }
+.open-app:hover { color: var(--bright); border-color: rgba(56,217,169,0.4); }
+.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.toc li { counter-increment: s; }
+.toc li a { display: flex; gap: 12px; padding: 6px 8px; margin: 0 -8px; border-radius: 2px; text-decoration: none; color: var(--dim);
+  font: 700 11.5px/1.3 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; border-left: 2px solid transparent; }
+.toc li a::before { content: counter(s, decimal-leading-zero); font: 600 10.5px/1.45 var(--mono); color: var(--faint); letter-spacing: 0; }
+.toc li a:hover { color: var(--text); background: var(--panel); }
+.toc li a.on { color: var(--bright); background: var(--accent-soft); border-left-color: var(--accent); }
+.toc li a.on::before { color: var(--accent); }
+.menu-btn { display: none; }
+
+/* ------------------------------------------------ page */
+main { margin-left: var(--nav); padding: 0 56px 120px; }
+.wrap { max-width: 860px; margin: 0 auto; }
+.hero { padding: 72px 0 28px; }
+.kicker { font: 700 11px var(--mono); letter-spacing: 0.24em; color: var(--accent); text-transform: uppercase; }
+h1 { font: 800 clamp(44px, 7vw, 76px)/0.95 var(--sans); letter-spacing: 0.06em; color: var(--bright); margin: 14px 0 18px; }
+h1 .dot { display: inline-block; width: 0.16em; height: 0.16em; border-radius: 50%; background: var(--accent); box-shadow: 0 0 18px var(--accent); margin-left: 0.12em; vertical-align: 0.12em; }
+.lede { font-size: 20px; line-height: 1.55; color: var(--text); max-width: 640px; margin: 0; }
+.lede b { color: var(--bright); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; padding: 0; list-style: none; }
+.chips li { font: 700 10.5px var(--mono); letter-spacing: 0.14em; color: var(--dim); padding: 5px 9px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel); text-transform: uppercase; }
+.chips li b { color: var(--ok); font-weight: 700; }
+
+figure { margin: 28px 0; }
+.shot { display: block; width: 100%; height: auto; border-radius: var(--r); border: 1px solid var(--line);
+  box-shadow: 0 30px 60px -20px #000, 0 0 0 1px #000; background: var(--body); }
+.hero-shot { margin: 44px -40px 0; position: relative; }
+.hero-shot::after { content: ''; position: absolute; inset: auto 10% -40px; height: 80px; background: radial-gradient(closest-side, rgba(255,79,46,0.18), transparent); z-index: -1; filter: blur(10px); }
+figcaption { font: 500 12px/1.5 var(--mono); color: var(--dim); margin-top: 12px; letter-spacing: 0.02em; }
+figcaption b { color: var(--text); font-weight: 600; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.side-fig { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 32px; align-items: start; }
+.side-fig figure { margin: 6px 0 0; }
+
+section { padding-top: 64px; }
+section + section { border-top: 1px solid var(--line); margin-top: 56px; }
+.num { font: 700 12px var(--mono); color: var(--accent); letter-spacing: 0.2em; }
+h2 { font: 800 30px/1.15 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--bright); margin: 8px 0 18px; }
+h3 { font: 800 13px/1.3 var(--sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--bright); margin: 36px 0 10px; display: flex; align-items: center; gap: 10px; }
+h3::before { content: ''; width: 3px; height: 14px; background: var(--accent); border-radius: 1px; }
+p { margin: 0 0 14px; }
+.intro { font-size: 18px; color: var(--text); }
+strong, b { color: var(--bright); font-weight: 650; }
+ul.list { margin: 0 0 16px; padding: 0; list-style: none; }
+ul.list li { position: relative; padding-left: 22px; margin: 0 0 9px; }
+ul.list li::before { content: ''; position: absolute; left: 4px; top: 0.72em; width: 6px; height: 6px; background: var(--faint); border-radius: 1px; }
+
+/* keys that look like the hardware */
+kbd, .key { display: inline-block; font: 800 10.5px/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--bright);
+  padding: 5px 7px 4px; margin: 0 1px; border-radius: 2px; vertical-align: 1px; white-space: nowrap;
+  background: linear-gradient(180deg, var(--key-hi), var(--key)); border: 1px solid #000a; box-shadow: 0 2px 0 #000b, 0 1px 0 rgba(255,255,255,0.07) inset; }
+kbd { font-family: var(--mono); font-weight: 700; letter-spacing: 0.02em; text-transform: none; color: var(--text); }
+.key.red { color: var(--accent); }
+code { font: 500 0.88em var(--mono); color: var(--code); background: var(--panel); border: 1px solid var(--line); padding: 1px 5px; border-radius: 2px; }
+
+/* cards */
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 20px 0 8px; }
+.card { background: linear-gradient(180deg, var(--body-hi), var(--body)); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px 14px; }
+.card h4 { margin: 0 0 6px; font: 800 12px var(--sans); letter-spacing: 0.16em; color: var(--bright); display: flex; justify-content: space-between; align-items: center; }
+.card h4 span { font: 700 10px var(--mono); color: var(--faint); letter-spacing: 0.05em; }
+.card p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--text); }
+
+.note { display: flex; gap: 14px; margin: 22px 0; padding: 14px 18px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--ok); font-size: 15px; }
+.note::before { content: 'TIP'; font: 800 10px/2.1 var(--mono); letter-spacing: 0.2em; color: var(--ok); }
+.note.warn { border-left-color: var(--amber); }
+.note.warn::before { content: 'NOTE'; color: var(--amber); }
+.note p { margin: 0; }
+
+/* tables */
+.table { overflow-x: auto; margin: 18px 0 22px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.5; }
+th { text-align: left; font: 800 10px var(--mono); letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; padding: 11px 16px; background: var(--body); border-bottom: 1px solid var(--line); }
+td { padding: 10px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; color: var(--bright); font-weight: 600; width: 1%; }
+tbody tr:hover td { background: rgba(255,255,255,0.015); }
+
+/* code */
+pre { margin: 18px 0 22px; padding: 18px 20px; overflow-x: auto; background: #050506; border: 1px solid var(--line); border-radius: var(--r);
+  font: 500 14px/1.75 var(--mono); color: var(--text); }
+pre .k { color: #b58cff; } pre .n { color: var(--code); } pre .x { color: var(--accent); } pre .c { color: var(--faint); } pre .t { color: var(--dim); }
+
+/* shortcuts */
+.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 28px; margin: 18px 0; }
+.keys div { display: flex; justify-content: space-between; gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 14.5px; }
+.keys div span:last-child { white-space: nowrap; }
+
+/* swatches for machines */
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 18px; padding: 0; list-style: none; }
+.tags li { font: 700 11px var(--mono); letter-spacing: 0.1em; padding: 5px 9px; border-radius: 2px; background: var(--key); border: 1px solid #000a; color: var(--text); text-transform: uppercase; }
+.tags li.d { border-left: 3px solid var(--accent); }
+.tags li.s { border-left: 3px solid var(--code); }
+.tags li.m { border-left: 3px solid var(--amber); }
+
+footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line); font: 500 12px/1.7 var(--mono); color: var(--dim); display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+/* ------------------------------------------------ small screens */
+@media (max-width: 1080px) {
+  main { padding: 0 32px 100px; }
+  .hero-shot { margin: 36px 0 0; }
+  .side-fig { grid-template-columns: 1fr; }
+  .side-fig figure { max-width: 320px; }
+}
+@media (max-width: 860px) {
+  :root { --nav: 0px; }
+  nav.toc { transform: translateX(-100%); width: 280px; z-index: 20; transition: transform 0.2s; box-shadow: 20px 0 40px #000c; }
+  body.nav-open nav.toc { transform: none; }
+  .menu-btn { display: block; position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 30; }
+  main { padding: 0 20px 80px; }
+  .hero { padding-top: 64px; }
+  .lede { font-size: 18px; }
+  .pair { grid-template-columns: 1fr; }
+  h2 { font-size: 24px; }
+  td:first-child { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } nav.toc { transition: none; } }
+
+/* ------------------------------------------------ print: light paper */
+@media print {
+  @page { margin: 16mm 14mm; }
+  :root { --bg: #fff; --text: #222226; --bright: #000; --dim: #55555c; --faint: #9a9aa0; --line: #d6d6da; --panel: #f6f6f7; --body: #efeff1; --body-hi: #f6f6f7; --key: #ececee; --key-hi: #f6f6f7; --code: #0a6b7a; }
+  body { font-size: 11pt; }
+  nav.toc, .menu-btn { display: none; }
+  main { margin: 0; padding: 0; }
+  .hero { padding-top: 0; }
+  .shot { box-shadow: none; }
+  section { break-inside: auto; padding-top: 24px; }
+  h2, h3, figure, .table, pre, .card { break-inside: avoid; }
+  pre { background: #f6f6f7; }
+  kbd, .key { box-shadow: none; border-color: #bbb; }
+}
+</style>
+</head>
+<body>
+
+<button class="key menu-btn" id="menu" aria-expanded="false" aria-controls="toc">Contents</button>
+
+<nav class="toc" id="toc" aria-label="Contents">
+  <a class="brand" href="#top"><span class="logo">GRV-8</span><small>MANUAL</small></a>
+  <a class="open-app" href="../">OPEN GRV-8</a>
+  <ol>
+    <li><a href="#start">Getting started</a></li>
+    <li><a href="#songs">Songs and albums</a></li>
+    <li><a href="#parts">Parts, fills, song</a></li>
+    <li><a href="#tracks">Tracks and scenes</a></li>
+    <li><a href="#grid">The step grid</a></li>
+    <li><a href="#sound">Sound pages</a></li>
+    <li><a href="#machines">Machines and kits</a></li>
+    <li><a href="#gen">Generative tracks</a></li>
+    <li><a href="#code">Live code</a></li>
+    <li><a href="#sc">SuperCollider</a></li>
+    <li><a href="#ai">AI help</a></li>
+    <li><a href="#launchkey">Launchkey</a></li>
+    <li><a href="#devices">iPad, Mac, phone</a></li>
+    <li><a href="#keys">Shortcuts</a></li>
+    <li><a href="#about">About</a></li>
+  </ol>
+</nav>
+
+<main id="top">
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">The manual</div>
+  <h1>GRV-8<span class="dot"></span></h1>
+  <p class="lede">A groovebox for electronic dance music with <b>SuperCollider</b> running right in the page. Program drums, bass and synths on the step grid or as live code, build a song out of parts, and switch between them, their fills and whole albums while it plays.</p>
+  <ul class="chips">
+    <li><b>●</b> Runs in the browser</li>
+    <li>Works offline</li>
+    <li>63 built-in songs</li>
+    <li>Up to 16 tracks</li>
+    <li>MIDI: Launchkey MK4</li>
+  </ul>
+</header>
+
+<figure class="hero-shot">
+  <img class="shot" src="img/app.jpg" width="1360" height="760" alt="The GRV-8 window: tracks on the left, the screen with the step grid and eight encoders in the middle, parts and the song chain on the right, sixteen step keys along the bottom.">
+  <figcaption><b>FIRST LIGHT</b>, the DROP part, bass track selected. Tracks left, screen and encoders centre, parts and song right, step keys below.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<section id="start">
+  <div class="num">01</div>
+  <h2>Getting started</h2>
+  <p class="intro">Open GRV-8 and click anywhere (or press any key) to start the engine: browsers only allow sound after a click. The light next to the logo turns green when it is ready.</p>
+  <ul class="list">
+    <li>Press <span class="key">▶</span> or <kbd>Space</kbd> to play. The play triangle breathes green until you do.</li>
+    <li><span class="key">Songs</span> opens the song list. Every song is made of parts (intro, build, drop, break…) that you can switch while it plays.</li>
+    <li>Drag the tempo up or down, scroll on it, or double-click it to type a number.</li>
+    <li><span class="key">Undo</span> and <span class="key">Redo</span> (<kbd>Ctrl Z</kbd>, <kbd>Ctrl Shift Z</kbd>) take back anything, including loading a song.</li>
+    <li><span class="key">Save</span> downloads the song as a file, <span class="key">Load</span> opens one. Your work is also kept in the browser on that device.</li>
+  </ul>
+  <div class="note"><p>After one visit online, GRV-8 keeps working with no connection, so it plays fine on a plane. Everything it needs, the engine and all sounds included, is stored on the device.</p></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="songs">
+  <div class="num">02</div>
+  <h2>Songs and albums</h2>
+  <div class="side-fig">
+    <div>
+      <p class="intro"><span class="key">Songs</span> lists the built-in songs, grouped into albums by style or mood that fold open and shut. Loading one switches <b>SONG</b> mode on, so play runs the whole arrangement. Press <span class="key">Song</span> to loop just one part instead.</p>
+      <p>Loading a song replaces what you had, and <b>Undo</b> brings yours back.</p>
+      <h3>Form</h3>
+      <p><span class="key">Form</span> rearranges the song's parts into another shape: classic, short, big build, double drop, breakdown, journey or DJ tool. It picks parts by name (INTRO, VERSE, BUILD, DROP, BREAK, OUTRO and similar), so it works on your own songs too.</p>
+    </div>
+    <figure><img class="shot" src="img/songs.jpg" width="410" height="800" alt="The song list with the FESTIVAL album open: First Light, Skyline, Stargate and more, with style and tempo." loading="lazy"><figcaption>63 songs in 14 albums.</figcaption></figure>
+  </div>
+
+  <h3>DJ: an endless mix</h3>
+  <p><span class="key">DJ</span> (next to SONG, or <kbd>J</kbd>) plays the built-in songs forever, album after album, each one mixing into the next while its last part runs.</p>
+  <div class="grid-cards">
+    <div class="card"><h4>Bars 1–8 <span>BLEND</span></h4><p>The next song's hats fade in while the kick morphs into the next song's kick and the tempo glides across.</p></div>
+    <div class="card"><h4>Bar 9 <span>SWAP</span></h4><p>Kick and bass swap on the downbeat, so there are never two kicks or two basslines at once.</p></div>
+    <div class="card"><h4>Bars 9–16 <span>OUT</span></h4><p>The old song fades out. Songs more than 20 BPM apart echo out and cut instead.</p></div>
+  </div>
+  <p>The line under SONG shows the next song, or the mix bar by bar.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="parts">
+  <div class="num">03</div>
+  <h2>Parts, fills and the song</h2>
+  <div class="side-fig">
+    <div>
+      <p class="intro">This is the fun bit: switching parts and dropping fills while the song plays.</p>
+      <ul class="list">
+        <li><b>Parts:</b> click a part to play it next. It switches at the end of the current one, so you always land on the beat.</li>
+        <li><b>FILL</b> (or hold <kbd>F</kbd>) swaps in the fill part's steps while held, in time with the bar. A tap plays the fill to the end of the bar.</li>
+        <li><b>ROLL</b> (hold, or <kbd>G</kbd>) repeats the selected track in 32nd notes.</li>
+        <li><b>SONG</b> plays the chain below it. Click a chip's <b>×N</b> to change how often it repeats, <span class="key">+Add</span> appends the current part.</li>
+      </ul>
+    </div>
+    <figure><img class="shot" src="img/side.jpg" width="284" height="360" alt="The parts panel: INTRO, BUILD, DROP, BREAK, FILL and OUTRO, the FILL and ROLL buttons, and the song chain." loading="lazy"><figcaption>Parts, FILL and ROLL, and the song chain.</figcaption></figure>
+  </div>
+
+  <h3>Fills</h3>
+  <p><span class="key">Fill part ±</span> marks the current part as a fill. A song can have several, and the button next to it picks which one FILL plays.</p>
+  <p>Each track has an <span class="key">F</span> button. With F lit on some tracks, FILL changes only those tracks and the rest carry on. With no F lit, FILL changes every track.</p>
+
+  <h3>Part buttons</h3>
+  <p><span class="key">+New</span>, <span class="key">Copy</span>, <span class="key">Name</span>, <span class="key">Clr</span> and <span class="key">Del</span> work on the part you are editing. <span class="key">Tools</span> works on the selected track in that part: euclidean rhythm, random pattern, shift left or right, reverse, thin out, clear, clear locks, and double the part length. All of it can be undone.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="tracks">
+  <div class="num">04</div>
+  <h2>Tracks and scenes</h2>
+  <div class="side-fig">
+    <div>
+      <p class="intro">Each row is a track with its own sound. Click one to select it: the screen, the encoders and the step keys follow it.</p>
+      <div class="table"><table>
+        <tbody>
+          <tr><td><span class="key">M</span></td><td>Mute. <kbd>Shift</kbd> + a number key does the same.</td></tr>
+          <tr><td><span class="key">S</span></td><td>Solo.</td></tr>
+          <tr><td><span class="key">F</span></td><td>Arm the track for FILL.</td></tr>
+          <tr><td><span class="key">G</span></td><td>Let the track evolve (see <a href="#gen">Generative tracks</a>).</td></tr>
+        </tbody>
+      </table></div>
+      <p><span class="key">+</span> adds a track (up to 16), <span class="key">−</span> removes the selected one, <span class="key">Name</span> renames it. Number keys <kbd>1</kbd>–<kbd>0</kbd> select tracks.</p>
+    </div>
+    <figure><img class="shot" src="img/tracks.jpg" alt="The track list: KICK, CLAP, C.HAT, O.HAT, SWEEP, BASS, STAB and PAD, each with M, S, F and G buttons, and the scene buttons below." loading="lazy"></figure>
+  </div>
+
+  <h3>Scenes</h3>
+  <p>Scenes <span class="key">1</span> to <span class="key">4</span> remember which tracks are muted. Mute some tracks, then tap an empty scene number to save that. Tap a lit number to get it back, hold a number to overwrite it, and <span class="key">Clr</span> then a number empties it. Hovering a scene outlines the mute buttons it would change.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="grid">
+  <div class="num">05</div>
+  <h2>The step grid</h2>
+  <p class="intro">The sixteen step keys along the bottom are the selected track in the current part. Click a key to turn a hit (a <i>trig</i>) on or off. The screen shows every track at once, with the selected one outlined.</p>
+
+  <figure><img class="shot" src="img/grid.jpg" width="820" height="493" alt="The TRIG page for the bass track: all eight tracks as rows of bars, a note lane below showing A1, A2, C2, C3, G1 and G2, and the encoders NOTE, VEL, LEN, PROB, RTRG, STPS, SWNG and BPM." loading="lazy">
+  <figcaption>The <b>TRIG</b> page. Under the tracks, the note lane shows the selected track's notes by pitch.</figcaption></figure>
+
+  <h3>The TRIG page</h3>
+  <p>Encoders A to E set the <b>note</b>, <b>velocity</b>, <b>length</b>, <b>probability</b> and <b>retrig</b> (2 to 8 hits inside one step) of the selected steps. F to H are the track length, swing and tempo.</p>
+  <p><b>Drag a note up or down</b> in the note lane to change its pitch (<kbd>Shift</kbd> moves an octave). Chords move together. Tap an empty column to add a step. On drum tracks the lane shows how hard each step hits.</p>
+
+  <h3>Step locks</h3>
+  <p>Any step can hold its own knob values. Hold a step key (or right-click or shift-click it), open SRC, FX or MIX and turn a knob: only that step changes, and it gets a <b style="color:var(--accent)">red bar</b>. The line under the step keys lists what a step holds. Double-click a locked knob to remove its value.</p>
+
+  <h3>Copy a step</h3>
+  <p>Hold a step, press <span class="key">Copy</span> (<kbd>Ctrl C</kbd>), hold another step and press <span class="key">Paste</span> (<kbd>Ctrl V</kbd>). It copies accent, velocity, length, chance, retrig and the step's own knob values but keeps the target's note. <span class="key">Paste+Note</span> (<kbd>Ctrl Shift V</kbd>) takes the note too.</p>
+
+  <h3>Longer patterns</h3>
+  <p><b>STPS</b> sets the length of the selected track in this part, 1 to 64 steps. The part is as long as its longest track. Shorter tracks loop inside it, so a 32-step bassline can run over 16-step drums, and odd lengths give polymeters. The buttons <span class="key">1-16</span> <span class="key">17-32</span>… under the step keys (or <kbd>←</kbd> <kbd>→</kbd>) pick which sixteen steps you see.</p>
+  <p>While a song plays, the view follows the playhead. Pick a step page and it stays put for 10 seconds (each edit adds time), so you can work without it moving away. The page button flashes green and the screen shows <b>LOCK</b>.</p>
+
+  <h3>More</h3>
+  <ul class="list">
+    <li><b>Slides</b> (ACID only): a note of length 2 or more that reaches the next note makes that one slide in. Such steps show a small arrow.</li>
+    <li><span class="key red">Rec</span> records knob moves. While the song plays, turn a SRC, MIX or FX knob and the value is written into each step of that track as it passes. <b>Tools › Clear locks</b> removes them again.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="sound">
+  <div class="num">06</div>
+  <h2>Sound pages</h2>
+  <p class="intro">The page keys under the screen pick what the eight encoders <b>A</b> to <b>H</b> do. Drag an encoder up or down to turn it and double-click it to reset.</p>
+
+  <div class="grid-cards">
+    <div class="card"><h4>TRIG <span>Q</span></h4><p>Note, velocity, length, chance and retrig of the selected steps. Track length, swing, tempo.</p></div>
+    <div class="card"><h4>SRC <span>W</span></h4><p>The track's sound: the controls of its machine.</p></div>
+    <div class="card"><h4>MIX <span>E</span></h4><p>Level, pan, reverb and delay sends, transpose.</p></div>
+    <div class="card"><h4>FX <span>R</span></h4><p>Insert effects: overdrive, sample-rate crush, low pass and high pass. They lock per step like any other knob.</p></div>
+    <div class="card"><h4>LFO <span>T</span></h4><p>Two LFOs per track that move any SRC, MIX or FX control.</p></div>
+    <div class="card"><h4>GEN <span>U</span></h4><p>Euclidean rhythms, dice, scales and evolving tracks.</p></div>
+    <div class="card"><h4>MST <span>Y</span></h4><p>The master bus: sidechain duck, reverb, delay and filters.</p></div>
+    <div class="card"><h4>HOT <span>I</span></h4><p>Four performance knobs on the whole mix. The key glows red while one is turned.</p></div>
+  </div>
+
+  <div class="pair">
+    <figure><img class="shot" src="img/lfo.jpg" width="820" height="493" alt="The LFO page with the LFO shape drawn on the screen." loading="lazy"><figcaption><b>LFO</b>: the shape, its range and a dot running along it.</figcaption></figure>
+    <figure><img class="shot" src="img/hot.jpg" width="820" height="493" alt="The HOT page with FILTER, ECHO, WASH and RISE knobs." loading="lazy"><figcaption><b>HOT</b>: FILTER, ECHO, WASH and RISE.</figcaption></figure>
+  </div>
+
+  <h3>LFOs</h3>
+  <p>Knob A (and E for the second LFO) picks what it moves. <b>SHAPE</b> is sine, triangle, ramp, square or random. <b>EVERY</b> is the length of one cycle in steps or bars. <b>DEPTH</b> is how far it swings around the control's own setting; negative turns it upside down. LFOs run in time with the tempo, so a held pad keeps moving while it sounds. Level and transpose are set once per note.</p>
+
+  <h3>Hot knobs</h3>
+  <div class="table"><table>
+    <tbody>
+      <tr><td>FILTER</td><td>Left closes a low pass, right opens a high pass, the middle is off.</td></tr>
+      <tr><td>ECHO</td><td>Throws the mix into the tempo delay.</td></tr>
+      <tr><td>WASH</td><td>Dissolves the mix into a big reverb.</td></tr>
+      <tr><td>RISE</td><td>Build-up noise while the bass thins out. It springs back to zero when you let go, for the drop.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Hot knobs are smoothed and are not saved with the song.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="machines">
+  <div class="num">07</div>
+  <h2>Machines and kits</h2>
+  <p class="intro">Every track plays one <b>machine</b>, picked in the MACHINE menu. All of them are SuperCollider synths; nothing is sampled from records.</p>
+  <ul class="tags">
+    <li class="d">Kick</li><li class="d">Clap</li><li class="d">Snare</li><li class="d">Hat</li><li class="d">Perc</li><li class="d">Tom</li><li class="d">Cymbal</li><li class="d">Sweep</li>
+    <li class="s">Bass</li><li class="s">Acid</li><li class="s">FM bass</li><li class="s">Stab</li><li class="s">Wave</li><li class="s">Vox</li><li class="s">Pad</li><li class="s">Pluck</li>
+    <li class="m">Smpl</li>
+  </ul>
+  <div class="grid-cards">
+    <div class="card"><h4>ACID</h4><p>303 style. Tie two notes and the second slides; accents open the filter.</p></div>
+    <div class="card"><h4>STAB</h4><p>A supersaw for chords and big hooks.</p></div>
+    <div class="card"><h4>WAVE</h4><p>Scans a row of waveforms, like a wavetable.</p></div>
+    <div class="card"><h4>VOX</h4><p>A talkbox-like voice. VOWL picks a vowel, TALK moves it during each note, and an LFO on VOWL makes it speak.</p></div>
+  </div>
+
+  <h3>The sampler</h3>
+  <p><b>SMPL</b> plays 15 built-in samples: shouts (HEY, HA, HUH), an orchestra hit, a brass stab, a choir, metal, anvil, hammer, glass, steam, boom, a gated snare, radio chatter and a chain. Notes set the speed (C4 plays it as recorded, so ORCH and BRASS play riffs). <b>STRT</b> moves the start point, <b>BACK</b> plays it backwards and <b>CUT</b> stops each hit at the end of its step for hard, chopped stutters. Lock SMPL on single steps to chop between samples. The samples are synthesized too.</p>
+
+  <h3>Kits</h3>
+  <p><span class="key">Kits</span> swaps every sound in the song while the patterns stay: <b>808</b>, <b>909</b>, <b>acid</b>, <b>trance</b>, <b>techno</b>, <b>garage</b>, <b>synthwave</b> and <b>digital</b>. A kit finds each track by what it does (kick, snare, hat, bass, lead, pad…), so it works on any song. <b>ORIGINAL</b> at the top of the list brings the song's own sounds back. <b>Save as kit</b> keeps the current sounds as your own kit.</p>
+
+  <h3>Presets</h3>
+  <p><span class="key">Preset</span> next to the machine menu has ready-made sounds for the selected track's machine, and saves your own. Kits and presets you save stay in the browser on that device.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="gen">
+  <div class="num">08</div>
+  <h2>Generative tracks</h2>
+  <p class="intro">Light a track's <span class="key">G</span> and it evolves: each time it loops it changes a little. A hit moves, appears or leaves, an accent or ghost note comes and goes, a note steps to a neighbour in the scale. It wanders around its original rather than drifting away, and the first step is never dropped.</p>
+  <ul class="list">
+    <li><b>Tap G again:</b> G goes off and the original pattern comes back, in every part.</li>
+    <li><b>Hold G</b> (or shift-click): G goes off and the track keeps what you hear, as ordinary steps. That version is now the pattern.</li>
+    <li>A step you change by hand while G is lit becomes part of the original.</li>
+  </ul>
+  <h3>The GEN page</h3>
+  <div class="table"><table>
+    <thead><tr><th>Knob</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td>HITS, ROT</td><td>Spread that many hits evenly over the bar (a euclidean rhythm), then turn the bar.</td></tr>
+      <tr><td>DICE</td><td>A new phrase for every number: notes from the scale on bass and leads, accents and ghosts on drums. OFF keeps your own notes.</td></tr>
+      <tr><td>RANGE, SCALE, ROOT</td><td>Which notes DICE and evolving may use. ROOT AUTO takes the track's lowest note.</td></tr>
+      <tr><td>EVOLVE</td><td>How much a G track changes per loop.</td></tr>
+      <tr><td>BACK</td><td>Hear one of the last 8 versions of an evolving track again. Hold G to keep it.</td></tr>
+    </tbody>
+  </table></div>
+  <p>HITS, ROT and DICE always start from the pattern as it was before you touched them, so turning back returns it, and Undo takes back a whole knob move.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="code">
+  <div class="num">09</div>
+  <h2>Live code</h2>
+  <p class="intro">Press <span class="key">Code</span> (or <kbd>Tab</kbd>) and the part becomes text. Each line is a track, each token a 16th step. While it plays, the sounding step lights up on every line.</p>
+  <figure><img class="shot" src="img/code.jpg" width="820" height="493" alt="The CODE view showing the DROP part of FIRST LIGHT as text: kick, clap, hats, bass notes and chords." loading="lazy"></figure>
+<pre><span class="k">@len</span> <span class="n">16</span>
+kick:  <span class="x">X</span>... x... <span class="x">X</span>... x...        <span class="c">x hit, X accent, o ghost, . rest, x? = 50%</span>
+chat:  xoxo xoxo xoxo xox<span class="x">X</span>
+bass:  . <span class="n">a1 a2' a1</span>   . <span class="n">c2 c3' c2</span>  <span class="c">notes; ! accent, ' ghost</span>
+pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords with +, _ holds the note</span></pre>
+  <p>A short line repeats to fill the part (<code>kick: x...</code> is four on the floor). <kbd>Ctrl Enter</kbd> applies, or turn on <span class="key">Live</span> to apply as you type.</p>
+
+  <h3>Step edit</h3>
+  <p>Press <span class="key">Step</span> (or <kbd>Ctrl E</kbd>) to type straight into the steps, like a tracker. A box marks the cursor; every key applies at once, sounds the step and can be undone on its own.</p>
+  <div class="table"><table>
+    <thead><tr><th>Key</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Move one step, or to the track above or below. Shift moves four steps. A click puts the cursor on a step.</td></tr>
+      <tr><td><kbd>x</kbd> <kbd>X</kbd> <kbd>o</kbd></td><td>Hit, accent, ghost. On a melodic track: the last note again.</td></tr>
+      <tr><td><kbd>a</kbd>–<kbd>g</kbd></td><td>A note, the one closest to the last note. Shift makes it sharp.</td></tr>
+      <tr><td><kbd>0</kbd>–<kbd>8</kbd></td><td>The octave of the note just written.</td></tr>
+      <tr><td><kbd>+</kbd> <kbd>-</kbd> <kbd>[</kbd> <kbd>]</kbd></td><td>A semitone or an octave up or down. On drums: velocity up or down.</td></tr>
+      <tr><td><kbd>!</kbd> <kbd>'</kbd> <kbd>?</kbd></td><td>Accent, ghost, 50% chance on or off.</td></tr>
+      <tr><td><kbd>.</kbd> <kbd>⌫</kbd></td><td>Clear and move on, or move back and clear.</td></tr>
+      <tr><td><kbd>_</kbd></td><td>Hold the note before through this step.</td></tr>
+      <tr><td><kbd>Space</kbd> <kbd>Enter</kbd> <kbd>Tab</kbd></td><td>Play or stop, hear the track, back to the grid.</td></tr>
+    </tbody>
+  </table></div>
+  <p>With a MIDI keyboard, keys write their note at the cursor, and keys pressed together make a chord.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="sc">
+  <div class="num">10</div>
+  <h2>SuperCollider</h2>
+  <p class="intro">Every sound in GRV-8 is a SuperCollider SynthDef, and the engine is SuperCollider's own <i>scsynth</i> compiled to WebAssembly, running inside the page.</p>
+  <p><span class="key">SC</span> shows the SynthDef the selected track plays, read only. It follows the track and the MACHINE menu, so it is a good way to see how a sound is built. A song that carries its own compiled SynthDefs lists them underneath, with a button to put one on a track.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="ai">
+  <div class="num">11</div>
+  <h2>AI help</h2>
+  <p class="intro">The <b>AI</b> bar under the code editor asks Claude to write or change the current part: “make the hats busier”, “write a 32-step acid drop”. Every change can be undone.</p>
+  <p>Set your Anthropic API key with <span class="key">Key</span>. It is stored only in this browser and sent only to api.anthropic.com. The key comes from console.anthropic.com (it starts with <code>sk-ant-</code>) on an account with credit; a Claude.ai subscription does not include one. When a request fails, the status line says why: no key, key rejected, no credit, rate limit, or no connection.</p>
+  <div class="note warn"><p>AI help is the one feature that needs a connection.</p></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="launchkey">
+  <div class="num">12</div>
+  <h2>Launchkey</h2>
+  <p class="intro">GRV-8 plays with a <b>Novation Launchkey MK4</b> (built for the 49; the 61 works the same, the 25 and 37 have no faders). Plug it in and start GRV-8: it finds the keyboard, puts it in DAW mode and lights it up.</p>
+  <p>It works in Chrome on a computer (allow MIDI when Chrome asks; the keyboard's screen needs it) and in the iPad and Mac apps. Safari has no MIDI.</p>
+  <div class="table"><table>
+    <thead><tr><th>On the Launchkey</th><th>In GRV-8</th></tr></thead>
+    <tbody>
+      <tr><td>Pads, top row</td><td>Parts 1 to 8: tap to play next. The playing part is bright, the queued one flashes. ▲ ▼ next to the pads page to parts 9 to 16.</td></tr>
+      <tr><td>Pads, bottom row</td><td>Select a track and hear it (white is selected, dim red muted). Shift + pad: solo (yellow).</td></tr>
+      <tr><td>Buttons under faders 1–8</td><td>Mute the track above: lit plays, dark is muted. Shift + button: F, the fill arm (orange).</td></tr>
+      <tr><td>Track ◀ ▶</td><td>Move faders, buttons and bottom pads between tracks 1–8 and 9–16.</td></tr>
+      <tr><td>Faders 1–8</td><td>Track levels.</td></tr>
+      <tr><td>Fader 9</td><td>Master volume.</td></tr>
+      <tr><td>Button 9</td><td>Pick the next fill part.</td></tr>
+      <tr><td>Knobs 1–8</td><td>Encoders A to H of the page on screen. Shift turns them finely.</td></tr>
+      <tr><td>Knob page ▲ ▼</td><td>Previous or next page: TRIG SRC MIX FX LFO GEN MST HOT.</td></tr>
+      <tr><td>Scene ▶</td><td>FILL: tap plays the fill to the end of the bar, hold keeps it going.</td></tr>
+      <tr><td>Function</td><td>ROLL on the selected track while held.</td></tr>
+      <tr><td>Play, Stop, Record, Loop</td><td>Play, stop, REC, SONG on or off.</td></tr>
+      <tr><td>Undo</td><td>Undo. Shift + Undo: redo.</td></tr>
+      <tr><td>Pitch wheel</td><td>Hot FILTER: down closes a low pass, up opens a high pass, letting go turns it off.</td></tr>
+      <tr><td>Mod wheel</td><td>Hot RISE.</td></tr>
+      <tr><td>Keys</td><td>Play the selected track. Synths hold as long as the key is down.</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Faders pick up.</b> A fader does nothing until it reaches the value it controls, so loading a song never makes the sound jump. The keyboard's screen says which way to move it. Knobs turn the value from wherever it is.</p>
+  <p><a href="GRV-8-Launchkey-manual.pdf">Printable one-page Launchkey card (PDF)</a></p>
+</section>
+
+<!-- ============================================================ -->
+<section id="devices">
+  <div class="num">13</div>
+  <h2>iPad, Mac and phone</h2>
+  <div class="grid-cards">
+    <div class="card"><h4>Browser</h4><p>Open GRV-8 on its web page. In Safari, <b>Share › Add to Home Screen</b> installs it; after one visit it works offline.</p></div>
+    <div class="card"><h4>iPad and Mac app</h4><p>A real app that needs no network, in landscape, with Launchkey support. It is built from the source with Xcode; see <code>ipad/</code> in the repository.</p></div>
+    <div class="card"><h4>Phone</h4><p>For playing only: parts, FILL and ROLL, the hot knobs, M, F and G per track, and the song chain. No editing and no scenes.</p></div>
+  </div>
+  <p>Everything is touch-ready: tap step keys, drag encoders, hold a step to lock a value, double-tap an encoder to reset it. Songs are saved in the browser on each device; use <span class="key">Save</span> and <span class="key">Load</span> to move them between devices.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="keys">
+  <div class="num">14</div>
+  <h2>Keyboard shortcuts</h2>
+  <div class="keys">
+    <div><span>Play / stop</span><span><kbd>Space</kbd></span></div>
+    <div><span>Select track</span><span><kbd>1</kbd>–<kbd>0</kbd></span></div>
+    <div><span>Mute track</span><span><kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>0</kbd></span></div>
+    <div><span>Pages</span><span><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>U</kbd> <kbd>Y</kbd> <kbd>I</kbd></span></div>
+    <div><span>Step page</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+    <div><span>Grid ⇄ code</span><span><kbd>Tab</kbd></span></div>
+    <div><span>Fill (hold)</span><span><kbd>F</kbd></span></div>
+    <div><span>Roll (hold)</span><span><kbd>G</kbd></span></div>
+    <div><span>DJ</span><span><kbd>J</kbd></span></div>
+    <div><span>Clear selection</span><span><kbd>Esc</kbd></span></div>
+    <div><span>Undo / redo</span><span><kbd>Ctrl Z</kbd> <kbd>Ctrl ⇧ Z</kbd></span></div>
+    <div><span>Copy / paste step</span><span><kbd>Ctrl C</kbd> <kbd>Ctrl V</kbd></span></div>
+    <div><span>Paste with note</span><span><kbd>Ctrl ⇧ V</kbd></span></div>
+    <div><span>Apply code</span><span><kbd>Ctrl Enter</kbd></span></div>
+    <div><span>Step edit</span><span><kbd>Ctrl E</kbd></span></div>
+  </div>
+  <p>On a Mac, <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="about">
+  <div class="num">15</div>
+  <h2>About</h2>
+  <p>GRV-8 is open source under the GNU Affero General Public License v3.0 or later, which matches its engine: SuperSonic, the WebAssembly build of SuperCollider's scsynth, is AGPL-3.0, and SuperCollider is GPL-3.0. If you host a changed GRV-8 for others, the AGPL asks you to offer them its source.</p>
+  <p>All sounds are synthesized and the built-in songs are original. Source, notes for developers and the issue tracker are on <a href="https://github.com/jorisesch/grv8">GitHub</a>.</p>
+  <footer>
+    <span>GRV-8 · SuperCollider groovebox</span>
+    <span><a href="../">Open GRV-8</a> · <a href="https://github.com/jorisesch/grv8">Source</a> · <a href="#top">Back to top</a></span>
+  </footer>
+</section>
+
+</div>
+</main>
+
+<script>
+// highlight the section in view, and the small-screen contents menu
+(() => {
+  const links = [...document.querySelectorAll('.toc li a')];
+  const byId = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
+  const seen = new Map();
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null);
+    const top = [...seen].filter(([, t]) => t !== null).sort((a, b) => a[1] - b[1])[0];
+    if (!top) return;
+    for (const a of links) a.classList.toggle('on', a === byId.get(top[0]));
+  }, { rootMargin: '0px 0px -55% 0px' });
+  document.querySelectorAll('main section[id]').forEach((s) => io.observe(s));
+
+  const btn = document.getElementById('menu');
+  const set = (open) => { document.body.classList.toggle('nav-open', open); btn.setAttribute('aria-expanded', String(open)); };
+  btn.addEventListener('click', () => set(!document.body.classList.contains('nav-open')));
+  document.getElementById('toc').addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
+})();
+</script>
+</body>
+</html>

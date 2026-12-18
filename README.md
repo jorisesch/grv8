@@ -4,7 +4,7 @@ A groovebox for EDM, built on SuperCollider. Songs are made of parts (intro, bui
 fill, outro…) that you edit on a step grid or as live code and chain into a song. It runs in
 the browser, as an iPad and Mac app, and with a Novation Launchkey MK4.
 
-**Play it now: [www.esch.nyc/grv8](https://www.esch.nyc/grv8/)** (works offline after the first visit).
+**Play it now: [www.esch.nyc/grv8](https://www.esch.nyc/grv8/)** (works offline after the first visit). The manual: [www.esch.nyc/grv8/manual](https://www.esch.nyc/grv8/manual/).
 
 ## Run it
 
@@ -19,7 +19,7 @@ else installed and works offline.
 
 ## More
 
-* [docs/manual.md](docs/manual.md): every page, button and key
+* [The manual](https://www.esch.nyc/grv8/manual/) (source: `web/public/manual/`), and [docs/manual.md](docs/manual.md) with developer notes
 * [ipad/README.md](ipad/README.md): the iPad and Mac app
 * [docs/launchkey/](docs/launchkey/GRV-8-Launchkey-manual.pdf): the Launchkey manual
 * Songs live in `web/src/model/songs*.js`, sounds in `synthdefs/groovebox.scd`
