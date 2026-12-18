@@ -44,7 +44,7 @@ nav.toc { position: fixed; inset: 0 auto 0 0; width: var(--nav); padding: 28px 2
 .toc li a:hover { color: var(--text); background: var(--panel); }
 .toc li a.on { color: var(--bright); background: var(--accent-soft); border-left-color: var(--accent); }
 .toc li a.on::before { color: var(--accent); }
-.menu-btn { display: none; }
+.mbar { display: none; }
 
 /* ------------------------------------------------ page */
 main { margin-left: var(--nav); padding: 0 56px 120px; }
@@ -66,6 +66,9 @@ figure { margin: 28px 0; }
 .hero-shot::after { content: ''; position: absolute; inset: auto 10% -40px; height: 80px; background: radial-gradient(closest-side, rgba(255,79,46,0.18), transparent); z-index: -1; filter: blur(10px); }
 figcaption { font: 500 12px/1.5 var(--mono); color: var(--dim); margin-top: 12px; letter-spacing: 0.02em; }
 figcaption b { color: var(--text); font-weight: 600; }
+a.zoom { display: block; text-decoration: none; }
+picture { display: block; }
+.narrow { display: none; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
 .side-fig { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 32px; align-items: start; }
 .side-fig figure { margin: 6px 0 0; }
@@ -143,13 +146,29 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   :root { --nav: 0px; }
   nav.toc { transform: translateX(-100%); width: 280px; z-index: 20; transition: transform 0.2s; box-shadow: 20px 0 40px #000c; }
   body.nav-open nav.toc { transform: none; }
-  .menu-btn { display: block; position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 30; }
+  .mbar { display: flex; align-items: center; justify-content: space-between; position: fixed; inset: 0 0 auto 0; z-index: 30;
+    padding: max(10px, env(safe-area-inset-top)) 16px 10px; background: rgba(11,11,12,0.94); border-bottom: 1px solid var(--line);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .mbar .brand { margin: 0; }
+  .mbar .logo { font-size: 16px; }
+  .menu-btn { padding: 7px 10px 6px; }
+  html { scroll-padding-top: 72px; }
+  nav.toc { padding-top: calc(72px + env(safe-area-inset-top)); }
+  nav.toc > .brand { display: none; }
   main { padding: 0 20px 80px; }
-  .hero { padding-top: 64px; }
+  .hero { padding-top: 88px; }
   .lede { font-size: 18px; }
   .pair { grid-template-columns: 1fr; }
   h2 { font-size: 24px; }
   td:first-child { white-space: normal; }
+}
+@media (max-width: 600px) {
+  .wide, .wide-fig, pre .c, #keys, .toc a[href="#keys"] { display: none; }
+  .narrow { display: inline; }
+  ul.narrow { display: block; }
+  .shot { box-shadow: 0 16px 30px -14px #000; }
+  pre { font-size: 13px; padding: 14px 16px; }
+  td, th { padding: 9px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } nav.toc { transition: none; } }
 
@@ -158,7 +177,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   @page { margin: 16mm 14mm; }
   :root { --bg: #fff; --text: #222226; --bright: #000; --dim: #55555c; --faint: #9a9aa0; --line: #d6d6da; --panel: #f6f6f7; --body: #efeff1; --body-hi: #f6f6f7; --key: #ececee; --key-hi: #f6f6f7; --code: #0a6b7a; }
   body { font-size: 11pt; }
-  nav.toc, .menu-btn { display: none; }
+  nav.toc, .mbar { display: none; }
   main { margin: 0; padding: 0; }
   .hero { padding-top: 0; }
   .shot { box-shadow: none; }
@@ -171,7 +190,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 </head>
 <body>
 
-<button class="key menu-btn" id="menu" aria-expanded="false" aria-controls="toc">Contents</button>
+<div class="mbar"><a class="brand" href="#top"><span class="logo">GRV-8</span><small>MANUAL</small></a><button class="key menu-btn" id="menu" aria-expanded="false" aria-controls="toc">Contents</button></div>
 
 <nav class="toc" id="toc" aria-label="Contents">
   <a class="brand" href="#top"><span class="logo">GRV-8</span><small>MANUAL</small></a>
@@ -212,8 +231,8 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 </header>
 
 <figure class="hero-shot">
-  <img class="shot" src="img/app.jpg" width="1360" height="760" alt="The GRV-8 window: tracks on the left, the screen with the step grid and eight encoders in the middle, parts and the song chain on the right, sixteen step keys along the bottom.">
-  <figcaption><b>FIRST LIGHT</b>, the DROP part, bass track selected. Tracks left, screen and encoders centre, parts and song right, step keys below.</figcaption>
+  <a class="zoom" href="img/app.jpg"><picture><source media="(max-width: 600px)" srcset="img/grid-screen.jpg" width="1360" height="520"><img class="shot" src="img/app.jpg" width="1360" height="760" alt="The GRV-8 window: tracks on the left, the screen with the step grid and eight encoders in the middle, parts and the song chain on the right, sixteen step keys along the bottom."></picture></a>
+  <figcaption><b>FIRST LIGHT</b>, the DROP part, bass track selected. <span class="wide">Tracks left, screen and encoders centre, parts and song right, step keys below.</span><span class="narrow">This is the screen; tap it to see the whole app.</span></figcaption>
 </figure>
 
 <!-- ============================================================ -->
@@ -242,7 +261,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
       <h3>Form</h3>
       <p><span class="key">Form</span> rearranges the song's parts into another shape: classic, short, big build, double drop, breakdown, journey or DJ tool. It picks parts by name (INTRO, VERSE, BUILD, DROP, BREAK, OUTRO and similar), so it works on your own songs too.</p>
     </div>
-    <figure><img class="shot" src="img/songs.jpg" width="410" height="800" alt="The song list with the FESTIVAL album open: First Light, Skyline, Stargate and more, with style and tempo." loading="lazy"><figcaption>63 songs in 14 albums.</figcaption></figure>
+    <figure><a class="zoom" href="img/songs.jpg"><img class="shot" src="img/songs.jpg" width="410" height="800" alt="The song list with the FESTIVAL album open: First Light, Skyline, Stargate and more, with style and tempo." loading="lazy"></a><figcaption>63 songs in 14 albums.</figcaption></figure>
   </div>
 
   <h3>DJ: an endless mix</h3>
@@ -269,7 +288,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
         <li><b>SONG</b> plays the chain below it. Click a chip's <b>×N</b> to change how often it repeats, <span class="key">+Add</span> appends the current part.</li>
       </ul>
     </div>
-    <figure><img class="shot" src="img/side.jpg" width="284" height="360" alt="The parts panel: INTRO, BUILD, DROP, BREAK, FILL and OUTRO, the FILL and ROLL buttons, and the song chain." loading="lazy"><figcaption>Parts, FILL and ROLL, and the song chain.</figcaption></figure>
+    <figure><a class="zoom" href="img/side.jpg"><img class="shot" src="img/side.jpg" width="284" height="360" alt="The parts panel: INTRO, BUILD, DROP, BREAK, FILL and OUTRO, the FILL and ROLL buttons, and the song chain." loading="lazy"></a><figcaption>Parts, FILL and ROLL, and the song chain.</figcaption></figure>
   </div>
 
   <h3>Fills</h3>
@@ -297,7 +316,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
       </table></div>
       <p><span class="key">+</span> adds a track (up to 16), <span class="key">−</span> removes the selected one, <span class="key">Name</span> renames it. Number keys <kbd>1</kbd>–<kbd>0</kbd> select tracks.</p>
     </div>
-    <figure><img class="shot" src="img/tracks.jpg" alt="The track list: KICK, CLAP, C.HAT, O.HAT, SWEEP, BASS, STAB and PAD, each with M, S, F and G buttons, and the scene buttons below." loading="lazy"></figure>
+    <figure><a class="zoom" href="img/tracks.jpg"><img class="shot" src="img/tracks.jpg" width="204" height="493" alt="The track list: KICK, CLAP, C.HAT, O.HAT, SWEEP, BASS, STAB and PAD, each with M, S, F and G buttons, and the scene buttons below." loading="lazy"></a></figure>
   </div>
 
   <h3>Scenes</h3>
@@ -310,7 +329,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <h2>The step grid</h2>
   <p class="intro">The sixteen step keys along the bottom are the selected track in the current part. Click a key to turn a hit (a <i>trig</i>) on or off. The screen shows every track at once, with the selected one outlined.</p>
 
-  <figure><img class="shot" src="img/grid.jpg" width="820" height="493" alt="The TRIG page for the bass track: all eight tracks as rows of bars, a note lane below showing A1, A2, C2, C3, G1 and G2, and the encoders NOTE, VEL, LEN, PROB, RTRG, STPS, SWNG and BPM." loading="lazy">
+  <figure><a class="zoom" href="img/grid.jpg"><picture><source media="(max-width: 600px)" srcset="img/grid-screen.jpg" width="1360" height="520"><img class="shot" src="img/grid.jpg" width="820" height="493" alt="The TRIG page for the bass track: all eight tracks as rows of bars, a note lane below showing A1, A2, C2, C3, G1 and G2, and the encoders NOTE, VEL, LEN, PROB, RTRG, STPS, SWNG and BPM." loading="lazy"></picture></a>
   <figcaption>The <b>TRIG</b> page. Under the tracks, the note lane shows the selected track's notes by pitch.</figcaption></figure>
 
   <h3>The TRIG page</h3>
@@ -352,8 +371,8 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   </div>
 
   <div class="pair">
-    <figure><img class="shot" src="img/lfo.jpg" width="820" height="493" alt="The LFO page with the LFO shape drawn on the screen." loading="lazy"><figcaption><b>LFO</b>: the shape, its range and a dot running along it.</figcaption></figure>
-    <figure><img class="shot" src="img/hot.jpg" width="820" height="493" alt="The HOT page with FILTER, ECHO, WASH and RISE knobs." loading="lazy"><figcaption><b>HOT</b>: FILTER, ECHO, WASH and RISE.</figcaption></figure>
+    <figure><a class="zoom" href="img/lfo.jpg"><picture><source media="(max-width: 600px)" srcset="img/lfo-screen.jpg" width="1360" height="520"><img class="shot" src="img/lfo.jpg" width="820" height="493" alt="The LFO page with the LFO shape drawn on the screen." loading="lazy"></picture></a><figcaption><b>LFO</b>: the shape, its range and a dot running along it.</figcaption></figure>
+    <figure><a class="zoom" href="img/hot.jpg"><picture><source media="(max-width: 600px)" srcset="img/hot-screen.jpg" width="1360" height="520"><img class="shot" src="img/hot.jpg" width="820" height="493" alt="The HOT page with FILTER, ECHO, WASH and RISE knobs." loading="lazy"></picture></a><figcaption><b>HOT</b>: FILTER, ECHO, WASH and RISE.</figcaption></figure>
   </div>
 
   <h3>LFOs</h3>
@@ -427,12 +446,17 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <div class="num">09</div>
   <h2>Live code</h2>
   <p class="intro">Press <span class="key">Code</span> (or <kbd>Tab</kbd>) and the part becomes text. Each line is a track, each token a 16th step. While it plays, the sounding step lights up on every line.</p>
-  <figure><img class="shot" src="img/code.jpg" width="820" height="493" alt="The CODE view showing the DROP part of FIRST LIGHT as text: kick, clap, hats, bass notes and chords." loading="lazy"></figure>
+  <figure class="wide-fig"><a class="zoom" href="img/code.jpg"><img class="shot" src="img/code.jpg" width="820" height="493" alt="The CODE view showing the DROP part of FIRST LIGHT as text: kick, clap, hats, bass notes and chords." loading="lazy"></a></figure>
 <pre><span class="k">@len</span> <span class="n">16</span>
 kick:  <span class="x">X</span>... x... <span class="x">X</span>... x...        <span class="c">x hit, X accent, o ghost, . rest, x? = 50%</span>
 chat:  xoxo xoxo xoxo xox<span class="x">X</span>
 bass:  . <span class="n">a1 a2' a1</span>   . <span class="n">c2 c3' c2</span>  <span class="c">notes; ! accent, ' ghost</span>
 pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords with +, _ holds the note</span></pre>
+  <ul class="list legend narrow">
+    <li><code>x</code> hit, <code>X</code> accent, <code>o</code> ghost, <code>.</code> rest, <code>x?</code> 50% chance</li>
+    <li>Notes like <code>a1</code>; <code>!</code> accent, <code>'</code> ghost</li>
+    <li>Chords with <code>+</code>, <code>_</code> holds the note</li>
+  </ul>
   <p>A short line repeats to fill the part (<code>kick: x...</code> is four on the floor). <kbd>Ctrl Enter</kbd> applies, or turn on <span class="key">Live</span> to apply as you type.</p>
 
   <h3>Step edit</h3>
