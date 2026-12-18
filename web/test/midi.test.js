@@ -144,3 +144,27 @@ test('the native bridge looks like Web MIDI to the drivers', async () => {
   assert.equal(access.inputs.size, 0);
   assert.ok(changed);
 });
+
+test('the MIDI monitor shows what comes in and still hands it to the driver', async () => {
+  const { Midi } = await import('../src/midi/midi.js');
+  const said = [];
+  const got = [];
+  const input = { id: 'a', name: 'Launchkey MK4 49 DAW Out', onmidimessage: null };
+  const output = { id: 'b', name: 'Launchkey MK4 49 DAW In', send() {} };
+  class Fake {
+    static label = 'FAKE';
+    static find() { return { input, output }; }
+    constructor() {}
+    get id() { return input.id; }
+    open() { input.onmidimessage = (e) => got.push([...e.data]); }
+    refresh() {}
+    close() {}
+  }
+  const app = { say: (t) => said.push(t) };
+  const midi = new Midi(app, [Fake]);
+  midi.access = { inputs: new Map([['a', input]]), outputs: new Map([['b', output]]) };
+  midi.scan();
+  input.onmidimessage({ data: Uint8Array.from([0xb0, 0x73, 0x7f]) });
+  assert.deepEqual(got, [[0xb0, 0x73, 0x7f]]);
+  assert.match(said.at(-1), /DAW Out: B0 73 7F/);
+});

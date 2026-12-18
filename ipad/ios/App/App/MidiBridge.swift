@@ -88,19 +88,10 @@ public class MidiBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         let splitter = parsers[id] ?? MidiSplitter()
         parsers[id] = splitter
         lock.unlock()
-        // Walk the packets in place: a packet copied out of the list loses the ones after it.
+        // Apple's own packet walker (iOS 14+): handles the packed, unaligned layout of the list.
         var messages: [[UInt8]] = []
-        let count = list.pointee.numPackets
-        let lengthAt = MemoryLayout<MIDIPacket>.offset(of: \MIDIPacket.length)!
-        let dataAt = MemoryLayout<MIDIPacket>.offset(of: \MIDIPacket.data)!
-        let first = UnsafeRawPointer(list) + MemoryLayout<MIDIPacketList>.offset(of: \MIDIPacketList.packet)!
-        var packet = first.assumingMemoryBound(to: MIDIPacket.self)
-        for _ in 0..<count {
-            let raw = UnsafeRawPointer(packet)
-            let length = Int(raw.loadUnaligned(fromByteOffset: lengthAt, as: UInt16.self))
-            let bytes = Array(UnsafeRawBufferPointer(start: raw + dataAt, count: length))
-            messages.append(contentsOf: splitter.feed(bytes))
-            packet = UnsafePointer(MIDIPacketNext(packet))
+        for packet in list.unsafeSequence() {
+            messages.append(contentsOf: splitter.feed(Array(packet.bytes())))
         }
         guard !messages.isEmpty else { return }
         DispatchQueue.main.async {

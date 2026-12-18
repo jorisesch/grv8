@@ -14,6 +14,29 @@ export class Midi {
     this.pickup = new Pickup();
     this.access = null;
     this.driver = null;
+    // MIDI MONITOR: for the first minute after a controller connects, every message it sends
+    // shows on screen (port, bytes), so a test on real hardware tells what actually arrives
+    this.monitorUntil = 0;
+  }
+
+  /** Shows incoming MIDI on screen for `ms` from now. */
+  monitor(ms = 60000) { this.monitorUntil = performance.now() + ms; }
+
+  /** Wraps every input so the monitor sees what comes in, before the driver does. */
+  tap() {
+    for (const port of this.access.inputs.values()) {
+      if (port.grv8Tapped === port.onmidimessage && port.onmidimessage) continue;
+      const inner = port.onmidimessage;
+      const tapped = (e) => {
+        if (performance.now() < this.monitorUntil) {
+          const hex = [...e.data].slice(0, 8).map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+          this.app.say(`MIDI ${shortName(port.name)}: ${hex}${inner ? '' : ' (NOT LISTENED TO)'}`, false, 2500);
+        }
+        inner?.(e);
+      };
+      port.onmidimessage = tapped;
+      port.grv8Tapped = tapped;
+    }
   }
 
   async start(access = null) {
@@ -37,8 +60,17 @@ export class Midi {
       this.pickup.reset();
       this.driver = new D(this.host, ports, { sysex: this.access.sysexEnabled !== false, pickup: this.pickup });
       this.driver.open();
-      this.app.say(`${D.label} CONNECTED`, false, 2500);
+      this.app.say(`${D.label} CONNECTED (${ports.input.name})`, false, 2500);
+      this.monitor();
+      this.tap();
       return;
+    }
+    this.tap();
+    if (!this.driver && this.access.inputs.size && !this.listed) {
+      // nothing known found: name the ports, so a controller with an unexpected name shows up
+      this.listed = true;
+      const names = [...this.access.inputs.values()].map((p) => p.name).join(', ');
+      this.app.say(`MIDI IN: ${names}`, false, 6000);
     }
     if (this.driver) {
       this.host.allNotesOff();
@@ -47,3 +79,5 @@ export class Midi {
     }
   }
 }
+
+const shortName = (n) => String(n ?? '').replace(/launchkey\s*(mini\s*)?mk\s*4\s*\d*/i, '').trim() || n;

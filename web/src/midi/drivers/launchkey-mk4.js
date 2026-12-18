@@ -202,6 +202,8 @@ export class LaunchkeyMk4 {
     else if (s === 0x80 || (s === 0x90 && d[2] === 0)) this.host.noteOff(d[1]);
     else if (s === 0xe0) this.host.setHot('filter', ((d[2] << 7) | d[1]) / 16383);
     else if (s === 0xb0 && d[1] === 1) this.host.setHot('rise', d[2] / 127);
+    // some buttons (function, and the transport if DAW mode did not take) report on this port too
+    else if (s === 0xb0 && d[1] !== 64) this.onDaw(d);
   }
 
   onDaw(d) {

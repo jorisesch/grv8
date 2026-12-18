@@ -20,7 +20,13 @@ function nativeBridge() {
 export async function requestMidi() {
   const cap = nativeBridge();
   if (cap) {
-    try { return await nativeMidiAccess(cap.registerPlugin('MidiBridge')); } catch (e) { console.warn('MidiBridge plugin missing', e); }
+    // The app loads no @capacitor/core, so there is no Capacitor.registerPlugin: the native side
+    // puts each plugin straight on Capacitor.Plugins (list, send, addListener).
+    const plugin = cap.Plugins?.MidiBridge ?? cap.registerPlugin?.('MidiBridge');
+    if (!plugin) console.warn('MidiBridge plugin missing', Object.keys(cap.Plugins ?? {}));
+    else {
+      try { return await nativeMidiAccess(plugin); } catch (e) { console.warn('MidiBridge failed', e?.message ?? e); }
+    }
   }
   if (!navigator.requestMIDIAccess) return null;
   try {
