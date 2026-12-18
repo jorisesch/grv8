@@ -14,9 +14,8 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-Sound comes from scsynth compiled to WebAssembly, right in the page. For native SuperCollider
-instead, run `docker compose up --build` and press **LOCAL** in the top bar
-(setup in [docker/README.md](docker/README.md)).
+Sound comes from scsynth compiled to WebAssembly, right in the page, so GRV-8 needs nothing
+else installed and works offline.
 
 ## More
 
