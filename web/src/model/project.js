@@ -235,6 +235,30 @@ export function demoProject() {
   };
 }
 
+/**
+ * A clean song to start from: one empty 16-step part, no chain, no fills or scenes.
+ * With `from`, it keeps that project's tracks (sounds, mix, LFOs), tempo, swing and master;
+ * otherwise it starts on the eight starter sounds at 120 BPM.
+ */
+export function emptyProject(from = null) {
+  const tracks = from ? structuredClone(from.tracks).map((t) => ({ ...t, mute: false })) : defaultTracks();
+  const part = makePart('PART 1', tracks, '', 16, PART_COLORS[0]);
+  return {
+    version: 1,
+    name: 'NEW SONG',
+    synths: from ? structuredClone(from.synths ?? []) : [],
+    bpm: from?.bpm ?? 120,
+    swing: from?.swing ?? 0,
+    tracks,
+    parts: [part],
+    fillPart: null,
+    fills: [],
+    scenes: [null, null, null, null],
+    song: [],
+    master: from ? structuredClone(from.master) : Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])),
+  };
+}
+
 export function validateProject(p) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.tracks) || !Array.isArray(p.parts)) throw new Error('not a groovebox project');
   if (p.tracks.length < 1 || p.tracks.length > MAX_TRACKS) throw new Error(`a project has 1 to ${MAX_TRACKS} tracks`);

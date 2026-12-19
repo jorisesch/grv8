@@ -518,8 +518,8 @@ html.phone .engine { margin-left: 0; }
 html.phone .logo { font-size: 14px; }
 html.phone .menu { flex: 1; min-width: 0; justify-content: flex-end; }
 html.phone .menu .small { flex: none; }
-/* undo, redo and save belong to editing */
-html.phone .menu .small:nth-of-type(-n+3) { display: none; }
+/* new, undo, redo and save belong to editing */
+html.phone .menu .small:nth-of-type(-n+4) { display: none; }
 html.phone .menu a.small.help { display: inline-flex; } /* the nth-of-type rule above also catches the one <a> */
 
 html.phone .phone-bar {

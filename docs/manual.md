@@ -10,6 +10,8 @@ The SONGS dialog groups the songs into albums that fold open and shut (by style 
 **SONGS** in the top bar loads a built-in song (undo brings yours back) and switches SONG mode on, so PLAY runs the whole arrangement; press SONG to loop one part instead. They live in
 [`web/src/model/songs.js`](../web/src/model/songs.js), [`songs-more.js`](../web/src/model/songs-more.js), [`songs-edm.js`](../web/src/model/songs-edm.js) and [`songs-prog.js`](../web/src/model/songs-prog.js) as plain notation, and are a good place to copy ideas from:
 
+**NEW** in the top bar starts a clean song: one empty 16-step part, no chain, fills or scenes. **EMPTY** uses the eight starter sounds at 120 BPM; **KEEP THESE SOUNDS** keeps the open song's tracks, tempo and master and clears every note. Undo brings the old song back. (`emptyProject` in [`web/src/model/project.js`](../web/src/model/project.js).)
+
 **FORM** in the song panel rearranges the song's parts into another shape: classic, short,
 big build, double drop, breakdown, journey or DJ tool. It picks parts by name (INTRO, VERSE,
 BUILD, DROP, BREAK, OUTRO and similar), so it works on your own songs too. Forms live in
