@@ -13,6 +13,8 @@ export const MASTER_NODE = 1000;
 export const GROUP_LFO = 99;
 export const LFO_NODE = 2000;
 export const LFO_BUS = 64;
+/** Control bus where gb_master writes the current duck depth; voices read it (the default in their SynthDefs). */
+export const DUCK_BUS = 60;
 export const LFO_SLOTS = 32; // 16 tracks x 2
 export const lfoBus = (track, n) => LFO_BUS + track * 2 + n;
 
@@ -61,7 +63,7 @@ export class BaseEngine extends EventTarget {
     this.sendRaw(encodeMessage('/g_new', [GROUP_VOICES, 0, 0]));
     this.sendRaw(encodeMessage('/g_new', [GROUP_FX, 3, GROUP_VOICES]));
     this.sendRaw(encodeMessage('/s_new', ['gb_master', MASTER_NODE, 0, GROUP_FX,
-      'musicBus', BUS.music, 'drumBus', BUS.drums, 'rev', BUS.rev, 'dly', BUS.dly, 'key', BUS.key,
+      'musicBus', BUS.music, 'drumBus', BUS.drums, 'rev', BUS.rev, 'dly', BUS.dly, 'key', BUS.key, 'duckBus', DUCK_BUS,
       ...Object.entries(master).flatMap(([k, v]) => [k, f(v)])]));
     this.sendRaw(encodeMessage('/g_new', [GROUP_LFO, 0, 0]));
     for (let i = 0; i < LFO_SLOTS; i++) this.sendRaw(encodeMessage('/s_new', ['gb_lfo', LFO_NODE + i, 0, GROUP_LFO, 'bus', LFO_BUS + i]));

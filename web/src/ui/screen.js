@@ -424,6 +424,10 @@ export class Screen {
       c.fillRect(x + pad, y, bw - pad * 2, bh);
       c.fillStyle = t.mute ? DIM : sel ? FG : '#9a9a9a';
       c.fillRect(x + pad, y + bh * (1 - u), bw - pad * 2, bh * u);
+      // sidechain at the top of the fader: KEY for a trigger, a down arrow and depth for a ducking track
+      const duck = t.mix.duck ?? 0;
+      const side = t.mix.key > 0.5 ? 'KEY' : duck > 0.005 ? `\u2193${Math.round(duck * 100)}` : '';
+      if (side && (n <= 8 || side === 'KEY' || bw > 40)) this.text(n > 8 && side === 'KEY' ? 'K' : side, x + bw / 2, y + 12, { align: 'center', size: 9, weight: 700, color: side === 'KEY' ? ACCENT : DIM });
       const flash = this.app.flashLevel(i);
       if (flash > 0) { c.fillStyle = `rgba(255,79,46,${flash})`; c.fillRect(x + pad, y + bh + 3, bw - pad * 2, 3); }
       const color = sel ? ACCENT : t.mute ? DIM : FG;
@@ -432,7 +436,7 @@ export class Screen {
       const pan = formatParam(MIX_PARAMS[1], t.mix.pan);
       this.text(`${pan} ${Math.round(t.mix.revSend * 100)}/${Math.round(t.mix.dlySend * 100)}`, x + bw / 2, y + bh + 34, { align: 'center', size: 9, color: DIM });
     });
-    if (n > 8) { const t = p.tracks[this.app.track]; this.text(`${t.name}   PAN ${formatParam(MIX_PARAMS[1], t.mix.pan)}   REV ${Math.round(t.mix.revSend * 100)}   DLY ${Math.round(t.mix.dlySend * 100)}`, 12, 36 + 110 + 36, { size: 10, color: DIM }); }
+    if (n > 8) { const t = p.tracks[this.app.track]; this.text(`${t.name}   PAN ${formatParam(MIX_PARAMS[1], t.mix.pan)}   REV ${Math.round(t.mix.revSend * 100)}   DLY ${Math.round(t.mix.dlySend * 100)}   ${t.mix.key > 0.5 ? 'KEY' : `DUCK ${Math.round((t.mix.duck ?? 0) * 100)}`}`, 12, 36 + 110 + 36, { size: 10, color: DIM }); }
   }
 
   /**

@@ -347,3 +347,38 @@ test('a new song is empty: one blank part, no chain, and it can keep the old son
   assert.ok(kept.parts[0].tracks.flat().every((s) => s === null));
   assert.notEqual(kept.tracks, song.tracks, 'the sounds are copied, not shared');
 });
+
+test('sidechain: kicks key and music ducks by default, any track can be a trigger, locks and machines', async () => {
+  const { setMachine, makeTrack } = await import('../src/model/project.js');
+  const kick = makeTrack('KICK', 'kick');
+  const bass = makeTrack('BASS', 'bass');
+  const hat = makeTrack('HAT', 'hat');
+  const one = (t, step = {}) => voiceMessages(t, { vel: 0.8, notes: [33], ...step }, 0.12)[0];
+  assert.equal(arg(one(kick), 'keyAmt'), 1);
+  assert.equal(arg(one(kick), 'duck'), undefined);
+  assert.equal(arg(one(bass), 'keyAmt'), 0);
+  assert.equal(arg(one(bass), 'duck'), 1);
+  assert.equal(arg(one(hat), 'duck'), undefined);
+  // a hat made a trigger, the bass ducking halfway, a step that ducks fully
+  hat.mix.key = 1; bass.mix.duck = 0.5;
+  assert.equal(arg(one(hat), 'keyAmt'), 1);
+  assert.equal(arg(one(bass), 'duck'), 0.5);
+  assert.equal(arg(one(bass, { locks: { duck: 1 } }), 'duck'), 1);
+  // an old saved track without the values plays as before
+  delete bass.mix.duck; delete kick.mix.key;
+  assert.equal(arg(one(bass), 'duck'), 1);
+  assert.equal(arg(one(kick), 'keyAmt'), 1);
+  // changing machine moves untouched defaults, keeps ones set by hand
+  const k2 = makeTrack('K2', 'kick');
+  setMachine(k2, 'bass');
+  assert.deepEqual([k2.mix.key, k2.mix.duck], [0, 1]);
+  const h2 = makeTrack('H2', 'hat'); h2.mix.key = 1;
+  setMachine(h2, 'clap');
+  assert.equal(h2.mix.key, 1);
+  // validate fills in machine defaults for old projects
+  const p = demoProject();
+  for (const t of p.tracks) { delete t.mix.duck; delete t.mix.key; }
+  validateProject(p);
+  const k = p.tracks.find((t) => t.machine === 'kick');
+  assert.equal(k.mix.key, 1);
+});
