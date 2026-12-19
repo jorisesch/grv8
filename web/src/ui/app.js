@@ -19,6 +19,7 @@ import {
 } from '../model/project.js';
 import { SONGS, songAlbums } from '../model/songs.js';
 import { nextSongId } from '../model/dj.js';
+import { infinityContinues, infinityLabel, infinityNext } from '../model/songs-infinity.js';
 import { FORMS, buildForm, chainBars } from '../model/forms.js';
 import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
 import { ROOTS, SCALES, HISTORY, floorNote, genDefaults, genOf, generate, settle } from '../model/gen.js';
@@ -764,6 +765,17 @@ export class App {
 
   // ------------------------------------------------------------------ DJ mode
 
+  /**
+   * The song DJ mode plays next: INFINITY plays another episode of itself until six hours of it
+   * have played, every other song the next one in album order.
+   */
+  nextDjSong() {
+    if (infinityContinues(this.project)) {
+      return { id: 'infinity', name: `INFINITY ${this.project.infinity.episode + 2}`, build: () => infinityNext(this.project) };
+    }
+    return SONGS.find((x) => x.id === nextSongId(this.currentSongId()));
+  }
+
   /** The built-in song the project is (by name), or null for the user's own. */
   currentSongId() { return SONGS.find((x) => x.name === this.project.name)?.id ?? null; }
 
@@ -771,7 +783,7 @@ export class App {
     this.djOn = !this.djOn;
     if (this.djOn) {
       if (!this.seq.songMode) this.seq.setSongMode(true);
-      const next = SONGS.find((x) => x.id === nextSongId(this.currentSongId()));
+      const next = this.nextDjSong();
       this.say(`DJ ON: AT THE END OF THE CHAIN THIS SONG MIXES INTO ${next.name}`, false, 4000);
     } else {
       this.seq.cancelMix();
@@ -785,8 +797,11 @@ export class App {
     this.seq.dj = {
       on: () => !!this.djOn,
       next: () => {
-        this.djNext = SONGS.find((x) => x.id === nextSongId(this.currentSongId()));
-        return this.djNext?.build();
+        this.djNext = this.nextDjSong();
+        const b = this.djNext?.build();
+        // INFINITY's next episode is built from this one; the name says which episode it is
+        if (b?.infinity) this.djNext = { ...this.djNext, name: infinityLabel(b.infinity) };
+        return b;
       },
       started: (plan) => {
         this.djBar = -1;
@@ -800,8 +815,8 @@ export class App {
         this.stepPage = 0;
         this.renderAll();
         this.codeView.syncFromPart(true);
-        const next = SONGS.find((x) => x.id === nextSongId(this.currentSongId()));
-        this.say(`NOW PLAYING ${b.name}  ·  NEXT ${next.name}`, false, 4000);
+        const next = this.nextDjSong();
+        this.say(`NOW PLAYING ${b.infinity ? infinityLabel(b.infinity) : b.name}  ·  NEXT ${next.name}`, false, 4000);
       },
     };
   }
@@ -815,10 +830,10 @@ export class App {
     const mix = this.seq.mix;
     if (mix) {
       const bar = Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1);
-      this.djLine.textContent = `MIXING INTO ${mix.b.name} · BAR ${bar}/${mix.plan.bars}`;
+      this.djLine.textContent = `MIXING INTO ${mix.b.infinity ? infinityLabel(mix.b.infinity) : mix.b.name} · BAR ${bar}/${mix.plan.bars}`;
       this.djLine.classList.add('mixing');
     } else {
-      const next = SONGS.find((x) => x.id === nextSongId(this.currentSongId()));
+      const next = this.nextDjSong();
       this.djLine.textContent = `NEXT ${next.name}`;
       this.djLine.classList.remove('mixing');
     }
