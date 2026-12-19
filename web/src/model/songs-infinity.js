@@ -58,29 +58,65 @@ const KITS = {
   ],
 };
 
+// Hats and claps. Besides each style's own, the drum variants Infinite DJ's listening round 06
+// approved: open hats, rolling sixteenths and warehouse (3-3-2 rim, clap on beat 4 only).
+const VARIANTS = {
+  open: { clap: '.... x... .... x...', chat: '...x ...x ...x ...x', ohat: '..x_ ..x_ ..x_ ..x_', perc: null },
+  rolling: { clap: '.... x... .... x...', chat: 'oxXx oxXx oxXx oxXx', ohat: '.... .... .... ..x.', perc: null },
+  warehouse: { clap: '.... .... .... x...', chat: '..x. ..x. ..x. ..x.', ohat: '.... .... .... ....', perc: 'x..x ..x. x..x ..x.' },
+};
 const DRUMS = {
   house: [
     { clap: '.... x... .... x...', chat: 'x.x. x.x. x.x. x.xx', ohat: '..x. ..x. ..x. ..x.' },
     { clap: '.... x... .... x..o', chat: 'xxox xxox xxox xxox', ohat: '..x. ..x. ..x. ..x.' },
     { clap: '.... x... .... x...', chat: '.x.x .x.x .x.x .xxx', ohat: '..x. ..x. ..x. ..xx' },
+    VARIANTS.open, VARIANTS.rolling,
   ],
   techno: [
     { clap: '.... x... .... x...', chat: '..x. ..x. ..x. ..xo', ohat: '.... .... .... ..x.' },
     { clap: '.... .... .... x...', chat: 'xoxo xoxo xoxo xoxX', ohat: '..x. ..x. ..x. ..x.' },
     { clap: '.... x... .... x...', chat: 'x.xx x.xx x.xx x.xx', ohat: '..x. .... ..x. ....' },
+    VARIANTS.warehouse, VARIANTS.rolling,
   ],
   acid: [
     { clap: '.... x... .... x...', chat: 'xox. xox. xox. xoxo', ohat: '..x. ..x. ..x. ..x.' },
     { clap: '.... x... .... x.x.', chat: 'xxxx xxxx xxxx xxxX', ohat: '..x. ..x. ..x. ..x.' },
+    VARIANTS.open, VARIANTS.warehouse,
   ],
 };
 
-// One bar of bass: R the chord's root, 5 its fifth, O the octave above.
+// The kick: four bars, the fourth one answering. Plain, Infinite DJ's skipping kick (a soft
+// extra kick before beat 3 or the next bar), a pickup, or a drop-out on the last beat.
+const KICKS = [
+  ['x... x... x... x...', 'x... x... x... x...'],
+  ['x... x..o x... x...', 'x... x..o x... x.o.'],
+  ['x... x... x... x...', 'x... x... x... x.xo'],
+  ['x... x... x... x..o', 'x... x... x... ....'],
+  ['x... x... x... x...', 'x... x... x..o x.x.'],
+];
+const kickLine = ([bar, last]) => `${bar}   ${bar}   ${bar}   ${last}`;
+
+// One bar of bass: R the chord's root, 5 its fifth, O the octave above. The fourth bar of the
+// progression can take a fill pattern (the last string) instead.
 const BASS = {
-  house: ['..R. ..R. ..R. ..R.', '..R. .R.. ..R. ..5.', '..RR ..R. ..RO ..R.', 'R..R ..R. .R.. R.5.'],
-  techno: ['.RRR .RRR .RRR .RRR', '.R.R .R.R .R.R .R.R', '..RR .RRR ..RR .R5R'],
-  acid: ['R... R... R... R...', 'R..R ..R. R..R ..R.'],
+  house: ['..R. ..R. ..R. ..R.', '..R. .R.. ..R. ..5.', '..RR ..R. ..RO ..R.', 'R..R ..R. .R.. R.5.', '..R. ..RO ..R. ..RO', '.RR. .RR. .RR. .R5.'],
+  techno: ['.RRR .RRR .RRR .RRR', '.R.R .R.R .R.R .R.R', '..RR .RRR ..RR .R5R', '.RRO .RRR .RRO .RR5', 'RR.R RR.R RR.R RR.R'],
+  acid: ['R... R... R... R...', 'R..R ..R. R..R ..R.', 'R.R. ..R. R.R. ..5.', 'R..R R... R..R ..O.'],
 };
+const BASS_FILLS = ['..R. ..R. ..5. .O5.', '..R. ..R. .O.O .5.R', '..RR ..R. ..OO 5.R.'];
+
+// The kick's sound moves a little every episode, so the drums don't stay one fixed kit.
+function kickSound(rng, kit) {
+  const [name, machine, mix, params] = kit[0];
+  const jitter = (v, by, lo, hi) => Math.max(lo, Math.min(hi, +(v + (rng() * 2 - 1) * by).toFixed(3)));
+  return [[name, machine, mix, {
+    ...params,
+    tune: jitter(params.tune, 5, 38, 56),
+    decay: jitter(params.decay, 0.12, 0.25, 0.75),
+    drive: jitter(params.drive, 0.2, 0.1, 0.85),
+    click: jitter(params.click, 0.2, 0.2, 0.8),
+  }], ...kit.slice(1)];
+}
 
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
 const line = (slug, body) => `${slug}: ${body}`;
@@ -155,21 +191,24 @@ export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev =
   const leadBase = 48 + root;
   const drums = pick(rng, DRUMS[flavor]);
   const bassPat = pick(rng, BASS[flavor]);
+  const bassFill = rng() < 0.5 ? pick(rng, BASS_FILLS) : bassPat;
   const percHits = pick(rng, [3, 5, 5, 7]);
-  const perc = euclid(16, percHits, 1 + Math.floor(rng() * 3)).map((on, i) => (on ? (i % 4 === 2 ? 'x' : 'o') : '.')).join('');
+  const perc = drums.perc ?? euclid(16, percHits, 1 + Math.floor(rng() * 3)).map((on, i) => (on ? (i % 4 === 2 ? 'x' : 'o') : '.')).join('');
 
-  const bass = prog.map((c) => bassBar(bassPat, scale, bassBase, c)).join('   ');
+  const bass = prog.map((c, bar) => bassBar(bar === 3 ? bassFill : bassPat, scale, bassBase, c)).join('   ');
+  // the peak's bass answers in the other register now and then
+  const bass2 = prog.map((c, bar) => bassBar(bar === 3 ? pick(rng, BASS_FILLS) : bassPat, scale, bassBase, c)).join('   ');
   const lead = leadPhrase(rng, flavor, scale, leadBase, prog);
   const lead2 = leadPhrase(rng, flavor, scale, leadBase, prog);
   const pad = padLine(scale, leadBase - 12, prog);
-  const kick = 'x... x... x... x...';
-  const groove = [line('kick', kick), line('clap', drums.clap), line('chat', drums.chat), line('ohat', drums.ohat), line('perc', perc)];
+  const kick = kickLine(pick(rng, KICKS));
+  const groove = [line('kick', kick), line('clap', `${drums.clap}   ${drums.clap}   ${drums.clap}   ${drums.clap.slice(0, -1)}o`), line('chat', drums.chat), line('ohat', drums.ohat), line('perc', perc)];
 
   const project = buildSong({
     name: INFINITY_NAME,
     bpm,
     swing: FLAVORS[flavor].swing,
-    tracks: KITS[flavor],
+    tracks: kickSound(rng, KITS[flavor]),
     master: { duck: 0.6, duckRelease: 0.2, revSize: 0.75, dlyFb: 0.5 },
     parts: {
       INTRO: { len: 64, text: [line('kick', kick), line('chat', drums.chat), line('perc', perc), line('pad', pad)].join('\n'), locks: { pad: { cutoff: 700 } } },
@@ -184,7 +223,7 @@ export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev =
         locks: { lead: { cutoff: flavor === 'acid' ? 800 : 2500 } },
       },
       DROP: { len: 64, text: [...groove, line('bass', bass), line('lead', lead), line('pad', pad)].join('\n') },
-      PEAK: { len: 64, text: [...groove, line('bass', bass), line('lead', lead2), line('pad', pad)].join('\n') },
+      PEAK: { len: 64, text: [...groove, line('bass', bass2), line('lead', lead2), line('pad', pad)].join('\n') },
       BREAK: { len: 64, text: [line('perc', '...x .... ..x. ....'), line('lead', lead), line('pad', pad)].join('\n'), locks: { lead: { amp: 0.2 } } },
       FILL: { text: [line('kick', 'x... x... x.x. xxxx'), line('clap', '.... x... x.x. XXXX'), line('chat', 'xxxx xxxx xxxx xxxx')].join('\n') },
       OUTRO: { len: 64, text: [line('kick', kick), line('chat', drums.chat), line('perc', perc), line('bass', bass)].join('\n') },
@@ -195,11 +234,15 @@ export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev =
   // every form but SHORT CUT: an episode should have time to settle before the next mix
   project.song = buildForm(project, pick(rng, FORMS.filter((f) => f.id !== 'short')).id);
 
-  // G on the hats, percussion and lead: they drift a little each time they come round
-  const low = Math.min(...project.parts.flatMap((p) => p.tracks[6].flatMap((s) => s?.notes ?? [])));
-  for (const ti of [2, 4, 6]) {
-    project.tracks[ti].gen = { on: true, hits: 4, rot: 0, seed: 0, range: 14, scale: scaleIdx, root: root + 1, amount: ti === 6 ? 0.25 : 0.35, ...(ti === 6 ? { low } : {}) };
-  }
+  // G on the hats, percussion, bass and lead: they drift a little each time they come round (the
+  // way Infinite DJ's Mutation did), and keep being pulled back towards what they started as.
+  // The bass drifts least and only within its own octave, so it stays under the chords.
+  const lowest = (ti) => Math.min(...project.parts.flatMap((p) => p.tracks[ti].flatMap((s) => s?.notes ?? [])));
+  const gen = (amount, extra = {}) => ({ on: true, hits: 4, rot: 0, seed: 0, range: 14, scale: scaleIdx, root: root + 1, amount, ...extra });
+  project.tracks[2].gen = gen(0.35);
+  project.tracks[4].gen = gen(0.35);
+  project.tracks[5].gen = gen(0.15, { low: lowest(5), range: 12 });
+  project.tracks[6].gen = gen(0.25, { low: lowest(6) });
 
   const length = (chainBars(project, project.song) * 4 * 60) / bpm;
   project.infinity = { episode, seconds, length, seed, root, mode, bpm, flavor };

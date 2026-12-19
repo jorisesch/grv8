@@ -17,7 +17,7 @@ test('INFINITY episodes are valid projects with whole-bar lines, for many seeds'
         assert.equal(part.length % parsePart(line, p.tracks, null, 1).length, 0, `${seed} ${part.name}: ${line}`);
       }
     }
-    assert.ok(p.tracks.filter((t) => t.gen?.on).length === 3, 'hats, percussion and lead evolve');
+    assert.ok(p.tracks.filter((t) => t.gen?.on).length === 4, 'hats, percussion, bass and lead evolve');
   }
 });
 
