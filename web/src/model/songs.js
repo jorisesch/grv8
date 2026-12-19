@@ -605,7 +605,7 @@ export const ALBUMS = [
   { name: 'ROBOT FUNK', about: 'THE HELMET DUO IN MIND', songs: ['velvet-rope', 'chrome-heart', 'neon-static'] },
   { name: 'LONG FORM', about: 'THE GLOWING MOUSE IN MIND', songs: ['long-exposure', 'grid-fault', 'tidal-lock'] },
   { name: 'MASKED BALL', about: 'THE MASKED DJ IN MIND', songs: ['masquerade', 'violet-hour', 'trickster'] },
-  { name: 'SYNTH NOIR', about: 'LATE 80S BASILDON BOYS IN MIND', songs: ['hollow-saint', 'tin-gospel', 'pale-machine', 'fine-print'] },
+  { name: 'SYNTH NOIR', about: 'LATE 80S BASILDON BOYS IN MIND', songs: ['hollow-saint', 'tin-gospel', 'pale-machine'] },
   { name: 'WHITE ISLE', about: 'IBIZA · MAIN ROOM TO AFTERPARTY', songs: ['terrace', 'blackout', 'seven-am', 'back-door'] },
   { name: 'CLIFF EDGE', about: 'MELODIC HOUSE & TECHNO · B2B ABOVE THE FJORD', songs: ['cliff-line', 'high-pulpit', 'fjord-glass', 'midnight-sun'] },
   { name: 'ST BARTHS', about: 'BEACH CLUB AT SUNSET', songs: ['salt-linen', 'sundowner', 'palm-shadow'] },
