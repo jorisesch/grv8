@@ -1,8 +1,37 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SONGS } from '../src/model/songs.js';
+import { SONGS, songFromSearch } from '../src/model/songs.js';
+import { Store } from '../src/store.js';
 import { validateProject } from '../src/model/project.js';
 import { parsePart, printPart } from '../src/model/notation.js';
+
+test('song links accept encoded titles, mixed case, extra spaces and library ids', () => {
+  for (const search of ['?song=high%20pulpit', '?song=HIGH+Pulpit', '?x=1&song=+high++pulpit%20', '?song=high-pulpit']) {
+    assert.equal(songFromSearch(search)?.id, 'high-pulpit');
+  }
+  for (const song of SONGS) {
+    assert.equal(songFromSearch('?song=' + encodeURIComponent(song.name)), song);
+    assert.equal(songFromSearch('?song=' + encodeURIComponent(song.id)), song);
+  }
+});
+
+test('missing, invalid and partial song names leave normal startup alone', () => {
+  for (const search of ['', '?song=', '?song=++', '?song=unknown', '?song=%E0%AA', '?song=high', '?other=high-pulpit']) {
+    assert.equal(songFromSearch(search), null);
+  }
+});
+
+test('a song link and DJ handovers leave autosave alone until the first edit', () => {
+  const store = new Store(songFromSearch('?song=high%20pulpit'));
+  assert.equal(store.project.name, 'HIGH PULPIT');
+  assert.equal(store.project.bpm, 125);
+  assert.equal(store.saveTimer, null);
+  store.replace(songFromSearch('?song=fjord-glass').build(), false);
+  assert.equal(store.saveTimer, null);
+  store.edit('meta', (project) => { project.name = 'MY REMIX'; });
+  assert.ok(store.saveTimer);
+  clearTimeout(store.saveTimer);
+});
 
 for (const song of SONGS) {
   test(`${song.name} builds a valid project with whole-bar lines`, () => {

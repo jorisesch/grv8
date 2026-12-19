@@ -6,6 +6,10 @@ the browser, as an iPad and Mac app, and with a Novation Launchkey MK4.
 
 **Play it now: [www.esch.nyc/grv8](https://www.esch.nyc/grv8/)** (works offline after the first visit). The manual: [www.esch.nyc/grv8/manual](https://www.esch.nyc/grv8/manual/).
 
+Open a built-in song with a link like [High Pulpit](https://esch.nyc/grv8/?song=high%20pulpit).
+The `song` parameter takes a title or an ID such as `high-pulpit`. Tap to play if your browser
+blocks autoplay. Listening leaves your saved project intact until you start editing.
+
 ## Run it
 
 ```sh

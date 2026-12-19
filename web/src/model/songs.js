@@ -590,6 +590,13 @@ export const SONGS = [
   ...CLIFF_SONGS,
 ];
 
+/** A song link accepts a library title or its stable id, e.g. high%20pulpit or high-pulpit. */
+export function songFromSearch(search) {
+  const title = new URLSearchParams(search).get('song')?.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!title) return null;
+  return SONGS.find((song) => song.name.toLowerCase() === title || song.id === title) ?? null;
+}
+
 /**
  * The song list, grouped for the SONGS dialog. To regroup, edit this table only: an album is a
  * name, a line about it and the ids of its songs. A song left out of every album shows up under

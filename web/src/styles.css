@@ -380,6 +380,7 @@ html.phone .dj-line { order: 9; }
 .power.gone { opacity: 0; }
 .power.off { pointer-events: none; }
 .power-inner { text-align: center; }
+.power-song { margin: 24px 12px 0; font: 800 18px/1.3 var(--sans); letter-spacing: 0.14em; color: var(--accent); }
 .logo-big { font: 800 54px/1 var(--sans); letter-spacing: 0.22em; color: #f1f1f1; }
 .logo-big::after { content: ''; display: inline-block; width: 12px; height: 12px; margin-left: 4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 16px var(--accent); vertical-align: 8px; }
 .power-sub { margin-top: 18px; font-size: 10px; font-weight: 800; letter-spacing: 0.3em; color: var(--dim); animation: blink 1.2s steps(1) infinite; }
@@ -579,6 +580,7 @@ html.phone .dialog-back { padding: calc(12px + env(safe-area-inset-top)) 12px ca
 html.phone .dialog { max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 html.phone .power-sub { font-size: 0; }
 html.phone .power-sub::after { content: 'TAP TO START THE ENGINE'; font-size: 11px; }
+html.phone .power-song + .power-sub::after { content: 'TAP TO PLAY'; }
 @media (max-width: 350px) {
   html.phone .transport { width: 42px; }
   html.phone .bpm b { font-size: 13px; }

@@ -5,9 +5,12 @@ import { demoProject, validateProject } from './model/project.js';
 const KEY = 'grv8.project.v1';
 
 export class Store extends EventTarget {
-  constructor() {
+  constructor(linkedSong = null) {
     super();
-    this.project = this.load() ?? demoProject();
+    this.project = linkedSong ? linkedSong.build() : this.load() ?? demoProject();
+    // Listening to a link, even through automatic DJ handovers, must not
+    // replace the saved project. The first deliberate edit enables autosave.
+    this.preview = !!linkedSong;
     this.engine = null;
     this.undoStack = [];
     this.redoStack = [];
@@ -30,6 +33,7 @@ export class Store extends EventTarget {
    * (a knob drag, typing) collapse into one undo step.
    */
   checkpoint(group = null) {
+    this.preview = false;
     const now = performance.now();
     if (group && this.pending?.group === group && now - this.pending.at < 1200) {
       this.pending.at = now;
@@ -44,6 +48,7 @@ export class Store extends EventTarget {
   /** Call after a change: notifies views and schedules a save. */
   changed(what = 'project') {
     this.dispatchEvent(new CustomEvent('change', { detail: { what } }));
+    if (this.preview) return;
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), 400);
   }

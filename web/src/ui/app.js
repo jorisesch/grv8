@@ -417,7 +417,9 @@ export class App {
     const hotRow = h('section.hot-row', ...this.hotKnobs.map((k) => k.el));
 
     this.overlay = h('div.power', { on: { click: () => this.powerOn() } },
-      h('div.power-inner', h('div.logo-big', 'GRV-8'), h('div.power-sub', 'CLICK OR PRESS ANY KEY TO START THE ENGINE')));
+      h('div.power-inner', h('div.logo-big', 'GRV-8'),
+        this.store.preview ? h('div.power-song', '▶  ' + this.project.name) : null,
+        h('div.power-sub', this.store.preview ? 'CLICK OR PRESS ANY KEY TO PLAY' : 'CLICK OR PRESS ANY KEY TO START THE ENGINE')));
 
     // phone: for playing only (parts, fills, hot knobs, mutes, the chain); writing is left to bigger screens.
     // The bar at the bottom holds the song (tap for the song list) next to the transport.
@@ -851,6 +853,7 @@ export class App {
     // MIDI controllers (Chrome asks once for permission; the Mac and iPad apps use CoreMIDI)
     this.midi.start().catch((e) => console.warn('MIDI unavailable', e));
     await this.startEngine();
+    if (this.store.preview && this.store.engine?.ready && !this.seq.playing) this.play();
   }
 
   /** Tells the engine's LFO synths what each track's LFOs are doing now. */
