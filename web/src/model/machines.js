@@ -253,6 +253,74 @@ export const MACHINES = {
       p('release', 'REL', 0.01, 4, 0.15, 'exp', 's'),
     ],
   },
+  // The orchestra (gb_bow ... gb_timp in groovebox.scd): acoustic instruments, synthesized, for the
+  // ORCHESTRA album. They play notes like any synth; the timpani's note tunes the kettle.
+  bow: {
+    def: 'gb_bow', label: 'STRG', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('attack', 'ATK', 0.005, 3, 0.25, 'exp', 's'),
+      p('release', 'REL', 0.05, 4, 0.6, 'exp', 's'),
+      p('ens', 'ENS', 0, 1, 0.5),
+      p('bright', 'BOW', 0, 1, 0.5),
+      p('vib', 'VIB', 0, 1, 0.4),
+      p('trem', 'TREM', 0, 1, 0),
+    ],
+  },
+  pizz: {
+    def: 'gb_pizz', label: 'PIZZ', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('decay', 'DEC', 0.1, 4, 0.5, 'exp', 's'),
+      p('bright', 'BRIT', 0, 1, 0.4),
+      p('body', 'BODY', 0, 1, 0.5),
+    ],
+  },
+  wind: {
+    def: 'gb_wind', label: 'WIND', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('reed', 'REED', 0, 1, 0.4),
+      p('breath', 'AIR', 0, 1, 0.3),
+      p('vib', 'VIB', 0, 1, 0.4),
+      p('bright', 'BRIT', 0, 1, 0.5),
+      p('attack', 'ATK', 0.005, 1, 0.06, 'exp', 's'),
+      p('release', 'REL', 0.02, 2, 0.15, 'exp', 's'),
+    ],
+  },
+  brass: {
+    def: 'gb_brass', label: 'BRAS', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('attack', 'ATK', 0.005, 2, 0.05, 'exp', 's'),
+      p('release', 'REL', 0.02, 3, 0.25, 'exp', 's'),
+      p('bright', 'BRIT', 0, 1, 0.4),
+      p('swell', 'SWEL', 0, 1, 0),
+      p('vib', 'VIB', 0, 1, 0.15),
+    ],
+  },
+  piano: {
+    def: 'gb_piano', label: 'PNO', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('hard', 'HARD', 0, 1, 0.5),
+      p('decay', 'DEC', 0.3, 8, 3, 'exp', 's'),
+      p('release', 'REL', 0.02, 3, 0.25, 'exp', 's'),
+      p('detune', 'DTUN', 0, 1, 0.3),
+    ],
+  },
+  mallet: {
+    def: 'gb_mallet', label: 'MLLT', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('material', 'MATR', 0, 1, 0.5),
+      p('hard', 'HARD', 0, 1, 0.5),
+      p('decay', 'DEC', 0.1, 6, 1.2, 'exp', 's'),
+      p('trem', 'TREM', 0, 1, 0),
+    ],
+  },
+  timp: {
+    def: 'gb_timp', label: 'TIMP', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('decay', 'DEC', 0.2, 5, 1.8, 'exp', 's'),
+      p('hard', 'HARD', 0, 1, 0.4),
+      p('tone', 'TONE', 0, 1, 0.5),
+    ],
+  },
 };
 
 /**

@@ -95,6 +95,45 @@ export const PRESETS = {
     ['WAH BASS', { vowel: 0.9, talk: -0.8, rate: 0.08, buzz: 1, detune: 0.1, bright: 0.2, attack: 0.003, release: 0.06 }],
     ['SHOUT', { vowel: 0, talk: 0.3, rate: 0.05, buzz: 0.6, detune: 0.3, bright: 0.8, attack: 0.003, release: 0.1 }],
   ],
+  // the orchestra
+  bow: [
+    ['VIOLINS', { attack: 0.35, release: 0.9, ens: 0.6, bright: 0.55, vib: 0.5, trem: 0 }],
+    ['VIOLAS', { attack: 0.5, release: 1.1, ens: 0.7, bright: 0.35, vib: 0.35, trem: 0 }],
+    ['CELLOS', { attack: 0.4, release: 1, ens: 0.6, bright: 0.4, vib: 0.3, trem: 0 }],
+    ['TREMOLO', { attack: 1.2, release: 1, ens: 0.6, bright: 0.65, vib: 0.2, trem: 0.8 }],
+    ['SPICCATO', { attack: 0.01, release: 0.12, ens: 0.4, bright: 0.6, vib: 0, trem: 0 }],
+  ],
+  pizz: [
+    ['PIZZICATO', { decay: 0.5, bright: 0.35, body: 0.7 }],
+    ['HARP', { decay: 2.2, bright: 0.7, body: 0.3 }],
+    ['BASS PIZZ', { decay: 0.9, bright: 0.2, body: 0.9 }],
+  ],
+  wind: [
+    ['FLUTE', { reed: 0, breath: 0.35, vib: 0.5, bright: 0.5, attack: 0.08, release: 0.3 }],
+    ['CLARINET', { reed: 0.5, breath: 0.15, vib: 0, bright: 0.45, attack: 0.03, release: 0.12 }],
+    ['OBOE', { reed: 1, breath: 0.1, vib: 0.45, bright: 0.5, attack: 0.05, release: 0.2 }],
+    ['STACCATO', { reed: 0.5, breath: 0.15, vib: 0, bright: 0.45, attack: 0.012, release: 0.08 }],
+  ],
+  brass: [
+    ['HORNS', { attack: 0.25, release: 0.8, bright: 0.25, swell: 0.5, vib: 0.1 }],
+    ['TRUMPETS', { attack: 0.03, release: 0.25, bright: 0.75, swell: 0, vib: 0.15 }],
+    ['SWELL', { attack: 0.8, release: 1.2, bright: 0.5, swell: 1, vib: 0.1 }],
+  ],
+  piano: [
+    ['GRAND', { hard: 0.45, decay: 2.5, release: 0.3, detune: 0.3 }],
+    ['SOFT', { hard: 0.15, decay: 3.5, release: 0.6, detune: 0.2 }],
+    ['BRIGHT', { hard: 0.85, decay: 2, release: 0.2, detune: 0.4 }],
+  ],
+  mallet: [
+    ['MARIMBA', { material: 0, hard: 0.5, decay: 1, trem: 0 }],
+    ['VIBES', { material: 0.45, hard: 0.35, decay: 3, trem: 0.5 }],
+    ['GLOCK', { material: 1, hard: 0.6, decay: 2.5, trem: 0 }],
+  ],
+  timp: [
+    ['TIMPANI', { decay: 1.8, hard: 0.35, tone: 0.4 }],
+    ['HARD STICKS', { decay: 1.4, hard: 0.8, tone: 0.6 }],
+    ['DEEP', { decay: 3, hard: 0.2, tone: 0.2 }],
+  ],
   // 808 drums (the 808 kit)
   bd8: [
     ['LONG', { tune: 49, decay: 1.2, tone: 0.4, drop: 0.25, drive: 0.1 }],
@@ -205,6 +244,7 @@ export function roleOfTrack(track) {
   const m = track.machine;
   if (MACHINES[m]?.custom) return null;
   if (m === 'smp') return null; // a song's samples are its signature: kits leave them alone
+  if (MACHINES[m]?.orchestra) return null; // so are the orchestra's instruments
   if (m === 'hat' || MACHINES[m]?.role === 'hat') return (track.params.decay ?? 0) > 0.12 ? 'ohat' : 'hat';
   if (m === 'stab' || m === 'pluck' || m === 'vox') return 'lead';
   if (m === 'wave') return (track.params.attack ?? 0) > 0.2 ? 'pad' : 'lead';
