@@ -166,6 +166,67 @@ export const MACHINES = {
       p('release', 'REL', 0.01, 4, 0.25, 'exp', 's'),
     ],
   },
+  // The 808 drums (gb_*8 in groovebox.scd): modelled on how the TR-808's circuits
+  // make their sounds. `role` says which drum they stand in for, so kits and the DJ mix
+  // treat a BD8 like a KICK.
+  bd8: {
+    def: 'gb_bd8', label: 'BD8', kind: 'drum', key: true, role: 'kick',
+    params: [
+      p('tune', 'TUNE', 35, 90, 49, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.1, 2.5, 1.2, 'exp', 's'),
+      p('tone', 'TONE', 0, 1, 0.4),
+      p('drop', 'DROP', 0, 1, 0.25),
+      p('drive', 'DRIV', 0, 1, 0.1),
+    ],
+  },
+  sd8: {
+    def: 'gb_sd8', label: 'SD8', kind: 'drum', role: 'snare',
+    params: [
+      p('tune', 'TUNE', 120, 320, 180, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.05, 0.8, 0.22, 'exp', 's'),
+      p('tone', 'TONE', 0, 1, 0.5),
+      p('snap', 'SNAP', 0, 1, 0.6),
+    ],
+  },
+  cp8: {
+    def: 'gb_cp8', label: 'CP8', kind: 'drum', role: 'clap',
+    params: [
+      p('tone', 'TONE', 500, 3000, 1000, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.05, 1.2, 0.35, 'exp', 's'),
+      p('spread', 'SPRD', 0.004, 0.02, 0.0095, 'exp', 's'),
+    ],
+  },
+  hh8: {
+    def: 'gb_hh8', label: 'HH8', kind: 'drum', role: 'hat',
+    params: [
+      p('decay', 'DEC', 0.01, 1.2, 0.045, 'exp', 's'),
+      p('tone', 'TONE', 0, 1, 0.5),
+    ],
+  },
+  cy8: {
+    def: 'gb_cy8', label: 'CY8', kind: 'drum', role: 'cym',
+    params: [
+      p('decay', 'DEC', 0.2, 6, 1.4, 'exp', 's'),
+      p('tone', 'TONE', 0, 1, 0.5),
+    ],
+  },
+  cb8: {
+    def: 'gb_cb8', label: 'CB8', kind: 'drum', role: 'perc',
+    params: [
+      p('tune', 'TUNE', 300, 1000, 540, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.05, 1.5, 0.35, 'exp', 's'),
+      p('tone', 'TONE', 800, 6000, 2640, 'exp', 'Hz'),
+    ],
+  },
+  tm8: {
+    def: 'gb_tm8', label: 'TM8', kind: 'drum', role: 'tom',
+    params: [
+      p('tune', 'TUNE', 50, 450, 100, 'exp', 'Hz'),
+      p('decay', 'DEC', 0.05, 1.5, 0.4, 'exp', 's'),
+      p('drop', 'DROP', 0, 1, 0.15),
+      p('noise', 'NOIS', 0, 1, 0.25),
+    ],
+  },
   // Sampler: plays the built-in samples. Notes set the speed (C4 = as recorded), so a stab
   // plays riffs; CUT stops each hit at the end of its step for hard chopped stutters.
   smp: {

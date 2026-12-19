@@ -119,6 +119,107 @@ defs.add(SynthDef(\gb_sweep, { |out=16, rev=20, dly=22, key=24, amp=0.35, pan=0,
 	Out.ar(dly, st * dlySend);
 }));
 
+// ---------------------------------------------------------------- 808 circuits
+//
+// A drum set modelled on how the TR-808's circuits make their sounds, used by the 808
+// kit. The drums above are GRV-8's own sketches, used by the other kits and the songs.
+//   - kick, snare, toms: a short trigger pulse rings a resonant filter (the 808's
+//     bridged-T networks), so the body is a ringing filter, not an oscillator.
+//     Ringz answers a one-sample impulse with a ring of height 1, so the ~1 ms pulse
+//     (about 0.5 ms of area) is scaled by 1 / (0.0005 * SampleRate) so that it rings the same
+//     whatever the sample rate.
+//   - hats, cymbal, cowbell: six square waves at the 808's odd, unrelated pitches;
+//     the cowbell uses two of them (540 and 800 Hz).
+//   - clap: band-passed noise hit by a train of fast saw-shaped bursts, plus a tail.
+// Every hit drifts a hair in pitch, like analog parts do. Accents come from step velocity.
+
+defs.add(SynthDef(\gb_bd8, { |out=18, rev=20, dly=22, key=24, amp=0.8, pan=0, revSend=0, dlySend=0, keyAmt=1,
+	tune=49, decay=1.2, tone=0.4, drop=0.25, drive=0.1|
+	// The trigger: a pulse about a millisecond long. It rings the filter and, low-passed by
+	// TONE, leaks through as the click at the front of the hit.
+	var trig = EnvGen.ar(Env([0, 1, 0], [0.0002, 0.0011], [0, -3]));
+	// The ring starts a little sharp and settles: the 808 kick's slight pitch drop.
+	var f = tune * Rand(0.994, 1.006) * EnvGen.ar(Env([1 + drop, 1], [0.035 + (decay * 0.02)], -4));
+	var body = Ringz.ar(trig, f, decay) * (2.3 / (SampleRate.ir * 0.0005));
+	var click = LPF.ar(trig, 150 + (tone * 5000)) * tone * 0.6;
+	var sig = ((body + click) * (1 + (drive * 4))).tanh * (1 - (drive * 0.3));
+	sig = sig * EnvGen.ar(Env([1, 1, 0], [decay * 1.1, 0.03]), doneAction: 2);
+	route.(LeakDC.ar(sig), out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+defs.add(SynthDef(\gb_sd8, { |out=18, rev=20, dly=22, key=24, amp=0.6, pan=0, revSend=0.1, dlySend=0, keyAmt=0,
+	tune=180, decay=0.22, tone=0.5, snap=0.6|
+	var trig = EnvGen.ar(Env([0, 1, 0], [0.0002, 0.0012], [0, -3]));
+	var drift = Rand(0.994, 1.006);
+	// Two ringing bodies, the upper one shorter. TONE leans from the low one to the high one.
+	var lo = Ringz.ar(trig, tune * drift, 0.14) * (1.2 - (tone * 0.7));
+	var hi = Ringz.ar(trig, tune * 1.85 * drift, 0.07) * (0.5 + (tone * 0.7));
+	var body = (lo + hi) * (1.2 / (SampleRate.ir * 0.0005));
+	// SNAPPY: high-passed noise with its own envelope, which sets how long the snare lasts.
+	var nz = HPF.ar(WhiteNoise.ar, 1800) * EnvGen.ar(Env.perc(0.0008, decay, 1, -5)) * snap * 0.6;
+	var sig = (body + nz).tanh;
+	sig = sig * EnvGen.ar(Env([1, 1, 0], [decay.max(0.15) * 1.05, 0.02]), doneAction: 2);
+	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+defs.add(SynthDef(\gb_cp8, { |out=18, rev=20, dly=22, key=24, amp=0.6, pan=0, revSend=0.15, dlySend=0, keyAmt=0,
+	tone=1000, decay=0.35, spread=0.0095|
+	var n = WhiteNoise.ar;
+	// Three fast saw-shaped bursts and a fourth that opens into the tail, as in the 808.
+	// The first is the loudest so the clap lands on the beat.
+	var saw = Env([0, 1, 0.15, 0.85, 0.15, 0.75, 0.15, 0.7, 0], [0.0003, spread, 0.0003, spread, 0.0003, spread, 0.0003, spread], -3);
+	var bursts = EnvGen.ar(saw);
+	var tail = EnvGen.ar(Env([0, 0, 0.6, 0], [spread * 3, 0.002, decay], [0, 0, -5]));
+	var sig = (BPF.ar(n, tone, 0.45) * bursts * 3.2) + (BPF.ar(n, tone * 1.05, 0.3) * tail * 3.5);
+	sig = sig.tanh * EnvGen.ar(Env([1, 1, 0], [(spread * 3) + decay, 0.02]), doneAction: 2);
+	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+// Hats: the six squares through a high band-pass, then a high pass after the envelope.
+// One machine for closed and open: DEC picks which (open is anything over 120 ms).
+defs.add(SynthDef(\gb_hh8, { |out=18, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0, dlySend=0, keyAmt=0,
+	decay=0.045, tone=0.5|
+	var metal = Mix(Pulse.ar([205.3, 304.4, 369.6, 522.7, 540, 800] * Rand(0.997, 1.003), 0.5)) / 6;
+	var env = EnvGen.ar(Env.perc(0.0005, decay, 1, -7), doneAction: 2);
+	var band = BPF.ar(metal, 7000 + (tone * 4000), 0.55);
+	var sig = HPF.ar(HPF.ar(band * env, 6000 + (tone * 2000)), 6000) * 9;
+	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+// Cymbal: the same six squares split into a low and a high band with their own decays.
+// TONE leans from the low, clangy band to the high, hissy one.
+defs.add(SynthDef(\gb_cy8, { |out=18, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.2, dlySend=0, keyAmt=0,
+	decay=1.4, tone=0.5|
+	var metal = Mix(Pulse.ar([205.3, 304.4, 369.6, 522.7, 540, 800] * Rand(0.997, 1.003), 0.5)) / 6;
+	var low = BPF.ar(metal, 3440, 0.5) * EnvGen.ar(Env.perc(0.001, decay * 0.45, 1, -5)) * (1.2 - tone);
+	var high = BPF.ar(metal, 7100, 0.5) * EnvGen.ar(Env.perc(0.001, decay, 1, -4)) * (0.4 + tone);
+	var sig = HPF.ar((low * 0.8) + high, 2500) * 5;
+	sig = sig * EnvGen.ar(Env([1, 1, 0], [decay, 0.02]), doneAction: 2);
+	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+// Cowbell: two of the squares (540 and 800 Hz) through a band pass, with the 808's two-part
+// envelope: a sharp spike, then a softer ring.
+defs.add(SynthDef(\gb_cb8, { |out=18, rev=20, dly=22, key=24, amp=0.5, pan=0, revSend=0.15, dlySend=0, keyAmt=0,
+	tune=540, decay=0.35, tone=2640|
+	var f = tune * Rand(0.997, 1.003);
+	var sq = Mix(Pulse.ar([f, f * 1.4815], 0.5)) * 0.5;
+	var env = EnvGen.ar(Env([0, 1, 0.3, 0], [0.0005, 0.015, decay], [0, -4, -5]), doneAction: 2);
+	var sig = (BPF.ar(sq, tone, 0.8) * 3.2) + (LPF.ar(sq, 1500) * 0.55);
+	route.(sig * env, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+// Toms and congas: a ringing filter like the kick, with a quicker drop and a puff of pink noise.
+defs.add(SynthDef(\gb_tm8, { |out=18, rev=20, dly=22, key=24, amp=0.6, pan=0, revSend=0.15, dlySend=0, keyAmt=0,
+	tune=100, decay=0.4, drop=0.15, noise=0.25|
+	var trig = EnvGen.ar(Env([0, 1, 0], [0.0002, 0.0011], [0, -3]));
+	var f = tune * Rand(0.994, 1.006) * EnvGen.ar(Env([1 + drop, 1], [0.05], -4));
+	var body = Ringz.ar(trig, f, decay) * (1.6 / (SampleRate.ir * 0.0005));
+	var nz = BPF.ar(PinkNoise.ar, f * 4, 1) * EnvGen.ar(Env.perc(0.001, decay * 0.4, 1, -6)) * noise * 2;
+	var sig = (body + nz).tanh * EnvGen.ar(Env([1, 1, 0], [decay * 1.05, 0.02]), doneAction: 2);
+	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
 // ---------------------------------------------------------------- pitched
 
 defs.add(SynthDef(\gb_bass, { |out=16, rev=20, dly=22, key=24, amp=0.6, pan=0, revSend=0, dlySend=0, keyAmt=0,
