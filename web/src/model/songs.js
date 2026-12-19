@@ -12,6 +12,7 @@ import { IBIZA_SONGS } from './songs-ibiza.js';
 import { BEACH_SONGS } from './songs-beach.js';
 import { STEEL_SONGS } from './songs-steel.js';
 import { CLIFF_SONGS } from './songs-cliff.js';
+import { BALLROOM_SONGS } from './songs-ballroom.js';
 
 // ---------------------------------------------------------------- ACID RAIN
 // Acid techno, 134 BPM, A minor. One resonant bass line; the parts open and
@@ -588,6 +589,7 @@ export const SONGS = [
   ...BEACH_SONGS,
   ...STEEL_SONGS,
   ...CLIFF_SONGS,
+  ...BALLROOM_SONGS,
 ];
 
 /**
@@ -608,6 +610,7 @@ export const ALBUMS = [
   { name: 'SYNTH NOIR', about: 'LATE 80S BASILDON BOYS IN MIND', songs: ['hollow-saint', 'tin-gospel', 'pale-machine'] },
   { name: 'WHITE ISLE', about: 'IBIZA · MAIN ROOM TO AFTERPARTY', songs: ['terrace', 'blackout', 'seven-am', 'back-door'] },
   { name: 'CLIFF EDGE', about: 'MELODIC HOUSE & TECHNO · B2B ABOVE THE FJORD', songs: ['cliff-line', 'high-pulpit', 'fjord-glass', 'midnight-sun'] },
+  { name: 'BALLROOM', about: 'EARLY 90S NY HOUSE · THE GREAT DAME IN MIND', songs: ['runway'] },
   { name: 'ST BARTHS', about: 'BEACH CLUB AT SUNSET', songs: ['salt-linen', 'sundowner', 'palm-shadow'] },
   { name: 'BASS & BREAKS', about: 'DRUM & BASS, GARAGE, DUBSTEP', songs: ['night-bus', 'afterburn', 'overpass', 'low-tide', 'kite-string', 'low-orbit'] },
 ];
