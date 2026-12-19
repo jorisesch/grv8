@@ -387,6 +387,131 @@ defs.add(SynthDef(\gb_smp, { |out=18, rev=20, dly=22, key=24, amp=0.6, pan=0, re
 	route.(sig * env, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
 }));
 
+// ---------------------------------------------------------------- orchestra
+// Acoustic instruments for the ORCHESTRA album, synthesized like the rest: they sound like a
+// stylized chamber synth, not a sampled orchestra. All pitched; the note sets the pitch.
+
+// Strings: a bowed section. Several sawtooth players drift a little apart (ens), each with a
+// vibrato that comes in after the bow has started, through a wooden body. bright is bow
+// pressure, trem a fast bowed tremolo.
+defs.add(SynthDef(\gb_bow, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.4, dlySend=0, keyAmt=0,
+	freq=220, sus=1, attack=0.25, release=0.6, ens=0.5, bright=0.5, vib=0.4, trem=0|
+	var env = EnvGen.ar(Env([0, 1, 1, 0], [attack, sus, release], [2, 0, -3]), doneAction: 2);
+	var vibOn = EnvGen.kr(Env([0, 0, 1], [attack * 0.6, 0.5], [0, 2]));
+	var players = Array.fill(6, { |i|
+		var wob = (SinOsc.kr(Rand(4.8, 5.9), Rand(0, 2pi)) * vib * 0.0045 * vibOn) + (LFNoise2.kr(Rand(0.3, 0.8)) * ens * 0.004);
+		Saw.ar(freq * (1 + wob + ((i - 2.5) * ens * 0.0018)))
+	});
+	var sig = [Mix(players[[0, 2, 4]]), Mix(players[[1, 3, 5]])] * 0.6;
+	var tr = 1 - (trem * 0.85 * (SinOsc.kr(LFNoise1.kr(1).range(11, 14)) * 0.5 + 0.5));
+	var cf = ((900 + (bright * 5000)) * (0.45 + (env * 0.55)) + (freq * 2)).clip(200, 16000);
+	sig = LPF.ar(LPF.ar(sig, cf), cf * 1.6);
+	sig = MidEQ.ar(MidEQ.ar(MidEQ.ar(sig, 290, 0.8, 5), 1150, 1, -3), 2700, 1.2, bright * 4);
+	sig = sig + (BPF.ar(PinkNoise.ar ! 2, (freq * 3).clip(100, 12000), 0.5) * bright * 0.05);
+	sig = HPF.ar(sig, 60) * env * tr;
+	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * amp;
+	Out.ar(out, sig);
+	Out.ar(rev, sig * revSend);
+	Out.ar(dly, sig * dlySend);
+}));
+
+// Pizzicato: a plucked string (Karplus-Strong) through a small body. A long decay and a bright
+// pluck make it a harp.
+defs.add(SynthDef(\gb_pizz, { |out=16, rev=20, dly=22, key=24, amp=0.5, pan=0, revSend=0.3, dlySend=0, keyAmt=0,
+	freq=220, sus=0.2, decay=0.5, bright=0.4, body=0.5|
+	var free = EnvGen.kr(Env([1, 1, 0], [decay * 2 + 0.05, 0.05]), doneAction: 2);
+	var burst = LPF.ar(WhiteNoise.ar, 1200 + (bright * 9000)) * EnvGen.ar(Env.perc(0.0005, 0.006));
+	var str = Pluck.ar(burst, Impulse.ar(0), 0.05, freq.max(21).reciprocal, decay * 2, 0.05 + ((1 - bright) * 0.55));
+	var sig = MidEQ.ar(MidEQ.ar(LPF.ar(str, (freq * 6 + (bright * 5000)).clip(500, 16000)), 240, 0.9, body * 8), 900, 1, body * 3);
+	sig = LeakDC.ar(HPF.ar(sig, 40)) * free * 2.5;
+	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+// Winds: reed picks the instrument, from flute (a breathy sine) through clarinet (odd
+// harmonics) to oboe (a narrow, nasal reed). breath is the air in the tone.
+defs.add(SynthDef(\gb_wind, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.35, dlySend=0, keyAmt=0,
+	freq=440, sus=0.5, reed=0.4, breath=0.3, vib=0.4, bright=0.5, attack=0.06, release=0.15|
+	var env = EnvGen.ar(Env([0, 1, 1, 0], [attack, sus, release], [1, 0, -3]), doneAction: 2);
+	var vibOn = EnvGen.kr(Env([0, 0, 1], [0.2, 0.4]));
+	var f = freq * (1 + (SinOsc.kr(Rand(4.9, 5.5)) * vib * 0.005 * vibOn) + (LFNoise2.kr(2) * 0.0012));
+	var flute = SinOsc.ar(f) + (SinOsc.ar(f * 2) * 0.22) + (SinOsc.ar(f * 3) * 0.06);
+	var clar = LPF.ar(Pulse.ar(f, 0.5), (f * (3 + (bright * 6))).clip(100, 16000)) * 1.2;
+	var oboe = (BPF.ar(Pulse.ar(f, 0.16), 1350, 0.9) * 2.2) + (LPF.ar(Pulse.ar(f, 0.16), f * 2.5) * 0.4);
+	var tone = SelectX.ar(reed.clip(0, 1) * 2, [flute * 0.3, clar * 0.66, oboe * 0.65]);
+	var chiff = EnvGen.ar(Env.perc(0.003, 0.07)) * (1 - reed) * 0.6;
+	var air = BPF.ar(PinkNoise.ar, (f * 1.5).clip(100, 14000), 0.4) * (breath * 0.5 + chiff);
+	var sig = (LPF.ar(tone, (f * (2 + (bright * 10))).clip(200, 18000) * (0.5 + (env * 0.5))) + air) * env;
+	route.(HPF.ar(sig, 80) * 0.8, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+// Brass: horn to trumpet section. The tone gets brighter as it gets louder, the pitch
+// settles in from just below, and swell makes each note grow over its length.
+defs.add(SynthDef(\gb_brass, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.35, dlySend=0, keyAmt=0,
+	freq=220, sus=0.5, attack=0.05, release=0.25, bright=0.4, swell=0, vib=0.15|
+	var env = EnvGen.ar(Env([0, 1, 0.8, 0.8, 0], [attack, 0.12, sus, release], [2, -2, 0, -3]), doneAction: 2);
+	var grow = EnvGen.ar(Env([1 - (swell * 0.85), 1], [attack + sus + 0.12], [2]));
+	var level = env * grow;
+	var f = freq * EnvGen.kr(Env([0.985, 1], [0.05])) * (1 + (SinOsc.kr(5.3) * vib * 0.004 * EnvGen.kr(Env([0, 0, 1], [0.3, 0.4]))));
+	var osc = Mix(Saw.ar(f * [1, 1.0025, 0.9975])) * 0.3;
+	var cf = (freq * (1 + (bright * 5)) * (0.4 + (level * 1.6))).clip(150, 14000);
+	var sig = LPF.ar(LPF.ar(osc, cf), cf * 1.3);
+	sig = MidEQ.ar(sig, 1100, 1, bright * 4) * level;
+	route.(HPF.ar(sig, 50) * 3, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+// Piano: two slightly detuned strings per note, eight partials each a little sharp of
+// harmonic (stretched, as on a real piano), higher partials dying first, and a hammer thump.
+// hard is how hard the keys are struck; the note ends with the damper.
+defs.add(SynthDef(\gb_piano, { |out=16, rev=20, dly=22, key=24, amp=0.5, pan=0, revSend=0.25, dlySend=0, keyAmt=0,
+	freq=261.6256, sus=0.5, hard=0.5, decay=3, release=0.25, detune=0.3|
+	var damp = EnvGen.ar(Env([1, 1, 0], [sus, release], [0, -4]), doneAction: 2);
+	var short = (261.6256 / freq).clip(0.25, 3) ** 0.5;
+	var sig = Mix.fill(8, { |i|
+		var n = i + 1;
+		var fn = freq * n * (1 + (0.0004 * n * n)).sqrt;
+		var a = (1 / n) ** (1.6 - (hard * 0.9)) * (fn < 16000);
+		var d = decay * short / (1 + (i * 0.45));
+		SinOsc.ar(fn * [1 - (detune * 0.0006), 1 + (detune * 0.0006)], Rand(0, 2pi)) * a * EnvGen.ar(Env.perc(0.002, d, 1, -4))
+	});
+	var thump = LPF.ar(WhiteNoise.ar, (freq * 6).clip(200, 8000)) * EnvGen.ar(Env.perc(0.001, 0.02)) * (0.2 + (hard * 0.5));
+	sig = (sig * 0.5) + thump;
+	sig = fx.(Balance2.ar(sig[0], sig[1], pan) * damp) * amp;
+	Out.ar(out, sig);
+	Out.ar(rev, sig * revSend);
+	Out.ar(dly, sig * dlySend);
+}));
+
+// Mallets: material runs from marimba (wooden bar, short) through vibraphone to glockenspiel
+// (steel bar, long and glassy). trem is the vibraphone's motor.
+defs.add(SynthDef(\gb_mallet, { |out=16, rev=20, dly=22, key=24, amp=0.5, pan=0, revSend=0.35, dlySend=0, keyAmt=0,
+	freq=523.25, sus=0.2, material=0.5, hard=0.5, decay=1.2, trem=0|
+	var m = material.clip(0, 1);
+	var ratios = ([1, 3.99, 9.9, 15.4] * (1 - m)) + ([1, 2.76, 5.4, 8.93] * m);
+	var amps = ([1, 0.35, 0.12, 0.04] * (1 - m)) + ([1, 0.6, 0.35, 0.2] * m) * [1, 0.6 + (hard * 0.8), 0.3 + (hard * 1.4), hard * 1.5];
+	var times = decay * (0.35 + (m * 0.9)) * [1, 0.35, 0.18, 0.1];
+	var hit = LPF.ar(Impulse.ar(0) + (WhiteNoise.ar * EnvGen.ar(Env.perc(0, 0.002)) * 0.3), (1500 + (hard * 9000)).clip(500, 16000));
+	var free = EnvGen.kr(Env([1, 1, 0], [decay * 1.3 + 0.05, 0.05]), doneAction: 2);
+	var sig = Mix(Ringz.ar(hit, (freq * ratios).clip(20, 18000), times, amps * (freq * ratios < 18000)));
+	sig = sig * (1 - (trem * 0.6 * (SinOsc.kr(5.5) * 0.5 + 0.5))) * free * (0.6 - (m * 0.3));
+	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+// Timpani: a tuned kettle drum. The note sets the head's pitch; its overtones sit at the
+// ratios of a real kettle, and hard decides between a soft felt and a hard stick.
+defs.add(SynthDef(\gb_timp, { |out=16, rev=20, dly=22, key=24, amp=0.6, pan=0, revSend=0.35, dlySend=0, keyAmt=0,
+	freq=98, sus=0.2, decay=1.8, hard=0.4, tone=0.5|
+	var ratios = [1, 1.504, 1.742, 2.0, 2.245, 2.494];
+	var amps = [1, 0.6, 0.4, 0.3, 0.2, 0.15] * [1, 1, 0.5 + tone, 0.4 + tone, 0.3 + tone, 0.2 + tone];
+	var times = decay * [1, 0.6, 0.45, 0.35, 0.28, 0.22];
+	var hit = LPF.ar(Impulse.ar(0) + (WhiteNoise.ar * EnvGen.ar(Env.perc(0.0005, 0.004)) * 0.4), (300 + (hard * 3500)));
+	var free = EnvGen.kr(Env([1, 1, 0], [decay * 1.3 + 0.05, 0.05]), doneAction: 2);
+	var sig = Mix(Ringz.ar(hit, freq * ratios, times, amps));
+	var thud = SinOsc.ar(freq * 0.5) * EnvGen.ar(Env.perc(0.002, 0.12)) * 0.25;
+	var slap = HPF.ar(WhiteNoise.ar, 1500) * EnvGen.ar(Env.perc(0.0005, 0.015)) * hard * 0.15;
+	sig = ((sig * 0.3) + ((thud + slap) * 0.15)) * free;
+	route.(LeakDC.ar(sig), out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
 // ---------------------------------------------------------------- master
 
 // Sidechain-ducks the music bus with the key bus, adds reverb and tempo delay,

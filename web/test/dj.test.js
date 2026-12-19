@@ -10,8 +10,10 @@ const build = (id) => SONGS.find((s) => s.id === id).build();
 
 test('DJ order runs every song once, album by album, and wraps round', () => {
   const order = djOrder();
-  assert.equal(order.length, SONGS.length);
-  assert.equal(new Set(order).size, SONGS.length);
+  const mixable = SONGS.filter((s) => s.dj !== false);
+  assert.equal(order.length, mixable.length);
+  assert.equal(new Set(order).size, mixable.length);
+  assert.ok(!order.includes('orchestra'), 'ORCHESTRA has no kick to mix on');
   assert.equal(nextSongId(order[order.length - 1]), order[0]);
   assert.equal(nextSongId('not-a-song'), order[0]);
 });

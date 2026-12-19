@@ -20,9 +20,9 @@ export const SWAP_BAR = 8;
 /** Tempos further apart than this cut instead of gliding. */
 export const MAX_GLIDE = 20;
 
-/** Built-in song ids in the order DJ mode plays them: album by album, as the SONGS list shows. */
+/** Built-in song ids in the order DJ mode plays them: album by album, as the SONGS list shows (songs without a kick to mix on, like ORCHESTRA, sit out). */
 export function djOrder() {
-  return songAlbums().flatMap((a) => a.songs.map((s) => s.id));
+  return songAlbums().flatMap((a) => a.songs.filter((s) => s.dj !== false).map((s) => s.id));
 }
 
 /** The song after `id` in DJ order (the first one when id is unknown), wrapping round. */

@@ -8,7 +8,7 @@ import { registerProjectSynths } from './synthdef.js';
 
 export const PART_COLORS = ['#ff4f2e', '#ffb02e', '#e8e8e8', '#38d9a9', '#4dabf7', '#b197fc', '#f783ac', '#8ce99a'];
 
-const BASE_NOTES = { bass: 33, stab: 57, pad: 57, pluck: 69, acid: 33, fm: 33, wave: 57, smp: 60 };
+const BASE_NOTES = { bass: 33, stab: 57, pad: 57, pluck: 69, acid: 33, fm: 33, wave: 57, smp: 60, bow: 60, pizz: 43, wind: 72, brass: 57, piano: 60, mallet: 72, timp: 43 };
 
 export const MIN_TRACKS = 4;
 export const MAX_TRACKS = 16;
