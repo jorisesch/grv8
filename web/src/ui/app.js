@@ -15,7 +15,7 @@ import {
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
-  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, addTrack, clonePart, fillParts, makePart, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
+  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, addTrack, clonePart, emptyProject, fillParts, makePart, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
 import { SONGS, songAlbums } from '../model/songs.js';
 import { nextSongId } from '../model/dj.js';
@@ -267,6 +267,7 @@ export class App {
     this.nameEl = h('input.project-name', { spellcheck: false, on: { change: (e) => this.store.edit('meta', (p) => { p.name = e.target.value.toUpperCase().slice(0, 24); }) } });
     const fileInput = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, on: { change: (e) => this.importFile(e.target.files[0]) } });
     this.menu = h('div.menu',
+      h('button.small', { on: { click: () => this.newSong() }, title: 'Start a new empty song (undo brings this one back)' }, 'NEW'),
       h('button.small', { on: { click: () => this.store.undo() }, title: 'Undo (ctrl+z)' }, 'UNDO'),
       h('button.small', { on: { click: () => this.store.redo() }, title: 'Redo (ctrl+shift+z)' }, 'REDO'),
       h('button.small', { on: { click: () => this.exportFile() }, title: 'Save the project as a JSON file' }, 'SAVE'),
@@ -1688,6 +1689,28 @@ export class App {
       label: a.name, detail: a.about, items: a.songs.map((x) => ({ label: x.name, detail: x.style, value: x.id })),
     })), this.albumsOpen);
     if (id) this.loadSong(id);
+  }
+
+  /** Replaces the project with an empty song, on the starter sounds or on this song's sounds (undo brings the old one back). */
+  async newSong() {
+    const choice = await pick('NEW SONG', [
+      { label: 'EMPTY', detail: 'one empty part, the eight starter sounds, 120 BPM', value: 'starter' },
+      { label: 'KEEP THESE SOUNDS', detail: `one empty part, ${this.project.name}'s tracks and tempo, no notes`, value: 'keep' },
+    ]);
+    if (!choice) return;
+    this.seq.cancelMix();
+    this.seq.stop();
+    this.store.replace(emptyProject(choice === 'keep' ? this.project : null));
+    this.seq.partId = this.project.parts[0].id;
+    // nothing to chain yet: loop the one part, DJ off
+    this.djOn = false;
+    this.seq.setSongMode(false, 0);
+    this.track = 0;
+    this.seq.fillIndex = 0;
+    this.selSteps.clear();
+    this.renderAll();
+    this.codeView.syncFromPart(true);
+    this.say('NEW SONG: TAP STEPS TO WRITE (CTRL+Z BRINGS THE OLD ONE BACK)', false, 4000);
   }
 
   /** Replaces the project with a built-in song (undo brings the old one back). */

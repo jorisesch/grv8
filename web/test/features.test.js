@@ -331,3 +331,19 @@ test('parseWav reads the built-in samples', async () => {
   assert.ok(w.data.length > 40000 && w.data.some((x) => Math.abs(x) > 0.5));
   assert.equal(resample(w.data, 48000, 44100).length, Math.round((w.data.length * 44100) / 48000));
 });
+
+test('a new song is empty: one blank part, no chain, and it can keep the old song\'s sounds', async () => {
+  const { emptyProject } = await import('../src/model/project.js');
+  const fresh = validateProject(emptyProject());
+  assert.equal(fresh.parts.length, 1);
+  assert.equal(fresh.song.length, 0);
+  assert.deepEqual(fresh.fills, []);
+  assert.ok(fresh.parts[0].tracks.every((row) => row.length === 16 && row.every((s) => s === null)));
+  assert.equal(fresh.parts[0].tracks.length, fresh.tracks.length);
+  const song = SONGS.find((x) => x.name === 'FIRST LIGHT').build();
+  const kept = validateProject(emptyProject(song));
+  assert.deepEqual(kept.tracks.map((t) => t.machine), song.tracks.map((t) => t.machine));
+  assert.equal(kept.bpm, song.bpm);
+  assert.ok(kept.parts[0].tracks.flat().every((s) => s === null));
+  assert.notEqual(kept.tracks, song.tracks, 'the sounds are copied, not shared');
+});
