@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Joris Esch
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Four-bar, 120 BPM renders of GRV-8's synthesized kits. The audio clock owns
 // the whole rotation, so throttling the page's animation never delays a beat.
 const $ = (selector) => document.querySelector(selector);
