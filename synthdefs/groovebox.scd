@@ -89,8 +89,10 @@ defs.add(SynthDef(\gb_hat, { |out=18, rev=20, dly=22, key=24, amp=0.4, pan=0, re
 	var met = Mix(Pulse.ar(ratios * 205 * (1 + metal), 0.5)) * 0.25;
 	var nz = WhiteNoise.ar;
 	var sig = XFade2.ar(nz, met, metal * 2 - 1);
-	sig = RHPF.ar(sig, tone, 0.7) * env;
-	sig = HPF.ar(sig, tone * 0.8);
+	// The filters sit well below TONE so the hat keeps body in the 4-8 kHz range, where
+	// laptop speakers and most ears still hear it (they used to cut at TONE itself).
+	sig = RHPF.ar(sig, tone * 0.55, 0.7) * env;
+	sig = HPF.ar(sig, tone * 0.4) * 1.5;
 	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
 }));
 
@@ -183,7 +185,7 @@ defs.add(SynthDef(\gb_hh8, { |out=18, rev=20, dly=22, key=24, amp=0.4, pan=0, re
 	var env = EnvGen.ar(Env.perc(0.0005, decay, 1, -7), doneAction: 2);
 	// Kept wide and not too high, so the hats cut through on small speakers and older ears.
 	var band = BPF.ar(metal, 5500 + (tone * 4000), 1.1);
-	var sig = HPF.ar(band * env, 3500 + (tone * 2500)) * 11;
+	var sig = HPF.ar(band * env, 3500 + (tone * 2500)) * 16;
 	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
 }));
 

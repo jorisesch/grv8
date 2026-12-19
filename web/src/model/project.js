@@ -164,8 +164,8 @@ export function defaultTracks() {
   return [
     makeTrack('KICK', 'kick', { amp: 0.9 }),
     makeTrack('CLAP', 'clap', { amp: 0.55, revSend: 0.2 }),
-    makeTrack('C.HAT', 'hat', { amp: 0.35, pan: 0.15 }),
-    makeTrack('O.HAT', 'hat', { amp: 0.3, pan: -0.15 }, { decay: 0.28, tone: 9000 }),
+    makeTrack('C.HAT', 'hat', { amp: 0.27, pan: 0.15 }),
+    makeTrack('O.HAT', 'hat', { amp: 0.24, pan: -0.15 }, { decay: 0.28, tone: 9000 }),
     makeTrack('SWEEP', 'sweep', { amp: 0.25, revSend: 0.4, dlySend: 0.15 }),
     makeTrack('BASS', 'bass', { amp: 0.6 }, { cutoff: 420, envAmt: 0.6, res: 0.35 }),
     makeTrack('STAB', 'stab', { amp: 0.32, revSend: 0.3, dlySend: 0.25 }),
