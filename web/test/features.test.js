@@ -347,3 +347,14 @@ test('a new song is empty: one blank part, no chain, and it can keep the old son
   assert.ok(kept.parts[0].tracks.flat().every((s) => s === null));
   assert.notEqual(kept.tracks, song.tracks, 'the sounds are copied, not shared');
 });
+
+test('808 CIRCUIT drums keep their roles, so another kit can replace them again', () => {
+  const circuit = KITS.find((k) => k.id === '808c');
+  const p = SONGS[0].build();
+  const before = p.tracks.map(roleOfTrack);
+  applyKit(p, circuit);
+  assert.deepEqual(p.tracks.map(roleOfTrack), before);
+  assert.ok(p.tracks.some((t) => t.machine === 'bd8'), 'the kick became a BD8');
+  applyKit(p, KITS.find((k) => k.id === '909'));
+  assert.ok(!p.tracks.some((t) => /^(bd|sd|cp|hh|cy|cb|tm)8$/.test(t.machine)), 'the 909 kit replaced every 808 circuit drum');
+});
