@@ -166,7 +166,7 @@ export const MACHINES = {
       p('release', 'REL', 0.01, 4, 0.25, 'exp', 's'),
     ],
   },
-  // The 808 CIRCUIT drums (gb_*8 in groovebox.scd): modelled on how the TR-808's circuits
+  // The 808 drums (gb_*8 in groovebox.scd): modelled on how the TR-808's circuits
   // make their sounds. `role` says which drum they stand in for, so kits and the DJ mix
   // treat a BD8 like a KICK.
   bd8: {

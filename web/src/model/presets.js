@@ -95,7 +95,7 @@ export const PRESETS = {
     ['WAH BASS', { vowel: 0.9, talk: -0.8, rate: 0.08, buzz: 1, detune: 0.1, bright: 0.2, attack: 0.003, release: 0.06 }],
     ['SHOUT', { vowel: 0, talk: 0.3, rate: 0.05, buzz: 0.6, detune: 0.3, bright: 0.8, attack: 0.003, release: 0.1 }],
   ],
-  // 808 CIRCUIT drums
+  // 808 drums (the 808 kit)
   bd8: [
     ['LONG', { tune: 49, decay: 1.2, tone: 0.4, drop: 0.25, drive: 0.1 }],
     ['SHORT', { tune: 52, decay: 0.35, tone: 0.6, drop: 0.2, drive: 0.15 }],
@@ -163,12 +163,8 @@ export const PRESETS = {
 const k = (machine, preset, mix = {}) => ({ machine, params: Object.fromEntries([PRESETS[machine].find((x) => x[0] === preset)].map((x) => Object.entries(x[1])).flat()), mix });
 
 export const KITS = [
-  { id: '808', name: '808', detail: 'long kick, ticking hats, booming toms, sub bass', sounds: {
-    kick: k('kick', '808 LONG'), snare: k('snare', '808 SNARE'), clap: k('clap', '808 CLAP'), hat: k('hat', '808 TICK'),
-    ohat: k('hat', 'OPEN'), perc: k('perc', 'COWBELL'), tom: k('tom', '808 BOOM'), cym: k('cym', 'RIDE'),
-    bass: k('bass', 'SUB'), lead: k('pluck', 'SOFT ARP'), pad: k('pad', 'WARM') } },
-  // Same roles as 808, but every drum is a model of the TR-808 circuit (the BD8..TM8 machines).
-  { id: '808c', name: '808 CIRCUIT', detail: 'the 808 drums modelled on its circuits: ringing kick, two-square cowbell, six-square hats', sounds: {
+  // Every drum is a model of the TR-808 circuit (the BD8..TM8 machines).
+  { id: '808', name: '808', detail: 'drums modelled on the 808 circuits: ringing kick, two-square cowbell, six-square hats; sub bass', sounds: {
     kick: k('bd8', 'LONG'), snare: k('sd8', 'SNARE'), clap: k('cp8', 'CLAP'), hat: k('hh8', 'CLOSED'),
     ohat: k('hh8', 'OPEN'), perc: k('cb8', 'COWBELL'), tom: k('tm8', 'LOW TOM'), cym: k('cy8', 'CYMBAL'),
     bass: k('bass', 'SUB'), lead: k('pluck', 'SOFT ARP'), pad: k('pad', 'WARM') } },

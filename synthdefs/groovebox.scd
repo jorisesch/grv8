@@ -121,8 +121,8 @@ defs.add(SynthDef(\gb_sweep, { |out=16, rev=20, dly=22, key=24, amp=0.35, pan=0,
 
 // ---------------------------------------------------------------- 808 circuits
 //
-// A second drum set modelled on how the TR-808's circuits make their sounds, for the
-// 808 CIRCUIT kit. The drums above stay as they are: they are GRV-8's own sketches.
+// A drum set modelled on how the TR-808's circuits make their sounds, used by the 808
+// kit. The drums above are GRV-8's own sketches, used by the other kits and the songs.
 //   - kick, snare, toms: a short trigger pulse rings a resonant filter (the 808's
 //     bridged-T networks), so the body is a ringing filter, not an oscillator.
 //     Ringz answers a one-sample impulse with a ring of height 1, so the ~1 ms pulse

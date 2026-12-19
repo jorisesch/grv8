@@ -348,8 +348,8 @@ test('a new song is empty: one blank part, no chain, and it can keep the old son
   assert.notEqual(kept.tracks, song.tracks, 'the sounds are copied, not shared');
 });
 
-test('808 CIRCUIT drums keep their roles, so another kit can replace them again', () => {
-  const circuit = KITS.find((k) => k.id === '808c');
+test('808 circuit drums keep their roles, so another kit can replace them again', () => {
+  const circuit = KITS.find((k) => k.id === '808');
   const p = SONGS[0].build();
   const before = p.tracks.map(roleOfTrack);
   applyKit(p, circuit);
