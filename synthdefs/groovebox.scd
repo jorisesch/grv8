@@ -181,8 +181,9 @@ defs.add(SynthDef(\gb_hh8, { |out=18, rev=20, dly=22, key=24, amp=0.4, pan=0, re
 	decay=0.045, tone=0.5|
 	var metal = Mix(Pulse.ar([205.3, 304.4, 369.6, 522.7, 540, 800] * Rand(0.997, 1.003), 0.5)) / 6;
 	var env = EnvGen.ar(Env.perc(0.0005, decay, 1, -7), doneAction: 2);
-	var band = BPF.ar(metal, 7000 + (tone * 4000), 0.55);
-	var sig = HPF.ar(HPF.ar(band * env, 6000 + (tone * 2000)), 6000) * 9;
+	// Kept wide and not too high, so the hats cut through on small speakers and older ears.
+	var band = BPF.ar(metal, 5500 + (tone * 4000), 1.1);
+	var sig = HPF.ar(band * env, 3500 + (tone * 2500)) * 11;
 	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
 }));
 
