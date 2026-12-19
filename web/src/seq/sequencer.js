@@ -2,7 +2,7 @@
 // timestamped OSC bundles for the steps due in the next `engine.latency`
 // seconds, so timing is kept by the engine's clock, not by JS timers.
 
-import { FX_PARAMS, MACHINES } from '../model/machines.js';
+import { FX_PARAMS, MACHINES, trackMixDefaults } from '../model/machines.js';
 import { applyLfos, lfoSlots } from '../model/lfo.js';
 import { fillParts, stepAt, trackLen } from '../model/project.js';
 import { GenHistory, evolve, genOf } from '../model/gen.js';
@@ -22,7 +22,7 @@ function makeTicker(ms, fn) {
 
 export function stepDuration(bpm) { return 60 / bpm / 4; }
 
-const MIX_KEYS = ['amp', 'pan', 'revSend', 'dlySend', 'transpose', ...FX_PARAMS.map((s) => s.key)];
+const MIX_KEYS = ['amp', 'pan', 'revSend', 'dlySend', 'transpose', 'duck', 'key', ...FX_PARAMS.map((s) => s.key)];
 
 /**
  * OSC /s_new messages for one step of one track.
@@ -41,11 +41,14 @@ export function voiceMessages(track, step, stepDur, ctx = {}) {
   const val = (k, v) => (buses[k] != null && locks[k] == null ? `c${buses[k]}` : f(v));
   const args = [
     'out', m.kind === 'drum' ? BUS.drums : BUS.music,
-    'rev', BUS.rev, 'dly', BUS.dly, 'key', BUS.key, 'keyAmt', f(m.key ? 1 : 0),
+    'rev', BUS.rev, 'dly', BUS.dly, 'key', BUS.key, 'keyAmt', f((mix.key ?? (m.key ? 1 : 0)) > 0.5 ? 1 : 0),
     'amp', f(mix.amp * (step.vel ?? 0.8)), 'pan', val('pan', Math.max(-1, Math.min(1, mix.pan))),
     'revSend', val('revSend', mix.revSend), 'dlySend', val('dlySend', mix.dlySend),
     ...Object.entries(params).flatMap(([k, v]) => [k, val(k, v)]),
   ];
+  // Sidechain: how far this voice ducks (an older track without the value ducks like its machine always did).
+  const duck = mix.duck ?? trackMixDefaults(track.machine).duck;
+  if (buses.duck != null || duck > 0) args.push('duck', val('duck', duck));
   // Insert effects only travel when they are in use.
   for (const s of FX_PARAMS) if (buses[s.key] != null || (mix[s.key] != null && mix[s.key] !== s.def)) args.push(s.key, val(s.key, mix[s.key]));
   if (m.pitched || m.sustained) args.push('sus', f(Math.max(0.02, (step.len ?? 1) * stepDur * 0.92 * (ctx.lenScale ?? 1))));

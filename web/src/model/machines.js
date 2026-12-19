@@ -214,7 +214,18 @@ export const MIX_PARAMS = [
   p('revSend', 'REV', 0, 1, 0),
   p('dlySend', 'DLY', 0, 1, 0),
   p('transpose', 'TRNS', -24, 24, 0),
+  // Sidechain: KEY ON makes the track a trigger (it feeds the key even at LEVL 0, for a
+  // silent ghost kick); DUCK is how far the track dips when a trigger hits, times the
+  // master DUCK. Their defaults depend on the machine, see trackMixDefaults.
+  p('duck', 'DUCK', 0, 1, 0),
+  p('key', 'KEY', 0, 1, 0),
 ];
+
+/** Mix values that depend on the machine: kicks are triggers, music tracks duck fully, drums don't duck. */
+export function trackMixDefaults(machine) {
+  const m = MACHINES[machine];
+  return { duck: m?.kind === 'drum' ? 0 : 1, key: m?.key ? 1 : 0 };
+}
 
 /** Per-track insert effects, shown on the FX page. Stored with the mix values; the keys are SynthDef controls. */
 export const FX_PARAMS = [
@@ -226,7 +237,7 @@ export const FX_PARAMS = [
 
 /** Everything on a track that a step can lock and an LFO can move. */
 export function trackParamSpecs(machine) {
-  return [...(MACHINES[machine]?.params ?? []), ...MIX_PARAMS.filter((s) => s.key !== 'transpose'), ...FX_PARAMS];
+  return [...(MACHINES[machine]?.params ?? []), ...MIX_PARAMS.filter((s) => s.key !== 'transpose' && s.key !== 'key'), ...FX_PARAMS];
 }
 
 /** Global controls on the master (MST) page; the keys are gb_master args. */
@@ -261,7 +272,7 @@ export function formatParam(spec, v) {
   if (spec.key === 'pan') return Math.abs(v) < 0.02 ? 'C' : (v < 0 ? 'L' : 'R') + Math.round(Math.abs(v) * 64);
   if (spec.unit === 'Hz') return v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 1 : 2) + 'k' : Math.round(v) + '';
   if (spec.key === 'smp') return (SAMPLE_NAMES[Math.round(v)] ?? '?').toUpperCase();
-  if (spec.key === 'cut' || spec.key === 'back') return v > 0.5 ? 'ON' : 'OFF';
+  if (spec.key === 'cut' || spec.key === 'back' || spec.key === 'key') return v > 0.5 ? 'ON' : 'OFF';
   if (spec.key === 'tune' && spec.min < 0) return (v > 0 ? '+' : '') + v.toFixed(1);
   if (spec.key === 'scan') return (v > 0 ? '+' : '') + Math.round(v * 100);
   if (spec.unit === 's') return v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + 's';

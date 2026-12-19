@@ -6,11 +6,12 @@
 //
 // Bus layout, shared with web/src/engine/buses.js:
 //   0-1   hardware out (master only)
-//   16-17 music bus   (bass, stab, pad: ducked by the kick)
+//   16-17 music bus   (bass, stab, pad)
 //   18-19 drum bus
 //   20-21 reverb send
 //   22-23 delay send
 //   24    sidechain key (mono)
+//   control bus 60: duck amount (written by gb_master, read by every voice; see duck below)
 //
 // Every voice takes the same routing args, so the sequencer can treat them alike:
 //   out, rev, dly, key  : buses
@@ -20,6 +21,7 @@
 //   sus                 : note length in seconds (pitched voices)
 //   fxDist, fxCrush, fxLpf, fxHpf : per-track insert effects (see fx below)
 //   gate, gateRel       : live key release (see fx below); sequenced notes leave gate at 1
+//   duck                : how far this voice ducks to the sidechain key, 0..1 (see duck below)
 
 (
 var dir = ~outDir ? (PathName(thisProcess.nowExecutingPath).pathOnly +/+ "../web/public/synthdefs/");
@@ -37,9 +39,14 @@ var fx = { |sig|
 	// out over gateRel seconds and frees itself.
 	sig * EnvGen.ar(Env([1, 1, 0], [0.001, 1], -4, 1), \gate.kr(1), timeScale: \gateRel.kr(0.1), doneAction: 2);
 };
+// Sidechain ducking, per voice. gb_master follows the key bus (every track with KEY on)
+// and writes how far the mix should dip right now (0..master DUCK) to a control bus;
+// each voice dips its dry output by that times its own duck amount. Sends stay unducked,
+// so reverb and delay tails breathe through the pump.
+var duck = { |sig| sig * (1 - (In.kr(\duckBus.kr(60)) * \duck.kr(0).clip(0, 1))) };
 var route = { |sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt|
 	var st = Pan2.ar(fx.(sig), pan) * amp;
-	Out.ar(out, st);
+	Out.ar(out, duck.(st));
 	Out.ar(rev, st * revSend);
 	Out.ar(dly, st * dlySend);
 	Out.ar(key, sig * keyAmt);
@@ -114,7 +121,7 @@ defs.add(SynthDef(\gb_sweep, { |out=16, rev=20, dly=22, key=24, amp=0.35, pan=0,
 	var cf = Select.ar(dir > 0, [down, up]);
 	var sig = RLPF.ar(WhiteNoise.ar, cf.clip(40, 18000), 1 - (res * 0.9)) * env;
 	var st = fx.([sig, DelayN.ar(sig, 0.02, 0.011)]) * amp;
-	Out.ar(out, st);
+	Out.ar(out, duck.(st));
 	Out.ar(rev, st * revSend);
 	Out.ar(dly, st * dlySend);
 }));
@@ -145,7 +152,7 @@ defs.add(SynthDef(\gb_stab, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, r
 	var cf = (cutoff * (1 + (envAmt * fenv * 6))).clip(60, 18000);
 	sig = RLPF.ar(sig, cf, 1 - (res * 0.9)) * env;
 	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * amp;
-	Out.ar(out, sig);
+	Out.ar(out, duck.(sig));
 	Out.ar(rev, sig * revSend);
 	Out.ar(dly, sig * dlySend);
 }));
@@ -160,7 +167,7 @@ defs.add(SynthDef(\gb_pad, { |out=16, rev=20, dly=22, key=24, amp=0.3, pan=0, re
 	var r = Mix(Saw.ar(freq * (1 + dt[[1, 3]]))) + Pulse.ar(freq * 0.501, 0.3, 0.4);
 	var sig = RLPF.ar([l, r] * 0.25, (cutoff * lfo).clip(60, 18000), 1 - (res * 0.85)) * env;
 	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * amp;
-	Out.ar(out, sig);
+	Out.ar(out, duck.(sig));
 	Out.ar(rev, sig * revSend);
 	Out.ar(dly, sig * dlySend);
 }));
@@ -246,7 +253,7 @@ defs.add(SynthDef(\gb_wave, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, r
 	var r = voice.(freq * (1 + (detune * 0.008)));
 	var sig = RLPF.ar([l, r] * 0.4, cutoff.clip(60, 18000), 1 - (res * 0.9)) * env;
 	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * amp;
-	Out.ar(out, sig);
+	Out.ar(out, duck.(sig));
 	Out.ar(rev, sig * revSend);
 	Out.ar(dly, sig * dlySend);
 }));
@@ -288,9 +295,10 @@ defs.add(SynthDef(\gb_smp, { |out=18, rev=20, dly=22, key=24, amp=0.6, pan=0, re
 
 // ---------------------------------------------------------------- master
 
-// Sidechain-ducks the music bus with the key bus, adds reverb and tempo delay,
-// glues everything with a soft limiter. One instance, at the tail of the tree.
-defs.add(SynthDef(\gb_master, { |musicBus=16, drumBus=18, rev=20, dly=22, key=24,
+// Follows the sidechain key and tells the voices how far to duck (see duck above),
+// adds reverb and tempo delay, glues everything with a soft limiter.
+// One instance, at the tail of the tree.
+defs.add(SynthDef(\gb_master, { |musicBus=16, drumBus=18, rev=20, dly=22, key=24, duckBus=60,
 	volume=0.8, duck=0.6, duckRelease=0.18, revSize=0.7, revDamp=0.5, revMix=1,
 	dlyTime=0.375, dlyFb=0.45, dlyMix=1, lpf=20000, hpf=20,
 	hotFilter=0, hotEcho=0, hotWash=0, hotRise=0|
@@ -299,8 +307,9 @@ defs.add(SynthDef(\gb_master, { |musicBus=16, drumBus=18, rev=20, dly=22, key=24
 	var lpAmt = ((hf.neg - 0.04) / 0.96).clip(0, 1), hpAmt = ((hf - 0.04) / 0.96).clip(0, 1);
 	var keySig = In.ar(key, 1);
 	var keyEnv = Amplitude.ar(keySig, 0.002, duckRelease).clip(0, 1);
-	var gain = (1 - (keyEnv * duck * 1.5)).clip(1 - duck, 1);
-	var music = In.ar(musicBus, 2) * gain;
+	// voices read this one block later; at 64 samples that is under 1.5 ms
+	var dip = Out.kr(duckBus, A2K.kr((keyEnv * duck * 1.5).clip(0, duck)));
+	var music = In.ar(musicBus, 2);
 	var drums = In.ar(drumBus, 2);
 	var revIn = In.ar(rev, 2);
 	var dlyIn = In.ar(dly, 2);

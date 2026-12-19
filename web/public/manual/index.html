@@ -364,11 +364,11 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <div class="grid-cards">
     <div class="card"><h4>TRIG <span>Q</span></h4><p>Note, velocity, length, chance and retrig of the selected steps. Track length, swing, tempo.</p></div>
     <div class="card"><h4>SRC <span>W</span></h4><p>The track's sound: the controls of its machine.</p></div>
-    <div class="card"><h4>MIX <span>E</span></h4><p>Level, pan, reverb and delay sends, transpose.</p></div>
+    <div class="card"><h4>MIX <span>E</span></h4><p>Level, pan, reverb and delay sends, transpose, and the sidechain: <b>KEY</b> makes the track a trigger, <b>DUCK</b> is how far it dips when a trigger hits.</p></div>
     <div class="card"><h4>FX <span>R</span></h4><p>Insert effects: overdrive, sample-rate crush, low pass and high pass. They lock per step like any other knob.</p></div>
     <div class="card"><h4>LFO <span>T</span></h4><p>Two LFOs per track that move any SRC, MIX or FX control.</p></div>
     <div class="card"><h4>GEN <span>U</span></h4><p>Euclidean rhythms, dice, scales and evolving tracks.</p></div>
-    <div class="card"><h4>MST <span>Y</span></h4><p>The master bus: sidechain duck, reverb, delay and filters.</p></div>
+    <div class="card"><h4>MST <span>Y</span></h4><p>The master bus: sidechain depth (DUCK) and release (DREL), reverb, delay and filters.</p></div>
     <div class="card"><h4>HOT <span>I</span></h4><p>Four performance knobs on the whole mix. The key glows red while one is turned.</p></div>
   </div>
 
@@ -380,6 +380,8 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <h3>LFOs</h3>
   <p>Knob A (and E for the second LFO) picks what it moves. <b>SHAPE</b> is sine, triangle, ramp, square or random. <b>EVERY</b> is the length of one cycle in steps or bars. <b>DEPTH</b> is how far it swings around the control's own setting; negative turns it upside down. LFOs run in time with the tempo, so a held pad keeps moving while it sounds. Level and transpose are set once per note.</p>
 
+  <h3>Sidechain</h3>
+  <p>Any track with <b>KEY</b> on (MIX page) is a trigger. Every track dips when a trigger hits, by its own <b>DUCK</b> times the master DUCK on the MST page, and comes back over <b>DREL</b>. Kicks start as triggers, music tracks duck fully and drums don't duck. A trigger still keys at LEVL 0, so a silent kick track can pump a pad without being heard. DUCK locks per step and an LFO can move it. The MIX screen shows KEY or &darr; and the depth above each fader.</p>
   <h3>Hot knobs</h3>
   <div class="table"><table>
     <tbody>

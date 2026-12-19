@@ -1,7 +1,7 @@
 // Project = tracks (sounds) + parts (patterns) + song (a chain of parts).
 // A part holds steps for every track; a song lists parts with repeat counts.
 
-import { FX_PARAMS, MACHINES, MASTER_PARAMS, MIX_PARAMS } from './machines.js';
+import { FX_PARAMS, MACHINES, MASTER_PARAMS, MIX_PARAMS, trackMixDefaults } from './machines.js';
 import { makeLfo } from './lfo.js';
 import { parsePart } from './notation.js';
 import { registerProjectSynths } from './synthdef.js';
@@ -14,11 +14,11 @@ export const MIN_TRACKS = 4;
 export const MAX_TRACKS = 16;
 export const SCENES = 4;
 
-const mixDefaults = () => Object.fromEntries([...MIX_PARAMS, ...FX_PARAMS].map((s) => [s.key, s.def]));
+const mixDefaults = (machine) => ({ ...Object.fromEntries([...MIX_PARAMS, ...FX_PARAMS].map((s) => [s.key, s.def])), ...trackMixDefaults(machine) });
 
 export function makeTrack(name, machine, mix = {}, params = {}) {
   const m = MACHINES[machine];
-  const defaults = mixDefaults();
+  const defaults = mixDefaults(machine);
   return {
     name,
     machine,
@@ -34,6 +34,9 @@ export function makeTrack(name, machine, mix = {}, params = {}) {
 /** Changes a track's machine, keeping its name, mix and mute. `params` overrides the machine's defaults. */
 export function setMachine(track, machine, params = {}) {
   const fresh = makeTrack(track.name, machine, track.mix, params);
+  // the sidechain follows the machine unless it was set by hand: a kick turned into a bass stops keying and starts ducking
+  const was = trackMixDefaults(track.machine), now = trackMixDefaults(machine);
+  for (const k of Object.keys(now)) if (track.mix[k] == null || track.mix[k] === was[k]) track.mix[k] = now[k];
   Object.assign(track, { machine, pitched: fresh.pitched, baseNote: fresh.baseNote, params: fresh.params });
   // An LFO aimed at a control the new machine does not have is switched off.
   for (const lfo of track.lfos ?? []) if (lfo.dest && !(lfo.dest in track.params) && !(lfo.dest in track.mix)) lfo.dest = null;
@@ -270,7 +273,7 @@ export function validateProject(p) {
   p.swing ??= 0;
   // Older projects: no insert effects, LFOs, scenes or list of fills yet.
   for (const t of p.tracks) {
-    t.mix = { ...mixDefaults(), ...t.mix };
+    t.mix = { ...mixDefaults(t.machine), ...t.mix };
     t.lfos = [0, 1].map((i) => ({ ...makeLfo(), ...(t.lfos?.[i] ?? {}) }));
   }
   for (const part of p.parts) {
