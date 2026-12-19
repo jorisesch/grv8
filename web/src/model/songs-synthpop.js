@@ -1,10 +1,11 @@
-// Three dark synth-pop songs with late-80s Basildon Boys in mind: minor keys,
+// Four dark synth-pop songs with late-80s Basildon Boys in mind: minor keys,
 // sequenced sixteenth basses, metal clangs on the backbeat next to a big
 // roomy snare, glassy FM bells and a choir that hangs over the chorus.
 // All original (no melody, riff or title taken from a real song), all
 // synthesized; same shape as the other song files.
 
 import { bars, buildSong, hold } from './song-build.js';
+import { smp } from './machines.js';
 
 const rep = (s, n) => Array(n).fill(s).join('   ');
 const BACKBEAT = '.... X... .... X...';
@@ -172,8 +173,65 @@ pad:   ${hold('d#3+g3+a#3', 32)}`,
   song: [['INTRO', 1], ['VERSE', 2], ['CHORUS', 2], ['BREAK', 1], ['BUILD', 1], ['CHORUS', 2], ['OUTRO', 1]],
 });
 
+// ---------------------------------------------------------------- FINE PRINT
+// 118 BPM, E minor (Em - C - G - D). The bright one, built around sampled
+// metal: the ANVIL sample played as an instrument carries a syncopated riff
+// through the whole song, a cowbell clangs on the offbeats, the sequencer
+// bass pumps underneath and a reedy FM hook takes the chorus. One chord loop
+// from start to finish, straight time, no shuffle.
+
+/** ANVIL rings at about C6 when played at c4, so the riff is written two octaves low. */
+const FINE = {
+  drums: `
+kick:  x... ..x. x... ..x.
+snare: ${BACKBEAT}
+hat:   ${EIGHTHS}
+cow:   ..x. ..xx ..x. ..x.`,
+  bass: 'bass:  ' + bars(seqBass, [['e1', 'e2'], ['c2', 'c3'], ['g1', 'g2'], ['d2', 'd3']]),
+  riff: `anvil: e3 . e3 g3   . b3 . a3   g3 . e3 .   d3 . e3 .   e3 . e3 g3   . c4 . b3   g3 . e3 .   d3 . c3 .   d3 . d3 g3   . b3 . a3   g3 . d3 .   b2 . d3 .   d3 . d3 f#3   . a3 . g3   f#3 . d3 .   a2 . d3 .`,
+  hook: `hook:  b4 _ . b4   . a4 _ .   g4 _ . a4   _ _ b4 _   e5 _ _ .   c5 _ . g4   _ _ c5 _   . . . .   b4 _ . b4   . a4 _ .   g4 _ . a4   _ _ d5 _   f#4 _ _ _   a4 _ f#4 _   d4 _ _ _   e4 _ . .`,
+  choir: 'choir: ' + bars(hold, ['e3+g3+b3', 'e3+g3+c4', 'd3+g3+b3', 'd3+f#3+a3']),
+};
+
+const finePrint = () => buildSong({
+  name: 'FINE PRINT',
+  bpm: 118,
+  tracks: [
+    ['KICK', 'kick', { amp: 0.92 }, { tune: 52, decay: 0.3, drive: 0.35, click: 0.6, sweep: 3 }],
+    ['SNARE', 'snare', { amp: 0.68, revSend: 0.55 }, { tune: 200, decay: 0.26, snap: 0.8, tone: 0.5 }],
+    ['HAT', 'hat', { amp: 0.32, pan: 0.2 }, { decay: 0.035, tone: 9500, metal: 0.6 }],
+    ['COW', 'perc', { amp: 0.3, pan: -0.3, revSend: 0.3, dlySend: 0.25 }, { freq: 800, decay: 0.12, bend: 1, noise: 0.05, ring: 0.95 }],
+    ['ANVIL', 'smp', { amp: 0.5, pan: 0.15, revSend: 0.4, dlySend: 0.3 }, { smp: smp('anvil'), start: 0, tune: -0.3, len: 0.35, cut: 0, back: 0 }],
+    ['BASS', 'bass', { amp: 0.6 }, { wave: 0.95, sub: 0.35, cutoff: 680, res: 0.35, envAmt: 0.55, fdecay: 0.09, drive: 0.3, release: 0.04 },
+      [{ dest: 'cutoff', wave: 1, rate: 128, depth: 0.25 }]],
+    ['HOOK', 'fm', { amp: 0.3, pan: -0.1, revSend: 0.45, dlySend: 0.35 }, { ratio: 1, index: 2.6, idecay: 0.5, feedback: 0.4, sub: 0.15, drive: 0.25, release: 0.3 }],
+    ['CHOIR', 'vox', { amp: 0.3, revSend: 0.7 }, { vowel: 0.05, talk: 0.1, rate: 0.6, buzz: 0.3, detune: 0.5, bright: 0.4, attack: 0.4, release: 1.4 }],
+  ],
+  master: { volume: 0.72, duck: 0.35, duckRelease: 0.2, revSize: 0.8, revDamp: 0.45, dlyFb: 0.4 },
+  parts: {
+    INTRO: { len: 64, text: `\ncow:   ..x. ..xx ..x. ..x.\n${FINE.riff}\n${FINE.choir}`, locks: { choir: { amp: 0.16 } } },
+    VERSE: { len: 64, text: `${FINE.drums}\n${FINE.bass}\n${FINE.riff}`, locks: { bass: { cutoff: 460 } } },
+    CHORUS: { len: 64, text: `${FINE.drums.replace(EIGHTHS, 'xxxx xxxx xxxx xxxx')}\n${FINE.bass}\n${FINE.riff}\n${FINE.hook}\n${FINE.choir}` },
+    BREAK: { len: 64, text: `\ncow:   ..x. ..xx ..x. ..x.\n${FINE.riff}\n${FINE.hook}\n${FINE.choir}`, locks: { hook: { amp: 0.2 } } },
+    BUILD: {
+      text: `
+kick:  x... x... x... x...
+snare: .... x... x.x. xxXX
+cow:   ..x. ..x. x.x. xxxx
+bass:  ${seqBass('d2', 'd3')}
+choir: ${hold('d3+f#3+a3')}`,
+      locks: { bass: { cutoff: 1100 } },
+    },
+    FILL: { text: `\nkick:  x... ..x. x... ....\nsnare: .... x... ..x. xXxX\ncow:   ..x. ..x. x..x .x.x` },
+    OUTRO: { len: 64, text: `\nkick:  x... ..x. x... ..x.\ncow:   ..x. ..xx ..x. ..x.\n${FINE.riff}\n${FINE.choir}`, locks: { anvil: { amp: 0.3 } } },
+  },
+  fill: 'FILL',
+  song: [['INTRO', 1], ['VERSE', 2], ['BUILD', 1], ['CHORUS', 2], ['BREAK', 1], ['BUILD', 1], ['CHORUS', 2], ['OUTRO', 1]],
+});
+
 export const SYNTHPOP_SONGS = [
   { id: 'hollow-saint', name: 'HOLLOW SAINT', style: 'DARK SYNTH-POP · 116', build: hollowSaint },
   { id: 'tin-gospel', name: 'TIN GOSPEL', style: 'DARK SYNTH-POP · 108', build: tinGospel },
   { id: 'pale-machine', name: 'PALE MACHINE', style: 'DARK SYNTH-POP · 124', build: paleMachine },
+  { id: 'fine-print', name: 'FINE PRINT', style: 'DARK SYNTH-POP · 118', build: finePrint },
 ];
