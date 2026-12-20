@@ -12,6 +12,7 @@ import { IBIZA_SONGS } from './songs-ibiza.js';
 import { BEACH_SONGS } from './songs-beach.js';
 import { STEEL_SONGS } from './songs-steel.js';
 import { CLIFF_SONGS } from './songs-cliff.js';
+import { LESSON_SONGS } from './songs-lessons.js';
 import { INFINITY_NAME, buildInfinity } from './songs-infinity.js';
 
 // ---------------------------------------------------------------- ACID RAIN
@@ -589,6 +590,7 @@ export const SONGS = [
   ...BEACH_SONGS,
   ...STEEL_SONGS,
   ...CLIFF_SONGS,
+  ...LESSON_SONGS,
   // written afresh every time it plays; DJ mode keeps it going for six hours (songs-infinity.js)
   { id: 'infinity', name: INFINITY_NAME, style: 'ENDLESS · UP TO 6 HOURS', build: () => buildInfinity() },
 ];
@@ -620,6 +622,7 @@ export const ALBUMS = [
   { name: 'CLIFF EDGE', about: 'MELODIC HOUSE & TECHNO · B2B ABOVE THE FJORD', songs: ['cliff-line', 'high-pulpit', 'fjord-glass', 'midnight-sun'] },
   { name: 'ST BARTHS', about: 'BEACH CLUB AT SUNSET', songs: ['salt-linen', 'sundowner', 'palm-shadow'] },
   { name: 'BASS & BREAKS', about: 'DRUM & BASS, GARAGE, DUBSTEP', songs: ['night-bus', 'afterburn', 'overpass', 'low-tide', 'kite-string', 'low-orbit'] },
+  { name: 'LESSONS', about: 'ONE TRICK EACH · OPEN CODE TO SEE HOW', songs: ['pose'] },
   { name: 'INFINITY', about: 'ONE ENDLESS GENERATED SET · UP TO 6 HOURS IN DJ MODE', songs: ['infinity'] },
 ];
 
