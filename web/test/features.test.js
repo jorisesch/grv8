@@ -117,10 +117,27 @@ test('a project saved before these features still loads', () => {
 test('several parts can be fills', () => {
   const p = demoProject();
   const other = p.parts[0].id;
+  const own = [...p.fills];
   assert.equal(toggleFill(p, other), true);
-  assert.equal(p.fills.length, 2);
-  assert.equal(toggleFill(p, p.fills[0]), false);
+  assert.equal(p.fills.length, own.length + 1);
+  for (const id of own) assert.equal(toggleFill(p, id), false);
   assert.equal(p.fillPart, other);
+});
+
+test('every built-in song has three fills of its own, and no two songs share one', () => {
+  const seen = new Map();
+  for (const song of SONGS) {
+    const p = song.build();
+    if (p.infinity) continue; // generated on the spot
+    assert.equal(p.fills.length, 3, song.name);
+    for (const id of p.fills) {
+      const part = p.parts.find((x) => x.id === id);
+      assert.ok(part.tracks.filter((t) => t.some(Boolean)).length >= 2, `${song.name} / ${part.name} is nearly empty`);
+      const sig = JSON.stringify(part.tracks.map((t) => t.map((x) => (x ? [x.note ?? 0, x.vel] : 0))));
+      assert.equal(seen.get(sig), undefined, `${song.name} / ${part.name} is the same as ${seen.get(sig)}`);
+      seen.set(sig, `${song.name} / ${part.name}`);
+    }
+  }
 });
 
 test('ORIGINAL brings a song\'s own sounds back after one or more kits', async () => {
