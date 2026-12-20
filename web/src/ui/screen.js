@@ -30,6 +30,8 @@ export class Screen {
     this.drag = null;
     this.dragCount = 0;
     this.bindLane();
+    this.bars = null;   // the bar under a drag on SRC, MIX, FX, MST and HOT
+    this.bindBars();
     const loop = () => { this.draw(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
@@ -265,6 +267,85 @@ export class Screen {
     const slack = 6;   // a little room above and below for fingers
     if (y < L.y - slack || y > L.y + L.h + slack || x < L.x0 || x >= L.x0 + L.len * L.cw) return null;
     return { col: Math.floor((x - L.x0) / L.cw), x, y, k };
+  }
+
+  /**
+   * Which on-screen bar a pointer is over, or null. SRC, FX and HOT draw eight
+   * vertical bars that stand for the eight knobs, MIX one level bar per track,
+   * MST eight horizontal bars. Returns where the bar sits so a drag can read a value.
+   */
+  barHit(e) {
+    const app = this.app;
+    if (!app.powered || app.view !== 'grid') return null;
+    const { x, y } = this.toCanvas(e);
+    const page = app.page;
+    if (page === 'mix') {
+      const n = app.project.tracks.length;
+      const bw = (W - 24) / n;
+      const i = Math.floor((x - 12) / bw);
+      if (i < 0 || i >= n || y < 30 || y > 160) return null;
+      return { kind: 'level', i, top: 36, h: 110 };
+    }
+    if (page === 'src' || page === 'fx' || page === 'hot') {
+      const bw = (W - 24) / 8;
+      const i = Math.floor((x - 12) / bw);
+      if (i < 0 || i >= 8 || y < 32 || y > 175 || !app.knobSpecs()[i]) return null;
+      return { kind: 'knob', i, top: 40, h: 96 };
+    }
+    if (page === 'mst') {
+      const bw = (W - 24) / 8;
+      const i = Math.floor((x - 12) / bw);
+      if (i < 0 || i >= 8 || y < 108 || y > 162 || !app.knobSpecs()[i]) return null;
+      return { kind: 'knob', i, left: 12 + i * bw + 8, w: bw - 16 };
+    }
+    return null;
+  }
+
+  /** The value in 0..1 a pointer gives the bar it is dragging: the bar follows the finger. */
+  barUnit(b, e) {
+    const { x, y } = this.toCanvas(e);
+    const u = b.w != null ? (x - b.left) / b.w : (b.top + b.h - y) / b.h;
+    return Math.min(1, Math.max(0, u));
+  }
+
+  barInput(b, u) {
+    const app = this.app;
+    if (b.kind === 'knob') { app.knobInput(b.i, u); return; }
+    if (app.track !== b.i) app.selectTrack(b.i);
+    app.store.edit('sound', (p) => { p.tracks[b.i].mix.amp = unitToParam(MIX_PARAMS[0], u); }, b.group);
+  }
+
+  /** Drag a bar on the screen to set it, like turning its knob. */
+  bindBars() {
+    const cv = this.canvas;
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || this.drag) return;
+      const b = this.barHit(e);
+      if (!b) return;
+      e.preventDefault();
+      b.id = e.pointerId;
+      b.group = `bar${++this.dragCount}:${this.app.page}:${b.i}`;
+      this.bars = b;
+      cv.setPointerCapture(e.pointerId);
+      this.barInput(b, this.barUnit(b, e));
+    });
+    cv.addEventListener('pointermove', (e) => {
+      const b = this.bars;
+      if (!b) {
+        if (!this.drag && this.app.page !== 'trig') cv.style.cursor = this.barHit(e) ? (this.app.page === 'mst' ? 'ew-resize' : 'ns-resize') : '';
+        return;
+      }
+      if (b.id !== e.pointerId) return;
+      e.preventDefault();
+      this.barInput(b, this.barUnit(b, e));
+    });
+    const end = (e) => {
+      if (this.bars?.id !== e.pointerId) return;
+      this.bars = null;
+      if (cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId);
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
   }
 
   bindLane() {
