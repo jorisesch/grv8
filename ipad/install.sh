@@ -64,10 +64,10 @@ fi
 
 echo "== building and signing (team $team)"
 build="$here/build"
-xcodebuild -project "$proj" -scheme App -configuration Debug \
+xcodebuild -project "$proj" -scheme GRV-8 -configuration Debug \
   -destination "generic/platform=iOS" -derivedDataPath "$build" \
   -allowProvisioningUpdates DEVELOPMENT_TEAM="$team" build | tail -3
-app="$build/Build/Products/Debug-iphoneos/App.app"
+app="$build/Build/Products/Debug-iphoneos/GRV-8.app"
 if [[ ! -d "$app" ]]; then
   echo
   echo "RESULT: the build failed, nothing was installed. Scroll up for the Xcode error."
