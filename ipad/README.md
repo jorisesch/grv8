@@ -20,7 +20,7 @@ A free Apple ID is enough.
    **Automatically manage signing** and choose your name (Personal Team) as the team. If Xcode
    says the bundle identifier is not available, change `local.grv8.groovebox` to something of your
    own, such as `com.yourname.grv8`.
-5. Choose your iPad in the bar at the top and press **Run** (the triangle).
+5. In the bar at the top, choose **GRV-8** as the scheme and your iPad next to it, then press **Run** (the triangle).
 6. The first time, the iPad refuses to open the app. On the iPad go to
    **Settings → General → VPN & Device Management**, tap your Apple ID and **Trust**. On iOS 16 or
    newer also switch on **Settings → Privacy & Security → Developer Mode** (the iPad restarts once).

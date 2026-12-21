@@ -1,5 +1,6 @@
 <!-- Source for the GRV-8 app icon: the header wordmark, white on black with the red dot.
-     Render #big at 1024x1024 (iOS AppIcon, then scale to 512 and 180 for the web) and #fav at 64x64 (scale to 32 for favicon-32.png). Needs the Inter font. -->
+     Render #big at 1024x1024 (iOS AppIcon, then scale to 512 and 180 for the web) and #fav at 64x64 (scale to 32 for favicon-32.png). Needs the Inter font.
+     Render #launch at 2732x2732 for the iPad app's launch screen (ipad/ios/App/App/Assets.xcassets/LaunchWordmark.imageset/launch.png). -->
 <!doctype html><html><head><style>
 html,body{margin:0;background:#0b0b0c}
 .box{width:1024px;height:1024px;display:flex;align-items:center;justify-content:center;background:#0b0b0c}
@@ -8,4 +9,5 @@ html,body{margin:0;background:#0b0b0c}
 .fav{width:64px;height:64px;display:flex;align-items:center;justify-content:center;background:#0b0b0c}
 .fav .logo{font-size:48px;letter-spacing:0;margin:0}
 .fav .logo::after{width:16px;height:16px;margin-left:3px;vertical-align:16px;box-shadow:0 0 6px #ff4f2e}
-</style></head><body><div class="box" id="big"><span class="logo">GRV-8</span></div><div class="fav" id="fav"><span class="logo">8</span></div></body></html>
+.launch{width:2732px;height:2732px;display:flex;align-items:center;justify-content:center;background:#0b0b0c}
+</style></head><body><div class="box" id="big"><span class="logo">GRV-8</span></div><div class="fav" id="fav"><span class="logo">8</span></div><div class="launch" id="launch"><span class="logo">GRV-8</span></div></body></html>
