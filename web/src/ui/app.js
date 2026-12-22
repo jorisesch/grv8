@@ -15,7 +15,7 @@ import {
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
-  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, addTrack, clonePart, emptyProject, fillParts, makePart, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
+  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, addTrack, captureScene, clonePart, emptyProject, fillParts, makePart, recallScene, removeTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
 import { SONGS, songAlbums } from '../model/songs.js';
 import { nextSongId } from '../model/dj.js';
@@ -1010,40 +1010,44 @@ export class App {
   toggleSolo(i) { this.store.edit('tracks', (p) => { p.tracks[i].solo = !p.tracks[i].solo; }); }
   toggleArm(i) { this.store.edit('tracks', (p) => { p.tracks[i].fillArm = !p.tracks[i].fillArm; }); }
 
-  /** What a scene holds, in words: "MUTES CLAP, C.HAT" or "NOTHING MUTED". */
+  /** What a scene holds, in words: "MUTES CLAP, C.HAT", "SOLOS BASS", both, or "ALL TRACKS ON". */
   sceneText(sc) {
-    const names = this.project.tracks.filter((_, ti) => sc.mutes[ti]).map((t) => t.name);
-    return names.length ? `MUTES ${names.join(', ')}` : 'ALL TRACKS ON';
+    const names = (flags) => this.project.tracks.filter((_, ti) => flags?.[ti]).map((t) => t.name).join(', ');
+    const mutes = names(sc.mutes);
+    const solos = names(sc.solos);
+    return [mutes && `MUTES ${mutes}`, solos && `SOLOS ${solos}`].filter(Boolean).join(' · ') || 'ALL TRACKS ON';
   }
 
-  /** Scene buttons: lit when they hold something, inverted when their mutes are on now; plus the hint under them. */
+  /** Scene buttons: lit when they hold something, inverted when their mutes and solos are on now; plus the hint under them. */
   renderScenes() {
     const tracks = this.project.tracks;
     const scenes = this.project.scenes ?? [];
-    const mutes = JSON.stringify(tracks.map((t) => !!t.mute));
     let active = -1;
     this.sceneBtns.forEach((b, i) => {
       const sc = scenes[i];
-      const on = !!sc && JSON.stringify(tracks.map((_, ti) => !!sc.mutes[ti])) === mutes;
+      const on = !!sc && sceneIsOn(this.project, sc);
       if (on && active < 0) active = i;
       b.classList.toggle('stored', !!sc);
       b.classList.toggle('on', on);
-      b.title = sc ? `Scene ${i + 1} ${this.sceneText(sc).toLowerCase()}. Tap: recall. Hold: save the mutes as they are now.` : `Empty. Tap to save which tracks are muted right now as scene ${i + 1}.`;
+      b.title = sc ? `Scene ${i + 1} ${this.sceneText(sc).toLowerCase()}. Tap: recall. Hold: save the mutes and solos as they are now.` : `Empty. Tap to save which tracks are muted and soloed right now as scene ${i + 1}.`;
     });
     this.sceneClr.classList.toggle('on', !!this.sceneClearing);
     const hover = this.sceneHover;
     const preview = hover != null && scenes[hover] ? scenes[hover] : null;
-    this.trackRows.forEach((r, ti) => r.mute.classList.toggle('preview', !!preview && !!preview.mutes[ti] !== !!tracks[ti]?.mute));
+    this.trackRows.forEach((r, ti) => {
+      r.mute.classList.toggle('preview', !!preview && !!preview.mutes[ti] !== !!tracks[ti]?.mute);
+      r.solo.classList.toggle('preview', !!preview && !!preview.solos?.[ti] !== !!tracks[ti]?.solo);
+    });
     let text;
     if (this.sceneClearing) text = 'TAP THE SCENE TO EMPTY (CLR AGAIN TO CANCEL)';
-    else if (hover != null) text = scenes[hover] ? `SCENE ${hover + 1} ${this.sceneText(scenes[hover])}. TAP: RECALL` : `SCENE ${hover + 1} IS EMPTY. TAP TO SAVE THE MUTES AS THEY ARE NOW`;
-    else if (!scenes.some(Boolean)) text = 'A SCENE REMEMBERS WHICH TRACKS ARE MUTED. PRESS M ON SOME TRACKS, THEN TAP 1 TO SAVE';
+    else if (hover != null) text = scenes[hover] ? `SCENE ${hover + 1} ${this.sceneText(scenes[hover])}. TAP: RECALL` : `SCENE ${hover + 1} IS EMPTY. TAP TO SAVE THE MUTES AND SOLOS AS THEY ARE NOW`;
+    else if (!scenes.some(Boolean)) text = 'A SCENE REMEMBERS WHICH TRACKS ARE MUTED OR SOLOED. PRESS M OR S ON SOME TRACKS, THEN TAP 1 TO SAVE';
     else if (active >= 0) text = `SCENE ${active + 1} IS ON: ${this.sceneText(scenes[active])}. TAP: RECALL, HOLD: SAVE`;
-    else text = 'TAP A LIT NUMBER: RECALL ITS MUTES. HOLD: SAVE THE MUTES AS THEY ARE NOW';
+    else text = 'TAP A LIT NUMBER: RECALL ITS MUTES AND SOLOS. HOLD: SAVE THEM AS THEY ARE NOW';
     this.sceneHint.textContent = text;
   }
 
-  /** Mute scenes: a tap recalls a stored scene (or stores into an empty one), a hold or shift-click stores. */
+  /** Scenes (mutes and solos): a tap recalls a stored scene (or stores into an empty one), a hold or shift-click stores. */
   bindScene(el, i) {
     let timer = null;
     let held = false;
@@ -1063,7 +1067,7 @@ export class App {
         return;
       }
       if (!sc) { this.storeScene(i); return; }
-      this.store.edit('tracks', (p) => p.tracks.forEach((t, ti) => { t.mute = !!sc.mutes[ti]; }));
+      this.store.edit('tracks', (p) => recallScene(p, sc));
       this.say(`SCENE ${i + 1}: ${this.sceneText(sc)}`, false, 2200);
     });
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { this.sceneHover = i; this.renderScenes(); } });
@@ -1073,7 +1077,7 @@ export class App {
   }
 
   storeScene(i) {
-    this.store.edit('tracks', (p) => { p.scenes ??= []; p.scenes[i] = { mutes: p.tracks.map((t) => !!t.mute) }; });
+    this.store.edit('tracks', (p) => { p.scenes ??= []; p.scenes[i] = captureScene(p); });
     this.say(`SCENE ${i + 1} SAVED: ${this.sceneText(this.project.scenes[i])}. TAP ${i + 1} TO GET IT BACK`, false, 2600);
   }
 
