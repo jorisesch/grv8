@@ -9,7 +9,8 @@ import { pc } from '../model/key.js';
 import { wheelPixels } from './knob.js';
 
 const W = 560;
-const H = 228;
+const MIN_H = 228;
+const MAX_H = 400;   // a tall box gives the screen more height, up to this
 const FG = '#ededed';
 const DIM = '#5a5a5a';
 const FAINT = '#262626';
@@ -30,6 +31,7 @@ export class Screen {
     this.ctx = this.canvas.getContext('2d');
     this.fft = null;
     this.wave = null;
+    this.H = MIN_H;     // how tall the screen is, in its own units; it follows the shape of its box
     this.resize();
     window.addEventListener('resize', () => this.resize());
     // the screen grows with the window: redraw at the size it is shown, so it stays sharp
@@ -47,13 +49,17 @@ export class Screen {
 
   resize() {
     const box = this.canvas.getBoundingClientRect();
-    const shown = Math.max(1, Math.min(box.width / W, box.height / H) || 1);
+    this.H = box.width ? Math.round(Math.min(MAX_H, Math.max(MIN_H, (W * box.height) / box.width))) : MIN_H;
+    const shown = Math.max(1, Math.min(box.width / W, box.height / this.H) || 1);
     const dpr = Math.min(4, Math.round(shown * (window.devicePixelRatio || 1) * 4) / 4);
-    if (this.canvas.width === W * dpr) return;
+    if (this.canvas.width === W * dpr && this.canvas.height === this.H * dpr) return;
     this.canvas.width = W * dpr;
-    this.canvas.height = H * dpr;
+    this.canvas.height = this.H * dpr;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+
+  /** The height beyond the least the screen can be; every page gives it to its bars or its pattern. */
+  get spare() { return this.H - MIN_H; }
 
   text(s, x, y, { size = 11, color = FG, align = 'left', weight = 500 } = {}) {
     const c = this.ctx;
@@ -68,7 +74,7 @@ export class Screen {
     const { app } = this;
     const c = this.ctx;
     c.fillStyle = '#060606';
-    c.fillRect(0, 0, W, H);
+    c.fillRect(0, 0, W, this.H);
     if (!app.powered) return this.drawSplash();
     const p = app.store.project;
     const track = p.tracks[app.track];
@@ -103,22 +109,22 @@ export class Screen {
     const msg = app.message;
     if (msg && performance.now() < msg.until) {
       c.fillStyle = msg.error ? ACCENT : FG;
-      c.fillRect(0, H - 20, W, 20);
-      this.text(msg.text, 10, H - 6, { color: '#060606', weight: 700 });
+      c.fillRect(0, this.H - 20, W, 20);
+      this.text(msg.text, 10, this.H - 6, { color: '#060606', weight: 700 });
     } else if (app.selSteps.size) {
       const list = [...app.selSteps].sort((a, b) => a - b).map((s) => s + 1).join(' ');
       const pageOk = ['src', 'fx', 'mix'].includes(app.page);
-      this.text(`STEP ${list} SELECTED: ${app.page === 'note' ? 'THE KNOBS CHANGE IT' : pageOk ? 'KNOBS CHANGE THIS STEP ONLY' : 'OPEN SRC OR FX TO LOCK KNOBS TO IT'}`, 10, H - 7, { color: ACCENT, weight: 700 });
-      this.text('TAP IT AGAIN WHEN DONE', W - 10, H - 7, { color: DIM, align: 'right' });
+      this.text(`STEP ${list} SELECTED: ${app.page === 'note' ? 'THE KNOBS CHANGE IT' : pageOk ? 'KNOBS CHANGE THIS STEP ONLY' : 'OPEN SRC OR FX TO LOCK KNOBS TO IT'}`, 10, this.H - 7, { color: ACCENT, weight: 700 });
+      this.text('TAP IT AGAIN WHEN DONE', W - 10, this.H - 7, { color: DIM, align: 'right' });
     }
   }
 
   drawSplash() {
     const t = performance.now() / 1000;
-    this.text('GRV-8', W / 2, 98, { size: 34, weight: 800, align: 'center' });
-    this.text('SUPERCOLLIDER GROOVEBOX', W / 2, 122, { size: 10, color: DIM, align: 'center' });
+    this.text('GRV-8', W / 2, 98 + this.spare / 2, { size: 34, weight: 800, align: 'center' });
+    this.text('SUPERCOLLIDER GROOVEBOX', W / 2, 122 + this.spare / 2, { size: 10, color: DIM, align: 'center' });
     const blink = Math.floor(t * 2) % 2 === 0;
-    this.text(this.app.bootMessage ?? 'PRESS ANY KEY TO POWER ON', W / 2, 168, { size: 11, color: blink ? ACCENT : DIM, align: 'center', weight: 700 });
+    this.text(this.app.bootMessage ?? 'PRESS ANY KEY TO POWER ON', W / 2, 168 + this.spare / 2, { size: 11, color: blink ? ACCENT : DIM, align: 'center', weight: 700 });
   }
 
   drawTrig(p, part) {
@@ -131,7 +137,7 @@ export class Screen {
     const gw = W - x0 - 12;
     const cw = gw / len;
     const n = p.tracks.length;
-    const rh = Math.min(11, 88 / n);
+    const rh = Math.min(16, (88 + this.spare * 0.65) / n);
     const playing = app.seq.playing && app.seq.partId === part.id ? app.playStep : -1;
     for (let ti = 0; ti < n; ti++) {
       const tr = p.tracks[ti];
@@ -172,17 +178,19 @@ export class Screen {
       c.fillRect(x0 + playing * cw, y0 - 2, cw, n * rh);
     }
     const laneY = y0 + n * rh + 6;
-    this.drawLane(p.tracks[app.track], part, x0, laneY, cw, 42, playing);
+    // few tracks leave some of the spare height over: the lane takes it
+    const laneH = 42 + this.spare - Math.max(0, n * rh - 88);
+    this.drawLane(p.tracks[app.track], part, x0, laneY, cw, laneH, playing);
     // selected step detail
     const tr = p.tracks[app.track];
     const sel = [...app.selSteps].map((i) => part.tracks[app.track][i]).filter(Boolean);
-    const yInfo = laneY + 42 + 16;
+    const yInfo = laneY + laneH + 16;
     if (sel.length) {
       const s = sel[0];
       const notes = tr.pitched ? (s.notes ?? [tr.baseNote]).map(noteName).join(' ').toUpperCase() : '--';
       const locks = app.lockText(s);
       this.text(`NOTE ${notes}   VEL ${Math.round((s.vel ?? 0.8) * 100)}   LEN ${s.len ?? 1}   PROB ${Math.round((s.prob ?? 1) * 100)}%${s.retrig > 1 ? `   RETRIG ×${s.retrig}` : ''}`, 12, yInfo, { color: FG });
-      if (yInfo + 14 < H - 22) this.text(locks ? `OWN VALUES: ${locks}` : 'NO OWN KNOB VALUES ON THIS STEP YET', 12, yInfo + 14, { color: locks ? ACCENT : DIM, size: 10 });
+      if (yInfo + 14 < this.H - 22) this.text(locks ? `OWN VALUES: ${locks}` : 'NO OWN KNOB VALUES ON THIS STEP YET', 12, yInfo + 14, { color: locks ? ACCENT : DIM, size: 10 });
     } else if (app.hoverStep != null && part.tracks[app.track][app.hoverStep]?.locks) {
       this.text(`STEP ${app.hoverStep + 1} HAS ITS OWN ${app.lockText(part.tracks[app.track][app.hoverStep])}`, 12, yInfo, { color: ACCENT });
     } else {
@@ -270,7 +278,7 @@ export class Screen {
     const row = part.tracks[ti];
     const first = app.stepPage * 16;
     const pitched = !!track.pitched;
-    const [x0, y, h] = [40, 32, 172];
+    const [x0, y, h] = [40, 32, 172 + this.spare];
     const cw = (W - x0 - 12) / 16;
     const drag = this.drag?.ti === ti ? this.drag : null;
     const playing = app.seq.playing && app.seq.partId === part.id ? app.playStep % tl : -1;
@@ -364,8 +372,8 @@ export class Screen {
     }
     if (app.selSteps.size) return; // the footer says what is selected
     const what = pitched ? 'TAP: ADD, REMOVE. DRAG A NOTE: MOVE IT, A GAP: SCROLL. HOLD: SELECT' : 'TAP: ADD OR REMOVE A HIT. DRAG: HOW HARD. HOLD: SELECT';
-    this.text(what, 12, H - 7, { size: 10, color: DIM });
-    this.text(label, W - 12, H - 7, { size: 10, color: DIM, align: 'right', weight: 700 });
+    this.text(what, 12, this.H - 7, { size: 10, color: DIM });
+    this.text(label, W - 12, this.H - 7, { size: 10, color: DIM, align: 'right', weight: 700 });
   }
 
   /** Where a note sits in the lane. */
@@ -428,11 +436,11 @@ export class Screen {
     return L.rows[Math.min(L.rows.length - 1, Math.max(0, Math.floor((L.y + L.h - y) / L.rh)))];
   }
 
-  /** From a pointer on the page to the canvas's own 560 x 228 units (the canvas is letterboxed). */
+  /** From a pointer on the page to the canvas's own units, 560 wide and this.H high (the canvas is letterboxed). */
   toCanvas(e) {
     const r = this.canvas.getBoundingClientRect();
-    const k = Math.min(r.width / W, r.height / H);
-    return { x: (e.clientX - r.left - (r.width - W * k) / 2) / k, y: (e.clientY - r.top - (r.height - H * k) / 2) / k, k };
+    const k = Math.min(r.width / W, r.height / this.H);
+    return { x: (e.clientX - r.left - (r.width - W * k) / 2) / k, y: (e.clientY - r.top - (r.height - this.H * k) / 2) / k, k };
   }
 
   /** Whether a pointer is over the note names on the NOTE page. */
@@ -467,19 +475,19 @@ export class Screen {
       const n = app.project.tracks.length;
       const bw = (W - 24) / n;
       const i = Math.floor((x - 12) / bw);
-      if (i < 0 || i >= n || y < 30 || y > 160) return null;
-      return { kind: 'level', i, top: 36, h: 110 };
+      if (i < 0 || i >= n || y < 30 || y > 160 + this.spare) return null;
+      return { kind: 'level', i, top: 36, h: 110 + this.spare };
     }
     if (page === 'src' || page === 'fx' || page === 'hot') {
       const bw = (W - 24) / 8;
       const i = Math.floor((x - 12) / bw);
-      if (i < 0 || i >= 8 || y < 32 || y > 175 || !app.knobSpecs()[i]) return null;
-      return { kind: 'knob', i, top: 40, h: 96 };
+      if (i < 0 || i >= 8 || y < 32 || y > 175 + this.spare || !app.knobSpecs()[i]) return null;
+      return { kind: 'knob', i, top: 40, h: 96 + this.spare };
     }
     if (page === 'mst') {
       const bw = (W - 24) / 8;
       const i = Math.floor((x - 12) / bw);
-      if (i < 0 || i >= 8 || y < 108 || y > 162 || !app.knobSpecs()[i]) return null;
+      if (i < 0 || i >= 8 || y < 108 + this.spare || y > 162 + this.spare || !app.knobSpecs()[i]) return null;
       return { kind: 'knob', i, left: 12 + i * bw + 8, w: bw - 16 };
     }
     return null;
@@ -708,11 +716,11 @@ export class Screen {
     for (let i = 0; i < 8; i++) {
       const x = x0 + i * bw;
       const spec = specs[i];
-      if (!spec) { c.fillStyle = FAINT; c.fillRect(x + 6, 120, bw - 12, 1); continue; }
+      if (!spec) { c.fillStyle = FAINT; c.fillRect(x + 6, 120 + this.spare, bw - 12, 1); continue; }
       const isLock = locked && locked[spec.key] != null;
       const v = isLock ? locked[spec.key] : values[spec.key];
       const u = paramToUnit(spec, v);
-      const bh = 96;
+      const bh = 96 + this.spare;
       const y = 40;
       c.fillStyle = '#141414';
       c.fillRect(x + 10, y, bw - 20, bh);
@@ -721,14 +729,14 @@ export class Screen {
       this.text(spec.label, x + bw / 2, y + bh + 18, { align: 'center', color: isLock ? ACCENT : DIM, size: 10, weight: 700 });
       this.text(formatParam(spec, v), x + bw / 2, y + bh + 33, { align: 'center', size: 11 });
     }
-    if (n < 8) this.drawScope(x0 + n * bw + 8, 40, (8 - n) * bw - 16, 96);
+    if (n < 8) this.drawScope(x0 + n * bw + 8, 40, (8 - n) * bw - 16, 96 + this.spare);
   }
 
   /** The HOT page: one bar per hot knob (the filter grows from the middle), then the scope. */
   drawHot(app) {
     const c = this.ctx;
     const bw = (W - 24) / 8;
-    const [y, bh] = [40, 96];
+    const [y, bh] = [40, 96 + this.spare];
     app.hotSpecs.forEach((k, i) => {
       const x = 12 + i * bw;
       const u = app.hot[k.key];
@@ -756,7 +764,7 @@ export class Screen {
       const x = 12 + i * bw;
       const sel = i === this.app.track;
       const u = paramToUnit(MIX_PARAMS[0], t.mix.amp);
-      const bh = 110;
+      const bh = 110 + this.spare;
       const y = 36;
       c.fillStyle = '#141414';
       c.fillRect(x + pad, y, bw - pad * 2, bh);
@@ -770,7 +778,7 @@ export class Screen {
       const pan = formatParam(MIX_PARAMS[1], t.mix.pan);
       this.text(`${pan} ${Math.round(t.mix.revSend * 100)}/${Math.round(t.mix.dlySend * 100)}`, x + bw / 2, y + bh + 34, { align: 'center', size: 9, color: DIM });
     });
-    if (n > 8) { const t = p.tracks[this.app.track]; this.text(`${t.name}   PAN ${formatParam(MIX_PARAMS[1], t.mix.pan)}   REV ${Math.round(t.mix.revSend * 100)}   DLY ${Math.round(t.mix.dlySend * 100)}`, 12, 36 + 110 + 36, { size: 10, color: DIM }); }
+    if (n > 8) { const t = p.tracks[this.app.track]; this.text(`${t.name}   PAN ${formatParam(MIX_PARAMS[1], t.mix.pan)}   REV ${Math.round(t.mix.revSend * 100)}   DLY ${Math.round(t.mix.dlySend * 100)}`, 12, 36 + 110 + this.spare + 36, { size: 10, color: DIM }); }
   }
 
   /**
@@ -790,7 +798,7 @@ export class Screen {
       const x = 12 + n * (W / 2 - 6);
       const w = W / 2 - 30;
       const y = 50;
-      const hgt = 84;
+      const hgt = 84 + this.spare;
       const dest = specs.find((s) => s.key === lfo.dest);
       const depth = lfo.depth ?? 0;
       const live = dest && depth !== 0;
@@ -865,7 +873,7 @@ export class Screen {
     const x0 = 12;
     const y0 = 48;
     const gw = W - 24;
-    const gh = 70;
+    const gh = 70 + this.spare;
     const cw = gw / tl;
     c.strokeStyle = FAINT;
     c.strokeRect(x0 + 0.5, y0 + 0.5, gw, gh);
@@ -913,18 +921,18 @@ export class Screen {
   }
 
   drawMaster(p) {
-    this.drawSpectrum(12, 34, W - 24, 70);
+    this.drawSpectrum(12, 34, W - 24, 70 + this.spare);
     const c = this.ctx;
     const bw = (W - 24) / 8;
     MASTER_PARAMS.forEach((spec, i) => {
       const x = 12 + i * bw;
       const u = paramToUnit(spec, p.master[spec.key]);
       c.fillStyle = '#141414';
-      c.fillRect(x + 8, 118, bw - 16, 6);
+      c.fillRect(x + 8, 118 + this.spare, bw - 16, 6);
       c.fillStyle = FG;
-      c.fillRect(x + 8, 118, (bw - 16) * u, 6);
-      this.text(spec.label, x + bw / 2, 142, { align: 'center', size: 10, color: DIM, weight: 700 });
-      this.text(formatParam(spec, p.master[spec.key]), x + bw / 2, 157, { align: 'center', size: 11 });
+      c.fillRect(x + 8, 118 + this.spare, (bw - 16) * u, 6);
+      this.text(spec.label, x + bw / 2, 142 + this.spare, { align: 'center', size: 10, color: DIM, weight: 700 });
+      this.text(formatParam(spec, p.master[spec.key]), x + bw / 2, 157 + this.spare, { align: 'center', size: 11 });
     });
   }
 

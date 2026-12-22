@@ -344,6 +344,7 @@ export class App {
 
     // parts + song
     this.partGrid = h('div.part-grid');
+    this.followed = new Map(); // the item each list was last scrolled to, see follow()
     this.fillBtn = h('button.fill', { title: 'Hold (or key F) to play the fill part in place of the pattern; tap for a fill to the end of the bar. With F lit on some tracks, only those tracks switch.' }, 'FILL');
     this.rollBtn = h('button.fill.roll', { title: 'Hold to roll the selected track in 32nd notes (G)' }, 'ROLL');
     this.fillPick = h('button.mini', { on: { click: () => this.cycleFill() }, title: 'Which fill part FILL plays; click for the next one' }, 'NO FILL');
@@ -498,6 +499,7 @@ export class App {
     });
     this.trackList.replaceChildren(...this.trackRows.map((r) => r.row));
     this.trackList.classList.toggle('dense', this.trackRows.length > 8);
+    this.trackList.style.setProperty('--rows', this.trackRows.length);
   }
 
   /** The G button: a tap switches evolving on, or off and back to the original; a hold keeps the version. */
@@ -750,6 +752,24 @@ export class App {
       title: 'Click to play next (switches at the end of the current part)',
       on: { click: () => this.cuePart(p.id) },
     }, h('span.part-name', p.name), h('span.part-len', `${p.length}`))));
+    this.partGrid.classList.toggle('many', this.project.parts.length > 12);
+    this.follow(this.partGrid, this.project, seq.partId);
+  }
+
+  /**
+   * Scrolls a long list to its current item when that item changes. Not on every render, so a list the
+   * user has scrolled stays put until the song moves on.
+   */
+  follow(list, project, current) {
+    const was = this.followed.get(list);
+    if (was && was.project === project && was.current === current) return;
+    this.followed.set(list, { project, current });
+    const el = list.querySelector('.current');
+    if (!el) return;
+    const box = list.getBoundingClientRect();
+    const at = el.getBoundingClientRect();
+    if (at.top >= box.top && at.bottom <= box.bottom) return;
+    list.scrollTop += at.top + at.height / 2 - (box.top + box.height / 2);
   }
 
   renderSong() {
@@ -771,6 +791,7 @@ export class App {
           cur && seq.playing ? `${seq.songRepeat + 1}/${entry.repeat}` : `×${entry.repeat}`),
         h('button.chip-x', { on: { click: () => this.removeSong(idx) }, title: 'Remove' }, '×'));
     }));
+    this.follow(this.songList, this.project, seq.songMode ? seq.songIndex : -1);
   }
 
   // ------------------------------------------------------------------ DJ mode
