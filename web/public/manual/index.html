@@ -338,8 +338,12 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <figcaption>The <b>TRIG</b> page. Under the tracks, the note lane shows the selected track's notes by pitch.</figcaption></figure>
 
   <h3>The TRIG page</h3>
-  <p>Encoders A to E set the <b>note</b>, <b>velocity</b>, <b>length</b>, <b>probability</b> and <b>retrig</b> (2 to 8 hits inside one step) of the selected steps. F to H are the track length, swing and tempo.</p>
+  <p>The first five encoders set the <b>note</b>, <b>velocity</b>, <b>length</b>, <b>probability</b> and <b>retrig</b> (2 to 8 hits inside one step) of the selected steps. The last three are the track length, swing and tempo.</p>
   <p><b>Drag a note up or down</b> in the note lane to change its pitch (<kbd>Shift</kbd> moves an octave). Chords move together. Tap an empty column to add a step. On drum tracks the lane shows how hard each step hits.</p>
+
+  <h3>The NOTE page</h3>
+  <p>Press <span class="key">Note</span> (<kbd>N</kbd>) to see the selected track's notes across the whole screen, sixteen steps at a time. Each row is a note of the scale, so whatever you drag stays in key (<kbd>Shift</kbd> moves an octave). The scale is set with SCALE and ROOT on the GEN page; pick ALL 12 for every semitone.</p>
+  <p>In a chord only the note you drag moves; the NOTE knob moves the whole chord. Tap a gap to add a note. Tap a note to select it, and the knobs set its velocity, length and chance. To remove it, let go of it and press its step key. On drum tracks the page shows how hard each step hits.</p>
 
   <h3>Step locks</h3>
   <p>Any step can hold its own knob values. Hold a step key (or right-click or shift-click it), open SRC, FX or MIX and turn a knob: only that step changes, and it gets a <b style="color:var(--accent)">red bar</b>. The line under the step keys lists what a step holds. Double-click a locked knob to remove its value.</p>
@@ -362,10 +366,11 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 <section id="sound">
   <div class="num">06</div>
   <h2>Sound pages</h2>
-  <p class="intro">The page keys under the screen pick what the eight encoders <b>A</b> to <b>H</b> do. Drag an encoder up or down to turn it and double-click it to reset.</p>
+  <p class="intro">The page keys under the screen pick what the eight encoders do. Drag an encoder up or down to turn it and double-click it to reset.</p>
 
   <div class="grid-cards">
     <div class="card"><h4>TRIG <span>Q</span></h4><p>Note, velocity, length, chance and retrig of the selected steps. Track length, swing, tempo.</p></div>
+    <div class="card"><h4>NOTE <span>N</span></h4><p>The notes of the selected track, large, in its scale. On drums: how hard each step hits.</p></div>
     <div class="card"><h4>SRC <span>W</span></h4><p>The track's sound: the controls of its machine.</p></div>
     <div class="card"><h4>MIX <span>E</span></h4><p>Level, pan, reverb and delay sends, transpose. Drag a track's bar on the screen to set its level.</p></div>
     <div class="card"><h4>FX <span>R</span></h4><p>Insert effects: overdrive, sample-rate crush, low pass and high pass. They lock per step like any other knob.</p></div>
@@ -381,7 +386,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   </div>
 
   <h3>LFOs</h3>
-  <p>Knob A (and E for the second LFO) picks what it moves. <b>SHAPE</b> is sine, triangle, ramp, square or random. <b>EVERY</b> is the length of one cycle in steps or bars. <b>DEPTH</b> is how far it swings around the control's own setting; negative turns it upside down. LFOs run in time with the tempo, so a held pad keeps moving while it sounds. Level and transpose are set once per note.</p>
+  <p><b>MOVES</b> picks what the LFO moves. <b>SHAPE</b> is sine, triangle, ramp, square or random. <b>EVERY</b> is the length of one cycle in steps or bars. <b>DEPTH</b> is how far it swings around the control's own setting; negative turns it upside down. LFOs run in time with the tempo, so a held pad keeps moving while it sounds. Level and transpose are set once per note.</p>
 
   <h3>Hot knobs</h3>
   <div class="table"><table>
@@ -438,7 +443,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <tbody>
       <tr><td>HITS, ROT</td><td>Spread that many hits evenly over the bar (a euclidean rhythm), then turn the bar.</td></tr>
       <tr><td>DICE</td><td>A new phrase for every number: notes from the scale on bass and leads, accents and ghosts on drums. OFF keeps your own notes.</td></tr>
-      <tr><td>RANGE, SCALE, ROOT</td><td>Which notes DICE and evolving may use. ROOT AUTO takes the track's lowest note.</td></tr>
+      <tr><td>RANGE, SCALE, ROOT</td><td>Which notes the NOTE page, DICE and evolving use. ROOT AUTO is the song's root, worked out from all its melodic notes; the knob shows it.</td></tr>
       <tr><td>EVOLVE</td><td>How much a G track changes per loop.</td></tr>
       <tr><td>BACK</td><td>Hear one of the last 8 versions of an evolving track again. Hold G to keep it.</td></tr>
     </tbody>
@@ -516,8 +521,8 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
       <tr><td>Faders 1–8</td><td>Track levels.</td></tr>
       <tr><td>Fader 9</td><td>Master volume.</td></tr>
       <tr><td>Button 9</td><td>Pick the next fill part.</td></tr>
-      <tr><td>Knobs 1–8</td><td>Encoders A to H of the page on screen. Shift turns them finely.</td></tr>
-      <tr><td>Knob page ▲ ▼</td><td>Previous or next page: TRIG SRC MIX FX LFO GEN MST HOT.</td></tr>
+      <tr><td>Knobs 1–8</td><td>The eight encoders of the page on screen, left to right. Shift turns them finely.</td></tr>
+      <tr><td>Knob page ▲ ▼</td><td>Previous or next page: TRIG NOTE SRC MIX FX LFO GEN MST HOT.</td></tr>
       <tr><td>Scene ▶</td><td>FILL: tap plays the fill to the end of the bar, hold keeps it going.</td></tr>
       <tr><td>Function</td><td>ROLL on the selected track while held.</td></tr>
       <tr><td>Play, Stop, Record, Loop</td><td>Play, stop, REC, SONG on or off.</td></tr>
@@ -551,7 +556,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
     <div><span>Play / stop</span><span><kbd>Space</kbd></span></div>
     <div><span>Select track</span><span><kbd>1</kbd>–<kbd>0</kbd></span></div>
     <div><span>Mute track</span><span><kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>0</kbd></span></div>
-    <div><span>Pages</span><span><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>U</kbd> <kbd>Y</kbd> <kbd>I</kbd></span></div>
+    <div><span>Pages</span><span><kbd>Q</kbd> <kbd>N</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>U</kbd> <kbd>Y</kbd> <kbd>I</kbd></span></div>
     <div><span>Step page</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
     <div><span>Grid ⇄ code</span><span><kbd>Tab</kbd></span></div>
     <div><span>Fill (hold)</span><span><kbd>F</kbd></span></div>

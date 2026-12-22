@@ -11,8 +11,8 @@
 //   faders 1-8         track levels, with pickup
 //   fader 9            master volume, with pickup
 //   button 9           next fill part
-//   knobs 1-8          the eight screen knobs A-H of the page shown; Shift: fine
-//   knob page ▲ ▼      previous / next page (TRIG SRC MIX FX LFO GEN MST HOT)
+//   knobs 1-8          the eight screen knobs of the page shown; Shift: fine
+//   knob page ▲ ▼      previous / next page (TRIG NOTE SRC MIX FX LFO GEN MST HOT)
 //   scene ▶ (by pads)  FILL: tap = to the end of the bar, hold = as long as held
 //   function           ROLL on the selected track while held
 //   play / stop        play / stop;  record: REC;  loop: SONG on/off

@@ -37,10 +37,11 @@ Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move t
 * **Space** play / stop · **1–0** select track · **Shift+number** mute · **Q W E R T Y** pages · **Tab** grid ⇄ code · **F** (hold) fill · **G** (hold) roll · **Ctrl+Z** undo
 * **Step keys**: click to toggle a trig. Hold (or right-click / shift-click) to select steps, then turn encoders to **lock** a parameter on just those steps. Double-click an encoder to remove its lock.
 * **TRIG** page: note, velocity, length, probability and retrig (2 to 8 hits inside the step) of the selected steps; part length, swing and tempo.
+* **NOTE** page (key N): the notes of the selected track across the whole screen, sixteen steps at a time. Each row is a note of the scale (SCALE and ROOT on the GEN page; ALL 12 for every semitone), so a drag stays in key; Shift moves octaves. In a chord only the note you drag moves; the NOTE knob moves the whole chord. Tap a gap to add a note, tap a note to select its step for the knobs, and use its step key to remove it. A drum track shows how hard each step hits.
 * **SRC** page: the track's sound (machine). **MIX**: level, pan, reverb/delay sends, transpose. **MST**: master bus, sidechain duck, reverb, delay, filters. The bars on the screen can be dragged too: on MIX each bar is one track's level, on SRC, FX, MST and HOT each bar is the knob below it.
 * **Hot knobs** (the row above the step keys) work on the whole mix, for playing live: **FILTER** (left closes a low pass, right opens a high pass, the middle is off), **ECHO** (throws the mix into the tempo delay), **WASH** (dissolves it into a big reverb) and **RISE** (build-up noise while the bass thins out; it springs back to zero when you let go, for the drop). Double-click one to reset it. They are smoothed in the engine and are not saved with the song.
 * **FX** page: insert effects for the track: overdrive, sample-rate crush, low pass and high pass. They lock per step like any other control.
-* **LFO** page: two LFOs per track. Knob A (and E for the second) picks what the LFO moves: any SRC, MIX or FX control of that track. SHAPE is sine, triangle, ramp, square or random; EVERY is the length of one cycle in steps or bars; DEPTH is how far it swings around the control's own setting (negative turns it upside down). The screen shows the highest and lowest value it reaches and a dot running along the shape. LFOs run inside the engine in time with the tempo, so a note keeps moving while it sounds, a held pad included. Level and transpose are the exception: those are set once per note.
+* **LFO** page: two LFOs per track. The MOVES knob picks what the LFO moves: any SRC, MIX or FX control of that track. SHAPE is sine, triangle, ramp, square or random; EVERY is the length of one cycle in steps or bars; DEPTH is how far it swings around the control's own setting (negative turns it upside down). The screen shows the highest and lowest value it reaches and a dot running along the shape. LFOs run inside the engine in time with the tempo, so a note keeps moving while it sounds, a held pad included. Level and transpose are the exception: those are set once per note.
 * **Step locks** (the red bars): a step can hold its own knob values. Hold a step key (or right-click it), open SRC, FX or MIX and turn a knob: only that step changes, and it gets a red bar. The line under the step keys lists what a selected or hovered step holds. Double-click a LOCKED knob to remove its value; tap the step again when done.
 * **Copy a step**: hold a step, press COPY (Ctrl/Cmd+C), hold another step (shift-click for several) and press PASTE (Ctrl/Cmd+V). It copies accent and velocity, length, chance, retrig and the step's own knob values and keeps the target's note; PASTE+NOTE (Ctrl/Cmd+Shift+V) takes the note too.
 * **Slides** (ACID machine only): a note of LEN 2 or more that reaches the next note makes that one slide in; such steps show a small arrow.
@@ -70,8 +71,8 @@ has no MIDI, so on an iPad or Mac without Chrome use the app.
 | Faders 1 to 8 | Track levels |
 | Fader 9 | Master volume |
 | Button 9 | Pick the next fill part |
-| Knobs 1 to 8 | The encoders A to H of the page on screen. Shift turns them finely |
-| Knob page ▲ ▼ | Previous / next page: TRIG SRC MIX FX LFO GEN MST HOT |
+| Knobs 1 to 8 | The eight encoders of the page on screen, left to right. Shift turns them finely |
+| Knob page ▲ ▼ | Previous / next page: TRIG NOTE SRC MIX FX LFO GEN MST HOT |
 | Scene ▶ (right of the pads) | FILL: tap plays the fill to the end of the bar, hold keeps it going |
 | Function | ROLL on the selected track while held |
 | Play, Stop, Record, Loop | Play, stop, REC, SONG on/off |
@@ -170,7 +171,7 @@ The **GEN** page (key U) holds the knobs, all for the selected track in the part
 |---|---|
 | HITS, ROT | spread that many hits evenly over the bar (a Euclidean rhythm), then turn the bar |
 | DICE | a new phrase for every number: notes from the scale on bass and leads, accents and ghosts on drums. OFF keeps your own notes |
-| RANGE, SCALE, ROOT | which notes DICE and evolving may use (ROOT AUTO takes the track's lowest note) |
+| RANGE, SCALE, ROOT | which notes NOTE, DICE and evolving use (ROOT AUTO is the song's root, worked out from all its melodic notes; the knob shows it) |
 | EVOLVE | how much a G track changes per loop |
 | BACK | hear one of the last 8 versions of an evolving track again. Hold G to keep it |
 

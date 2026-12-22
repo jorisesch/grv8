@@ -11,6 +11,7 @@
 
 import { euclid } from './patterns.js';
 import { cloneStep } from './project.js';
+import { pc, songKey } from './key.js';
 
 export const SCALES = [
   ['MINOR', [0, 2, 3, 5, 7, 8, 10]],
@@ -24,6 +25,7 @@ export const SCALES = [
 ];
 export const ROOTS = ['AUTO', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const HISTORY = 8;
+const MAJOR_SCALES = ['MAJOR', 'PENT MAJ'];
 
 export function genDefaults() {
   return { on: false, hits: 4, rot: 0, seed: 0, range: 12, scale: 0, root: 0, amount: 0.3 };
@@ -49,12 +51,41 @@ export function floorNote(track, steps) {
 }
 
 /**
+ * The GEN settings with the song's root filled in as `key`, for ROOT at AUTO. Only for passing on
+ * to scaleNotes, generate and evolve: the track itself keeps ROOT at AUTO.
+ */
+export function withKey(gen, project, track, key = gen.root > 0 ? null : songKey(project)) {
+  if (gen.root > 0 || !key) return gen;
+  const root = MAJOR_SCALES.includes(SCALES[gen.scale]?.[0]) ? key.major : key.minor;
+  return { ...gen, key: pc(root - Math.round(track.mix?.transpose ?? 0)) };
+}
+
+/** The root in use, 0 (C) to 11 (B): the one set, else the song's, else the lowest note. */
+export function rootOf(track, steps, gen) {
+  return gen.root > 0 ? gen.root - 1 : gen.key ?? pc(gen.low ?? floorNote(track, steps));
+}
+
+/** `note` moved `by` places along the scale; a note outside the scale first steps into it. */
+export function scaleStep(note, by, root, scale) {
+  const set = SCALES[scale]?.[1] ?? SCALES[0][1];
+  const dir = Math.sign(by);
+  let n = note;
+  for (let left = Math.abs(by); left > 0; left--) {
+    let next = n + dir;
+    while (next >= 0 && next <= 127 && !set.includes(pc(next - root))) next += dir;
+    if (next < 0 || next > 127) break;
+    n = next;
+  }
+  return n;
+}
+
+/**
  * The notes a track may play: the scale from its root, across `range` semitones. `gen.low` pins
  * the bottom of the range, so the key and register hold while the notes themselves drift.
  */
 export function scaleNotes(track, steps, gen) {
   const low = gen.low ?? floorNote(track, steps);
-  const root = gen.root > 0 ? gen.root - 1 : ((low % 12) + 12) % 12;
+  const root = rootOf(track, steps, gen);
   const set = SCALES[gen.scale]?.[1] ?? SCALES[0][1];
   // start at the root at or just below the lowest note, so the phrase keeps its register
   let start = low - ((((low - root) % 12) + 12) % 12);

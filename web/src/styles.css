@@ -219,12 +219,12 @@ select.machine {
 .knob-label { font-size: 9px; font-weight: 800; letter-spacing: 0.16em; color: var(--dim); height: 11px; }
 .knob.locked .knob-label { color: var(--accent); }
 .knob.step-mode .knob-track { stroke: color-mix(in srgb, var(--accent) 35%, #2b2b2f); stroke-dasharray: 2 4; }
-.knob.step-mode .knob-letter { color: color-mix(in srgb, var(--accent) 60%, var(--faint)); }
-.knob.step-mode .knob-letter::after { content: ' STEP'; }
-.knob.locked .knob-letter { color: var(--accent); }
-.knob.locked .knob-letter::after { content: ' LOCKED'; }
+.knob.step-mode .knob-note { color: color-mix(in srgb, var(--accent) 60%, var(--faint)); }
+.knob.step-mode .knob-note::after { content: 'STEP'; }
+.knob.locked .knob-note { color: var(--accent); }
+.knob.locked .knob-note::after { content: 'LOCKED'; }
 .knob-value { font: 600 10px var(--mono); color: var(--text); height: 13px; letter-spacing: 0; }
-.knob-letter { font-size: 8px; font-weight: 800; color: var(--faint); }
+.knob-note { height: 10px; font-size: 8px; line-height: 10px; font-weight: 800; color: var(--faint); }
 .knob.disabled { opacity: 0.25; cursor: default; }
 
 /* side */
@@ -431,7 +431,7 @@ html:not(.phone) .hot-row { display: none; }
 .knob.hot.on .knob-label { color: var(--accent); }
 .knob.hot .knob-value { grid-column: 3; grid-row: 1; justify-self: end; font-size: 11px; height: auto; color: var(--dim); }
 .knob.hot.on .knob-value { color: var(--text); }
-.knob.hot .knob-letter { display: none; }
+.knob.hot .knob-note { display: none; }
 @media (max-width: 760px) {
   .hot-row { grid-template-columns: repeat(2, 1fr); gap: 8px; }
 }
@@ -483,7 +483,7 @@ html:not(.phone) .hot-row { display: none; }
 }
 
 /* three-column layout on a narrow window: tighten the row under the screen so it stays on one line */
-@media (min-width: 1101px) and (max-width: 1340px) {
+@media (min-width: 1101px) and (max-width: 1520px) {
   .controls-row .mini-label { display: none; }
   .controls-row .page { min-width: 0; padding: 6px 7px 6px 13px; letter-spacing: 0.1em; }
   .controls-row .machine-wrap { gap: 5px; }

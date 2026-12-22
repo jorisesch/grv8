@@ -1,12 +1,17 @@
 // Endless-encoder style knob: drag up/down (shift for fine), wheel, arrow
 // keys, double-click to reset. Works in the 0..1 unit range; the caller maps
-// it to real values.
+// it to real values. A knob with steps (`stepUnit`) moves one step per bit of
+// travel, so a note or a scale is as easy to land on as a level.
 
 import { h } from './dom.js';
 
 const ARC = 270;
 const R = 17;
 const C = 22;
+const TRAVEL = 260;       // pixels of drag from end to end
+const STEP_PX = 12;       // pixels a step on a knob with steps...
+const STEP_TRAVEL = 600;  // ...unless that makes the whole turn longer than this
+const WHEEL_STEP = 30;    // pixels of trackpad scroll a step; one click of a mouse wheel is always one
 
 function arcPath(from, to) {
   const a0 = ((from - 135 - 90) * Math.PI) / 180;
@@ -18,13 +23,17 @@ function arcPath(from, to) {
   return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${R} ${R} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 }
 
+/** How far a wheel event scrolls, in pixels (a mouse in Firefox counts in lines). Shift turns some mice sideways. */
+export const wheelPixels = (e) => (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 40 : 1);
+
 export class Knob {
-  constructor({ letter, onInput, onReset }) {
+  constructor({ onInput, onReset }) {
     this.onInput = onInput;
     this.onReset = onReset;
     this.unit = 0;
     this.bipolar = false;
     this.stepUnit = 0;
+    this.travel = null;
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 44 44');
@@ -37,13 +46,14 @@ export class Knob {
     this.tick = svg.querySelector('.knob-tick');
     this.label = h('div.knob-label', '');
     this.value = h('div.knob-value', '');
-    this.letter = h('div.knob-letter', letter);
-    this.el = h('div.knob', { tabindex: 0 }, this.label, svg, this.value, this.letter);
+    this.note = h('div.knob-note');
+    this.el = h('div.knob', { tabindex: 0 }, this.label, svg, this.value, this.note);
     this.bind();
   }
 
-  set({ label, unit, text, bipolar = false, disabled = false, locked = false, stepMode = false, stepUnit = 0 }) {
+  set({ label, unit, text, bipolar = false, disabled = false, locked = false, stepMode = false, stepUnit = 0, travel = null }) {
     this.stepUnit = stepUnit;
+    this.travel = travel;
     this.label.textContent = label ?? '';
     this.value.textContent = text ?? '';
     this.bipolar = bipolar;
@@ -65,24 +75,34 @@ export class Knob {
     this.tick.setAttribute('transform', `rotate(${deg - 135} 22 22)`);
   }
 
+  /** Pixels of drag that turn the knob from end to end. */
+  dragTravel() {
+    if (this.travel) return this.travel;
+    return this.stepUnit ? Math.min(STEP_TRAVEL, Math.max(TRAVEL, STEP_PX / this.stepUnit)) : TRAVEL;
+  }
+
   bind() {
     const el = this.el;
     let startY = 0;
-    let startU = 0;
+    let lastY = 0;
+    let at = 0;     // where the finger has turned the knob to, before it snaps to a step
+    let scrolled = 0;
     el.addEventListener('pointerdown', (e) => {
       if (el.classList.contains('disabled')) return;
       el.setPointerCapture(e.pointerId);
       startY = e.clientY;
-      startU = this.unit;
+      lastY = e.clientY;
+      at = this.unit;
       el.classList.add('active');
       e.preventDefault();
       el.focus();
     });
     el.addEventListener('pointermove', (e) => {
       if (!el.hasPointerCapture(e.pointerId)) return;
-      const range = e.shiftKey ? 900 : 180;
-      const u = Math.min(1, Math.max(0, startU + (startY - e.clientY) / range));
-      if (u !== this.unit) this.onInput(u);
+      at = Math.min(1, Math.max(0, at + (lastY - e.clientY) / (this.dragTravel() * (e.shiftKey ? 5 : 1))));
+      lastY = e.clientY;
+      const u = this.stepUnit ? Math.min(1, Math.round(at / this.stepUnit) * this.stepUnit) : at;
+      if (Math.abs(u - this.unit) > 1e-6) this.onInput(u);
     });
     // double click / double tap (without turning) resets
     let lastTap = 0;
@@ -99,8 +119,17 @@ export class Knob {
     el.addEventListener('wheel', (e) => {
       if (el.classList.contains('disabled')) return;
       e.preventDefault();
-      const step = Math.max(this.stepUnit, e.shiftKey ? 0.002 : 0.012) * Math.sign(e.deltaY);
-      this.onInput(Math.min(1, Math.max(0, this.unit - step)));
+      const turn = wheelPixels(e) / WHEEL_STEP;
+      let clicks = Math.max(-1, Math.min(1, turn));
+      if (this.stepUnit) {
+        // a trackpad sends many small scrolls: gather them into whole steps
+        scrolled = Math.sign(scrolled) === -Math.sign(turn) ? turn : scrolled + turn;
+        if (Math.abs(scrolled) < 1) return;
+        clicks = Math.sign(scrolled);
+        scrolled = 0;
+      }
+      const u = this.unit - clicks * Math.max(this.stepUnit, e.shiftKey ? 0.002 : 0.012);
+      this.onInput(Math.min(1, Math.max(0, u)));
     }, { passive: false });
     el.addEventListener('keydown', (e) => {
       const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
