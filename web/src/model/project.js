@@ -51,7 +51,7 @@ export function addTrack(project, machine) {
   if (project.tracks.length >= MAX_TRACKS) return -1;
   project.tracks.push(makeTrack(uniqueTrackName(project, MACHINES[machine].label), machine));
   for (const part of project.parts) { part.tracks.push(new Array(part.length).fill(null)); part.lens?.push(part.length); }
-  for (const scene of project.scenes ?? []) scene?.mutes.push(false);
+  for (const scene of project.scenes ?? []) { scene?.mutes.push(false); scene?.solos?.push(false); }
   return project.tracks.length - 1;
 }
 
@@ -61,8 +61,23 @@ export function removeTrack(project, index) {
   project.tracks.splice(index, 1);
   // originals of evolving tracks are kept by track number: forget them rather than shift them
   for (const part of project.parts) { part.tracks.splice(index, 1); part.lens?.splice(index, 1); delete part.home; }
-  for (const scene of project.scenes ?? []) scene?.mutes.splice(index, 1);
+  for (const scene of project.scenes ?? []) { scene?.mutes.splice(index, 1); scene?.solos?.splice(index, 1); }
   return true;
+}
+
+/** A scene of the tracks as they are now: which are muted and which are soloed. */
+export function captureScene(project) {
+  return { mutes: project.tracks.map((t) => !!t.mute), solos: project.tracks.map((t) => !!t.solo) };
+}
+
+/** Puts a scene's mutes and solos back on the tracks. Scenes saved before solos were stored have none. */
+export function recallScene(project, scene) {
+  project.tracks.forEach((t, ti) => { t.mute = !!scene.mutes[ti]; t.solo = !!scene.solos?.[ti]; });
+}
+
+/** True when the tracks are muted and soloed the way the scene has them. */
+export function sceneIsOn(project, scene) {
+  return project.tracks.every((t, ti) => !!t.mute === !!scene.mutes[ti] && !!t.solo === !!scene.solos?.[ti]);
 }
 
 /** The parts that can play as a fill, in the order they were marked. */
@@ -282,7 +297,7 @@ export function validateProject(p) {
   p.fillPart = p.fills[0] ?? null;
   p.scenes = Array.from({ length: SCENES }, (_, i) => {
     const sc = p.scenes?.[i];
-    return sc ? { mutes: p.tracks.map((_, ti) => !!sc.mutes?.[ti]) } : null;
+    return sc ? { mutes: p.tracks.map((_, ti) => !!sc.mutes?.[ti]), solos: p.tracks.map((_, ti) => !!sc.solos?.[ti]) } : null;
   });
   return p;
 }

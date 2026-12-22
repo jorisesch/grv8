@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MACHINES, FX_PARAMS } from '../src/model/machines.js';
 import { applyLfos, lfoValue, LFO_WAVES } from '../src/model/lfo.js';
-import { addTrack, demoProject, removeTrack, toggleFill, validateProject, MAX_TRACKS } from '../src/model/project.js';
+import { addTrack, captureScene, demoProject, recallScene, removeTrack, sceneIsOn, toggleFill, validateProject, MAX_TRACKS } from '../src/model/project.js';
 import { KITS, PRESETS, applyKit, kitFromProject, roleOfTrack } from '../src/model/presets.js';
 import { voiceMessages } from '../src/seq/sequencer.js';
 import { SONGS } from '../src/model/songs.js';
@@ -112,6 +112,34 @@ test('a project saved before these features still loads', () => {
   assert.equal(p.tracks[0].mix.fxLpf, 20000);
   assert.deepEqual(p.fills, [p.fillPart]);
   assert.equal(p.scenes.length, 4);
+});
+
+test('a scene keeps mutes and solos, through added and removed tracks and a save', () => {
+  let p = demoProject();
+  p.tracks[1].mute = true;
+  p.tracks[3].solo = true;
+  p.scenes[0] = captureScene(p);
+  assert.ok(sceneIsOn(p, p.scenes[0]));
+  p.tracks[3].solo = false;
+  assert.ok(!sceneIsOn(p, p.scenes[0]), 'a solo change alone leaves the scene');
+  p.tracks[1].mute = false;
+  p.tracks[5].solo = true;
+  addTrack(p, 'tom');
+  removeTrack(p, 0);
+  p = validateProject(JSON.parse(JSON.stringify(p)));
+  recallScene(p, p.scenes[0]);
+  assert.deepEqual(p.tracks.flatMap((t, i) => (t.mute ? [i] : [])), [0]);
+  assert.deepEqual(p.tracks.flatMap((t, i) => (t.solo ? [i] : [])), [2]);
+});
+
+test('a scene saved before solos were stored recalls with no solo', () => {
+  const p = demoProject();
+  p.scenes[0] = { mutes: p.tracks.map((_, i) => i === 1) };
+  validateProject(p);
+  p.tracks[2].solo = true;
+  recallScene(p, p.scenes[0]);
+  assert.ok(p.tracks[1].mute);
+  assert.ok(!p.tracks.some((t) => t.solo));
 });
 
 test('several parts can be fills', () => {
