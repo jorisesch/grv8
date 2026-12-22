@@ -16,6 +16,11 @@ const FAINT = '#262626';
 const ACCENT = '#ff4f2e';
 const FONT = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace';
 
+const HOLD_MS = 280; // a press this long selects the step, as on the step keys
+
+/** A chord with one note more, lowest first. */
+const withNote = (notes, n) => [...new Set([...notes, n])].sort((a, b) => a - b);
+
 export class Screen {
   constructor(app) {
     this.app = app;
@@ -271,7 +276,7 @@ export class Screen {
     this.lane = lane;
     c.fillStyle = '#0c0c0c';
     c.fillRect(x0, y, 16 * cw, h);
-    let label = 'HOW HARD EACH STEP HITS';
+    let label = 'VELOCITY';
     if (pitched) {
       const g = app.genKeyed();
       // the sampler's notes are playback speeds: every semitone counts
@@ -331,7 +336,7 @@ export class Screen {
       }
     }
     if (app.selSteps.size) return; // the footer says what is selected
-    const what = pitched ? 'DRAG A NOTE. TAP A GAP TO ADD ONE, A NOTE TO SELECT IT' : 'DRAG A BAR. TAP A GAP TO ADD A HIT, A BAR TO SELECT IT';
+    const what = pitched ? 'TAP: ADD OR REMOVE A NOTE. DRAG: MOVE IT. HOLD: SELECT' : 'TAP: ADD OR REMOVE A HIT. DRAG: HOW HARD. HOLD: SELECT';
     this.text(what, 12, H - 7, { size: 10, color: DIM });
     this.text(label, W - 12, H - 7, { size: 10, color: DIM, align: 'right', weight: 700 });
   }
@@ -341,6 +346,22 @@ export class Screen {
     const { y, h, lo, hi } = this.lane;
     const u = Math.min(1, Math.max(0, (note - lo) / Math.max(1, hi - lo)));
     return y + h - 4 - u * (h - 8);
+  }
+
+  /** A tap on a step of the NOTE page: adds a note beside one, else removes the note (or drum hit) itself. */
+  tapNote(d) {
+    const app = this.app;
+    const row = app.editPart()?.tracks[d.ti];
+    const s = row?.[d.step];
+    if (!s) return;
+    const rest = d.notes?.filter((_, k) => k !== d.voice) ?? [];
+    app.store.edit('steps', () => {
+      if (d.add != null) s.notes = withNote(d.notes, d.add);
+      else if (rest.length) s.notes = rest;
+      else row[d.step] = null;
+    }, d.group);
+    if (row[d.step]) app.seq.audition(d.ti, { ...s, len: 2 });
+    else if (app.selSteps.delete(d.step)) app.clearSelection();
   }
 
   /** The note of the row at height `y` on the NOTE page. */
@@ -483,14 +504,31 @@ export class Screen {
       this.drag = { id: e.pointerId, ti: L.ti, step: i, y: hit.y, group, lo: L.lo, hi: L.hi,
         note: s.notes?.[0] ?? track.baseNote, vel: s.vel ?? 0.8, last: null, added };
       if (L.rows) {
-        // on the NOTE page one note of a chord moves by itself: the one nearest the finger
+        // on the NOTE page every note of a chord is its own: tap a free row to add one, drag the note
+        // under the finger. Right beside a note it may be either, so a tap adds and a drag moves it.
         const at = this.rowNote(hit.y);
-        const notes = s.notes ?? [track.baseNote];
-        const voice = notes.reduce((b, n, k) => (Math.abs(n - at) < Math.abs(notes[b] - at) ? k : b), 0);
-        Object.assign(this.drag, { notes: [...notes], voice, note: notes[voice], lo: notes[voice], hi: notes[voice], rh: Math.max(8, L.rh), root: L.root, scale: L.scale });
+        const place = (n) => L.rows.indexOf(n);
+        let notes = s.notes ?? [track.baseNote];
+        const gap = Math.min(...notes.map((n) => Math.abs(place(n) - place(at))));
+        if (gap > 1) {
+          app.store.edit('steps', () => { s.notes = withNote(notes, at); }, group);
+          notes = s.notes;
+          this.drag.added = true;
+        }
+        const voice = notes.reduce((b, n, k) => (Math.abs(place(n) - place(at)) < Math.abs(place(notes[b]) - place(at)) ? k : b), 0);
+        Object.assign(this.drag, { add: gap === 1 ? at : null, notes: [...notes], voice, note: notes[voice], lo: notes[voice], hi: notes[voice], rh: Math.max(8, L.rh), root: L.root, scale: L.scale });
       }
       cv.setPointerCapture(e.pointerId);
       app.seq.audition(L.ti, { ...s, len: 2 });
+      if (L.page === 'note') {
+        // holding selects the step, as on the step keys
+        const d = this.drag;
+        d.timer = setTimeout(() => {
+          if (this.drag !== d || d.last != null || d.added) return;
+          d.held = true;
+          app.toggleOnly(d.step);
+        }, HOLD_MS);
+      }
     });
     cv.addEventListener('pointermove', (e) => {
       const d = this.drag;
@@ -535,9 +573,9 @@ export class Screen {
       if (!this.drag || this.drag.id !== e.pointerId) return;
       const d = this.drag;
       this.drag = null;
+      clearTimeout(d.timer);
       if (d.last == null) {
-        // a tap on the NOTE page selects the step, so the knobs set its length, velocity and chance
-        if (e.type === 'pointerup' && app.page === 'note' && !d.added) app.toggleOnly(d.step);
+        if (e.type === 'pointerup' && app.page === 'note' && !d.added && !d.held) this.tapNote(d);
         return;
       }
       const s = app.editPart()?.tracks[d.ti]?.[d.step];
