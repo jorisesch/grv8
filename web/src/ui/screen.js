@@ -16,6 +16,7 @@ const FAINT = '#262626';
 const ACCENT = '#ff4f2e';
 const FONT = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace';
 
+const MAX_ROWS = 18; // on the NOTE page; a melody that spans more is scrolled
 const HOLD_MS = 280; // a press this long selects the step, as on the step keys
 
 /** A chord with one note more, lowest first. */
@@ -34,6 +35,7 @@ export class Screen {
     // the screen grows with the window: redraw at the size it is shown, so it stays sharp
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.resize()).observe(this.canvas);
     this.lane = null;   // where the note lane sits on the TRIG page, set while drawing
+    this.noteView = null; // which notes the NOTE page shows: { key, low, count }
     this.drag = null;
     this.dragCount = 0;
     this.bindLane();
@@ -283,7 +285,6 @@ export class Screen {
       lane.scale = track.machine === 'smp' ? SCALES.length - 1 : g.scale;
       lane.root = rootOf(track, row.slice(0, tl), g);
       const used = row.slice(0, tl).flatMap((s) => (s ? s.notes ?? [track.baseNote] : []));
-      if (drag?.lo != null) used.push(drag.lo, drag.hi);
       if (!used.length) used.push(track.baseNote);
       let lo = Math.min(...used);
       let hi = Math.max(...used);
@@ -292,9 +293,23 @@ export class Screen {
       hi = scaleStep(hi, 2, lane.root, lane.scale);
       while (hi - lo < 14 && hi < 127) hi = Math.min(127, hi + 1);
       const set = SCALES[lane.scale][1];
-      lane.rows = [];
-      for (let n = lo; n <= hi; n++) if (set.includes(pc(n - lane.root)) || used.includes(n)) lane.rows.push(n);
+      lane.all = Array.from({ length: 128 }, (_, n) => n).filter((n) => set.includes(pc(n - lane.root)) || used.includes(n));
+      // the page opens on the track's own notes and then stays where it is scrolled to, also while
+      // notes come and go; another track, part or scale fits it again
+      const key = [ti, part.id, lane.root, lane.scale].join();
+      if (this.noteView?.key !== key) {
+        const fit = lane.all.filter((n) => n >= lo && n <= hi);
+        const count = Math.min(MAX_ROWS, fit.length);
+        this.noteView = { key, low: fit[Math.floor((fit.length - count) / 2)], count };
+      }
+      lane.start = this.viewStart(lane.all);
+      lane.rows = lane.all.slice(lane.start, lane.start + this.noteView.count);
       lane.rh = h / lane.rows.length;
+      // where the rows shown sit among all notes
+      c.fillStyle = '#161616';
+      c.fillRect(W - 9, y, 3, h);
+      c.fillStyle = DIM;
+      c.fillRect(W - 9, y + h * (1 - (lane.start + lane.rows.length) / lane.all.length), 3, (h * lane.rows.length) / lane.all.length);
       const { rows, rh } = lane;
       const size = Math.min(9, rh);
       rows.forEach((n, r) => {
@@ -311,6 +326,7 @@ export class Screen {
     if (playing >= first && playing < first + 16) { c.fillStyle = 'rgba(255,79,46,0.18)'; c.fillRect(x0 + (playing - first) * cw, y, cw, h); }
     // past the track's own length there is nothing to edit
     if (tl < first + 16) { c.fillStyle = 'rgba(6,6,6,0.75)'; c.fillRect(x0 + (tl - first) * cw + 1, y, (first + 16 - tl) * cw, h); }
+    const away = [];
     for (let i = 0; i < Math.min(tl, first + 16); i++) {
       const s = row[i];
       if (!s) continue;
@@ -329,14 +345,25 @@ export class Screen {
         continue;
       }
       for (const n of s.notes ?? [track.baseNote]) {
-        const top = y + h - (lane.rows.indexOf(n) + 1) * lane.rh;
+        const at = lane.rows.indexOf(n);
+        if (at < 0) {
+          // scrolled out of view: an arrow at the edge says where it is
+          away.push([x + (cw - 3) / 2, n > lane.rows[0]]);
+          continue;
+        }
         c.fillStyle = color;
+        const top = y + h - (at + 1) * lane.rh;
         c.fillRect(x, top + 0.5, w, Math.max(2, lane.rh - 2));
         if (lane.rh >= 9) this.text(noteName(n).toUpperCase(), x + Math.min(w, cw - 3) / 2, top + lane.rh / 2 + 3, { size: 9, align: 'center', weight: 700, color: '#060606' });
       }
     }
+    c.fillStyle = ACCENT;
+    for (const [mid, up] of away) {
+      const [edge, tip] = up ? [y + 6, y + 1] : [y + h - 6, y + h - 1];
+      c.beginPath(); c.moveTo(mid - 5, edge); c.lineTo(mid + 5, edge); c.lineTo(mid, tip); c.fill();
+    }
     if (app.selSteps.size) return; // the footer says what is selected
-    const what = pitched ? 'TAP: ADD OR REMOVE A NOTE. DRAG: MOVE IT. HOLD: SELECT' : 'TAP: ADD OR REMOVE A HIT. DRAG: HOW HARD. HOLD: SELECT';
+    const what = pitched ? 'TAP: ADD, REMOVE. DRAG A NOTE: MOVE IT, A GAP: SCROLL. HOLD: SELECT' : 'TAP: ADD OR REMOVE A HIT. DRAG: HOW HARD. HOLD: SELECT';
     this.text(what, 12, H - 7, { size: 10, color: DIM });
     this.text(label, W - 12, H - 7, { size: 10, color: DIM, align: 'right', weight: 700 });
   }
@@ -371,6 +398,30 @@ export class Screen {
     this.app.say(`STEP ${d.step + 1}: ${notes ? notes.map(noteName).join(' ').toUpperCase() : 'EMPTY'}`, false, 1400);
   }
 
+  /** The first of `all` rows that the NOTE page shows. */
+  viewStart(all) {
+    const { low, count } = this.noteView;
+    const at = all.findIndex((n) => n >= low);
+    return Math.max(0, Math.min(all.length - count, at < 0 ? all.length : at));
+  }
+
+  /** Scroll the NOTE page by `by` rows, up to higher notes. */
+  scrollNotes(by) {
+    const all = this.lane?.all;
+    if (!all || !by) return;
+    const last = all.length - this.noteView.count;
+    this.noteView.low = all[Math.max(0, Math.min(last, this.viewStart(all) + by))];
+  }
+
+  /** Scroll just far enough to show `note`. */
+  showNote(note) {
+    const { all } = this.lane;
+    const at = all.findIndex((n) => n >= note);
+    const start = this.viewStart(all);
+    if (at < start) this.scrollNotes(at - start);
+    else if (at >= start + this.noteView.count) this.scrollNotes(at - start - this.noteView.count + 1);
+  }
+
   /** The note of the row at height `y` on the NOTE page. */
   rowNote(y) {
     const L = this.lane;
@@ -382,6 +433,14 @@ export class Screen {
     const r = this.canvas.getBoundingClientRect();
     const k = Math.min(r.width / W, r.height / H);
     return { x: (e.clientX - r.left - (r.width - W * k) / 2) / k, y: (e.clientY - r.top - (r.height - H * k) / 2) / k, k };
+  }
+
+  /** Whether a pointer is over the note names on the NOTE page. */
+  namesHit(e) {
+    const L = this.lane;
+    if (!L?.rows || this.app.page !== 'note' || this.app.view !== 'grid' || !this.app.powered) return null;
+    const { x, y } = this.toCanvas(e);
+    return x < L.x0 && y >= L.y && y <= L.y + L.h ? { y } : null;
   }
 
   /** Which step a pointer is over in the lane (TRIG) or on the NOTE page, or null. */
@@ -483,9 +542,28 @@ export class Screen {
       for (let j = i - 1; j >= 0; j--) if (row[j]) return j + (row[j].len ?? 1) > i ? row[j] : null;
       return null;
     };
+    // a drag on an empty spot of the NOTE page, or on the note names, scrolls; a tap there adds `tap`
+    const startScroll = (e, y, tap = null) => {
+      this.drag = { id: e.pointerId, scroll: true, y, tap, done: 0, rh: this.lane.rh };
+      cv.setPointerCapture(e.pointerId);
+    };
+    const addNote = ({ ti, step, note }) => {
+      const row = app.editPart()?.tracks[ti];
+      if (!row) return;
+      app.store.edit('steps', () => {
+        const s = row[step];
+        if (s) s.notes = withNote(s.notes ?? [app.project.tracks[ti].baseNote], note);
+        else row[step] = { vel: 0.8, prob: 1, len: 1, notes: [note] };
+      }, `lane${++this.dragCount}`);
+      this.sayNotes({ ti, step });
+      app.seq.audition(ti, { ...row[step], len: 2 });
+    };
     cv.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return;
+      const names = this.namesHit(e);
+      if (names) { e.preventDefault(); startScroll(e, names.y); return; }
       const hit = this.laneHit(e);
-      if (!hit || e.button > 0) return;
+      if (!hit) return;
       e.preventDefault();
       const L = this.lane;
       const part = app.editPart();
@@ -494,13 +572,19 @@ export class Screen {
       // a column under the tail of a long note belongs to that note
       const row = part.tracks[L.ti];
       if (!row[i]) for (let j = i - 1; j >= 0; j--) if (row[j]) { if (j + (row[j].len ?? 1) > i) i = j; break; }
+      if (L.rows) {
+        if (hit.col >= L.tl) { startScroll(e, hit.y); return; }
+        const at = this.rowNote(hit.y);
+        const near = row[i] && Math.min(...(row[i].notes ?? [track.baseNote]).map((n) => Math.abs(L.all.indexOf(n) - L.all.indexOf(at))));
+        if (!row[i] || near > 1) { startScroll(e, hit.y, { ti: L.ti, step: i, note: at }); return; }
+      }
       const group = `lane${++this.dragCount}`;
       let added = false;
       if (!part.tracks[L.ti][i]) {
         if (hit.col >= L.tl) return;
         // tap an empty column: a step at that height
         const u = Math.min(1, Math.max(0, (L.y + L.h - 4 - hit.y) / (L.h - 8)));
-        const note = L.rows ? this.rowNote(hit.y) : L.pitched ? Math.round(L.lo + u * (L.hi - L.lo)) : null;
+        const note = L.pitched ? Math.round(L.lo + u * (L.hi - L.lo)) : null;
         added = true;
         app.store.edit('steps', () => {
           part.tracks[L.ti][i] = { vel: L.pitched ? 0.8 : Math.max(0.05, Math.round(u * 100) / 100), prob: 1, len: 1,
@@ -511,19 +595,14 @@ export class Screen {
       this.drag = { id: e.pointerId, ti: L.ti, step: i, y: hit.y, group, lo: L.lo, hi: L.hi,
         note: s.notes?.[0] ?? track.baseNote, vel: s.vel ?? 0.8, last: null, added };
       if (L.rows) {
-        // on the NOTE page every note of a chord is its own: tap a free row to add one, drag the note
-        // under the finger. Right beside a note it may be either, so a tap adds and a drag moves it.
+        // on the NOTE page every note of a chord is its own: the one under the finger moves. Right
+        // beside a note it may be either, so a tap adds and a drag moves it.
         const at = this.rowNote(hit.y);
-        const place = (n) => L.rows.indexOf(n);
-        let notes = s.notes ?? [track.baseNote];
+        const place = (n) => L.all.indexOf(n);
+        const notes = s.notes ?? [track.baseNote];
         const gap = Math.min(...notes.map((n) => Math.abs(place(n) - place(at))));
-        if (gap > 1) {
-          app.store.edit('steps', () => { s.notes = withNote(notes, at); }, group);
-          notes = s.notes;
-          this.drag.added = true;
-        }
         const voice = notes.reduce((b, n, k) => (Math.abs(place(n) - place(at)) < Math.abs(place(notes[b]) - place(at)) ? k : b), 0);
-        Object.assign(this.drag, { add: gap === 1 ? at : null, notes: [...notes], voice, note: notes[voice], lo: notes[voice], hi: notes[voice], rh: Math.max(8, L.rh), root: L.root, scale: L.scale });
+        Object.assign(this.drag, { add: gap === 1 ? at : null, notes: [...notes], voice, note: notes[voice], rh: Math.max(8, L.rh), root: L.root, scale: L.scale });
       }
       cv.setPointerCapture(e.pointerId);
       app.seq.audition(L.ti, { ...s, len: 2 });
@@ -540,11 +619,17 @@ export class Screen {
     cv.addEventListener('pointermove', (e) => {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) {
-        if (!d) { const hit = this.laneHit(e); cv.style.cursor = hit ? (stepAt(this.lane, hit.col) ? 'ns-resize' : 'copy') : ''; }
+        if (!d) { const hit = this.laneHit(e) ?? this.namesHit(e); cv.style.cursor = hit ? (hit.col == null ? 'grab' : stepAt(this.lane, hit.col) ? 'ns-resize' : 'copy') : ''; }
         return;
       }
       e.preventDefault();
       const L = this.lane;
+      if (d.scroll) {
+        // the rows follow the finger: pull down for higher notes
+        const by = Math.round((this.toCanvas(e).y - d.y) / d.rh);
+        if (by !== d.done) { this.scrollNotes(by - d.done); d.done = by; d.tap = null; }
+        return;
+      }
       const s = app.editPart()?.tracks[d.ti]?.[d.step];
       if (!s || !L) return;
       const dy = d.y - this.toCanvas(e).y;   // up is positive
@@ -554,8 +639,8 @@ export class Screen {
         const n = e.shiftKey ? Math.min(127, Math.max(0, d.note + by * 12)) : scaleStep(d.note, by, d.root, d.scale);
         if (n === (d.last ?? d.note)) return;
         d.last = n;
-        d.lo = Math.min(d.lo, n); d.hi = Math.max(d.hi, n);
         app.store.edit('steps', () => { s.notes = [...new Set(d.notes.map((x, k) => (k === d.voice ? n : x)))]; }, d.group);
+        this.showNote(n); // past the edge the page follows
         app.seq.audition(d.ti, { ...s, len: 2 });
       } else if (L.pitched) {
         // 5 screen units a semitone, shift for octaves; the lane grows if the note leaves it
@@ -581,8 +666,8 @@ export class Screen {
       const d = this.drag;
       this.drag = null;
       clearTimeout(d.timer);
+      if (d.scroll) { if (d.tap && e.type === 'pointerup') addNote(d.tap); return; }
       if (d.last == null) {
-        if (d.added && d.notes) this.sayNotes(d);
         if (e.type === 'pointerup' && app.page === 'note' && !d.added && !d.held) this.tapNote(d);
         return;
       }
@@ -592,27 +677,23 @@ export class Screen {
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
     cv.addEventListener('pointerleave', () => { if (!this.drag) cv.style.cursor = ''; });
-    // the wheel nudges one semitone (on the NOTE page one step of the scale, on drums 5 velocity) at a time
+    // the wheel nudges one semitone (on drums 5 velocity) at a time; on the NOTE page it scrolls the notes
     let scrolled = 0; // a trackpad sends many small scrolls: gather them into whole steps
     cv.addEventListener('wheel', (e) => {
-      const hit = this.laneHit(e);
+      const hit = this.laneHit(e) ?? this.namesHit(e);
       if (!hit) return;
       const L = this.lane;
-      const s = stepAt(L, hit.col);
-      if (!s) return;
+      const s = L.rows ? null : stepAt(L, hit.col);
+      if (!s && !L.rows) return;
       e.preventDefault();
       const turn = -wheelPixels(e) / 30;
       scrolled = Math.sign(scrolled) === -Math.sign(turn) ? turn : scrolled + turn;
       if (Math.abs(scrolled) < 1) return;
       const dir = Math.sign(scrolled);
       scrolled = 0;
+      if (L.rows) { app.holdView(); this.scrollNotes(dir * Math.max(1, Math.round(Math.abs(turn)))); return; }
       app.store.edit('steps', () => {
-        if (L.rows) {
-          const at = this.rowNote(hit.y);
-          const notes = s.notes ?? [app.project.tracks[L.ti].baseNote];
-          const near = notes.reduce((b, n) => (Math.abs(n - at) < Math.abs(b - at) ? n : b));
-          s.notes = [...new Set(notes.map((n) => (n === near ? scaleStep(n, dir, L.root, L.scale) : n)))];
-        } else if (L.pitched) s.notes = (s.notes ?? [app.project.tracks[L.ti].baseNote]).map((x) => Math.min(127, Math.max(0, x + dir)));
+        if (L.pitched) s.notes = (s.notes ?? [app.project.tracks[L.ti].baseNote]).map((x) => Math.min(127, Math.max(0, x + dir)));
         else s.vel = Math.min(1, Math.max(0.05, Math.round(((s.vel ?? 0.8) + dir * 0.05) * 100) / 100));
       }, `wheel${L.ti}:${hit.col % L.tl}`);
       if (L.pitched) app.seq.audition(L.ti, { ...s, len: 2 });

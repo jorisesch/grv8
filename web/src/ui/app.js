@@ -1179,6 +1179,7 @@ export class App {
   }
 
   setPage(pg) {
+    if (pg !== this.page) this.screen.noteView = null; // the NOTE page opens on the track's own notes
     this.page = pg;
     if (this.view !== 'grid') this.view = 'grid';
     this.renderPages();
@@ -1814,6 +1815,11 @@ export class App {
       }
       const pageKey = { q: 'trig', n: 'note', w: 'src', e: 'mix', r: 'fx', t: 'lfo', u: 'gen', y: 'mst', i: 'hot' }[e.key.toLowerCase()];
       if (pageKey) this.setPage(pageKey);
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && this.page === 'note' && this.view === 'grid') {
+        e.preventDefault();
+        this.holdView();
+        this.screen.scrollNotes(e.key === 'ArrowUp' ? 1 : -1);
+      }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const pages = Math.ceil((this.editLen() || 16) / 16);
         this.stepPage = (this.stepPage + (e.key === 'ArrowRight' ? 1 : pages - 1)) % pages;
