@@ -15,7 +15,7 @@ import {
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
-  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, addTrack, captureScene, clonePart, emptyProject, fillParts, makePart, recallScene, removeTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
+  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, TRACK_LENGTHS, addTrack, captureScene, clonePart, cloneStep, emptyProject, fillParts, lengthAt, lengthStop, makePart, recallScene, removeTrack, restoreTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
 import { SONGS, songAlbums } from '../model/songs.js';
 import { nextSongId } from '../model/dj.js';
@@ -587,7 +587,7 @@ export class App {
       { spec: { key: 'len', label: 'LEN', min: 1, max: 32, def: 1 }, scope: 'step' },
       { spec: { key: 'prob', label: 'PROB', min: 0, max: 1, def: 1 }, scope: 'step' },
       { spec: { key: 'retrig', label: 'RTRG', min: 0, max: RETRIGS.length - 1, def: 0 }, scope: 'step' },
-      { spec: { key: 'length', label: 'STPS', min: 1, max: 64, def: 16 }, scope: 'part' },
+      { spec: { key: 'length', label: 'STPS', min: 0, max: TRACK_LENGTHS.length - 1, def: lengthStop(16) }, scope: 'part' },
       { spec: { key: 'swing', label: 'SWNG', min: 0, max: 1, def: 0 }, scope: 'project' },
       { spec: { key: 'bpm', label: 'BPM', min: 60, max: 200, def: 126 }, scope: 'project' },
     ];
@@ -612,6 +612,7 @@ export class App {
       let text;
       let stepUnit = 0;
       let travel = null;
+      let ticks = 1;
       if (scope === 'param' || scope === 'mix') {
         const base = scope === 'param' ? t.params[spec.key] : t.mix[spec.key];
         stepMode = locks != null;
@@ -652,9 +653,11 @@ export class App {
         }
         if (spec.key !== 'amount') stepUnit = 1 / (spec.max - spec.min);
       } else if (scope === 'part') {
-        v = part ? trackLen(part, this.track) : 16;
-        text = String(v);
-        stepUnit = 1 / 63;
+        const len = part ? trackLen(part, this.track) : 16;
+        v = lengthStop(len);
+        text = String(len);
+        stepUnit = 1 / spec.max;
+        ticks = 4;
       } else if (scope === 'project') {
         v = this.project[spec.key];
         text = spec.key === 'bpm' ? v.toFixed(1) : `${Math.round(50 + v * 25)}%`;
@@ -690,6 +693,7 @@ export class App {
         disabled,
         stepUnit,
         travel,
+        ticks,
       });
     });
   }
@@ -1239,10 +1243,14 @@ export class App {
     else if (scope === 'project') {
       this.store.edit(spec.key === 'bpm' ? 'tempo' : 'meta', (p) => { p[spec.key] = spec.key === 'bpm' ? Math.round(raw * 10) / 10 : raw; }, group);
     } else if (scope === 'part') {
-      const len = Math.round(raw);
       const part = this.editPart();
-      if (len === trackLen(part, ti)) return;
-      this.store.edit('steps', () => setTrackLength(part, ti, len), group);
+      const old = trackLen(part, ti);
+      const len = lengthAt(raw, old);
+      if (len === old) return;
+      // one turn of the knob starts from the steps the track had, so going too short and back loses nothing
+      const turn = `${group}:${part.id}`;
+      if (!this.store.continues(turn)) this.lenFrom = part.tracks[ti].slice(0, old).map(cloneStep);
+      this.store.edit('steps', () => { restoreTrack(part, ti, this.lenFrom); setTrackLength(part, ti, len); }, turn);
       for (const i of [...this.selSteps]) if (i >= len) this.selSteps.delete(i);
       const name = this.project.tracks[ti].name;
       this.say(len < part.length ? `${name}: ${len} STEPS, LOOPS INSIDE THE ${part.length}-STEP PART` : `${name}: ${len} STEPS. SHORTER TRACKS KEEP THEIR LENGTH AND LOOP`, false, 2600);

@@ -58,7 +58,7 @@ export class Host {
   knob(i) {
     const k = this.app.knobs[i];
     if (!k || k.el.classList.contains('disabled')) return null;
-    return { label: k.label.textContent, unit: k.unit, text: k.value.textContent, stepUnit: k.stepUnit };
+    return { label: k.label.textContent, unit: k.unit, text: k.value.textContent, stepUnit: k.stepUnit, ticks: k.ticks };
   }
 
   masterVolume() { return paramToUnit(VOLUME, this.project.master.volume ?? VOLUME.def); }
@@ -97,6 +97,14 @@ export class Host {
   turnKnob(i, ticks, fine = false) {
     const k = this.knob(i);
     if (!k) return;
+    if (k.ticks > 1) {
+      // few, far apart steps: gather clicks, so a small turn is one step
+      const same = this.gathered?.i === i && this.gathered.label === k.label && Math.sign(this.gathered.n) === Math.sign(ticks);
+      const n = (same ? this.gathered.n : 0) + ticks;
+      ticks = Math.trunc(n / k.ticks);
+      this.gathered = { i, label: k.label, n: n - ticks * k.ticks };
+      if (!ticks) return;
+    }
     const step = k.stepUnit > 0 ? k.stepUnit : (fine ? 0.002 : 0.008);
     const u = Math.min(1, Math.max(0, k.unit + ticks * step));
     if (u !== k.unit) this.app.knobInput(i, u);
