@@ -360,8 +360,15 @@ export class Screen {
       else if (rest.length) s.notes = rest;
       else row[d.step] = null;
     }, d.group);
+    if (d.notes) this.sayNotes(d);
     if (row[d.step]) app.seq.audition(d.ti, { ...s, len: 2 });
     else if (app.selSteps.delete(d.step)) app.clearSelection();
+  }
+
+  /** Names the notes a step holds after a tap. */
+  sayNotes(d) {
+    const notes = this.app.editPart()?.tracks[d.ti]?.[d.step]?.notes;
+    this.app.say(`STEP ${d.step + 1}: ${notes ? notes.map(noteName).join(' ').toUpperCase() : 'EMPTY'}`, false, 1400);
   }
 
   /** The note of the row at height `y` on the NOTE page. */
@@ -575,6 +582,7 @@ export class Screen {
       this.drag = null;
       clearTimeout(d.timer);
       if (d.last == null) {
+        if (d.added && d.notes) this.sayNotes(d);
         if (e.type === 'pointerup' && app.page === 'note' && !d.added && !d.held) this.tapNote(d);
         return;
       }
