@@ -150,7 +150,7 @@ There is no editing on a phone, and no scenes: the screen, the knob pages, the s
 
 ## Track length
 
-**STPS** on the TRIG page is the length of the selected track in the current part, 1 to 64 steps. The part is as long as its longest track; shorter tracks keep their steps and loop inside it (drawn fainter on the screen), so a 32-step bass line can run over 16-step drums, and odd lengths give polymeters. A longer track starts as a repeat of what it had. TOOLS > DOUBLE LENGTH doubles every track.
+**STPS** on the TRIG page is the length of the selected track in the current part: 4, 8, 16, 32, 48 or 64 steps. Going too short and straight back in one turn keeps the steps. The part is as long as its longest track; shorter tracks keep their steps and loop inside it (drawn fainter on the screen), so a 32-step bass line can run over 16-step drums, and a hat of 4 or 8 steps can loop under everything. A longer track starts as a repeat of what it had. TOOLS > DOUBLE LENGTH doubles every track.
 
 ## Generative tracks: G and the GEN page
 

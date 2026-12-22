@@ -28,6 +28,11 @@ export class Store extends EventTarget {
     }
   }
 
+  /** Whether a change under `group` now still belongs to the last undo step. */
+  continues(group) {
+    return !!group && this.pending?.group === group && performance.now() - this.pending.at < 1200;
+  }
+
   /**
    * Call before a change. Changes in quick succession under the same `group`
    * (a knob drag, typing) collapse into one undo step.
@@ -35,7 +40,7 @@ export class Store extends EventTarget {
   checkpoint(group = null) {
     this.preview = false;
     const now = performance.now();
-    if (group && this.pending?.group === group && now - this.pending.at < 1200) {
+    if (this.continues(group)) {
       this.pending.at = now;
       return;
     }

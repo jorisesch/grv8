@@ -153,6 +153,27 @@ export function setTrackLength(part, ti, length, base = null) {
   if (!part.lens) delete part.lens;
 }
 
+/** The track lengths the STPS knob stops at. Any other length can still be written in the code view. */
+export const TRACK_LENGTHS = [4, 8, 16, 32, 48, 64];
+
+/** Where a length sits on that list, counted from 0. One between two stops (12) gives a half (1.5). */
+export function lengthStop(len) {
+  const i = TRACK_LENGTHS.findIndex((l) => l >= len);
+  return TRACK_LENGTHS[i] === len || i <= 0 ? Math.max(0, i) : i - 0.5;
+}
+
+/** The length at a place on the list, turning from `len`: a length between two stops goes to the next one that way. */
+export function lengthAt(stop, len) {
+  const i = stop > lengthStop(len) ? Math.floor(stop + 1e-6) : Math.ceil(stop - 1e-6);
+  return TRACK_LENGTHS[Math.max(0, Math.min(TRACK_LENGTHS.length - 1, i))];
+}
+
+/** Gives a track back the steps it had (a copy of all of them), and with them its length. */
+export function restoreTrack(part, ti, steps) {
+  setTrackLength(part, ti, steps.length);
+  steps.forEach((s, k) => { part.tracks[ti][k] = cloneStep(s); });
+}
+
 /** Sets the length of the whole part: every track gets that length, looping tracks are written out. */
 export function resizePart(part, length) {
   if (length === part.length && !part.lens) return;

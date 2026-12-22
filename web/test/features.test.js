@@ -231,6 +231,26 @@ test('a track can be longer or shorter than the others in a part', async () => {
   assert.deepEqual(part.tracks[2][13], part.tracks[2][1]);
 });
 
+test('the STPS knob moves between 4, 8, 16, 32, 48 and 64 steps', async () => {
+  const { TRACK_LENGTHS, lengthAt, lengthStop, restoreTrack, setTrackLength, trackLen } = await import('../src/model/project.js');
+  TRACK_LENGTHS.forEach((len, i) => {
+    assert.equal(lengthStop(len), i);
+    assert.equal(lengthAt(i + 1, len), TRACK_LENGTHS[i + 1] ?? 64);
+    assert.equal(lengthAt(i - 1, len), TRACK_LENGTHS[i - 1] ?? 4);
+  });
+  // an odd length goes to its neighbours, by a click (a whole stop) or a drag (the nearest stop)
+  for (const up of [2, 2.5]) assert.equal(lengthAt(up, 12), 16);
+  for (const down of [1, 0.5]) assert.equal(lengthAt(down, 12), 8);
+  // too short and back again
+  const part = demoProject().parts[0];
+  const before = JSON.stringify(part);
+  const steps = structuredClone(part.tracks[4]);
+  setTrackLength(part, 4, 4);
+  assert.equal(trackLen(part, 4), 4);
+  restoreTrack(part, 4, steps);
+  assert.equal(JSON.stringify(part), before);
+});
+
 test('GEN: a pattern from a few numbers, the same every time, in the scale', async () => {
   const { generate, genDefaults, scaleNotes } = await import('../src/model/gen.js');
   const drum = { pitched: false };
