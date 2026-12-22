@@ -326,6 +326,7 @@ export class Screen {
     if (playing >= first && playing < first + 16) { c.fillStyle = 'rgba(255,79,46,0.18)'; c.fillRect(x0 + (playing - first) * cw, y, cw, h); }
     // past the track's own length there is nothing to edit
     if (tl < first + 16) { c.fillStyle = 'rgba(6,6,6,0.75)'; c.fillRect(x0 + (tl - first) * cw + 1, y, (first + 16 - tl) * cw, h); }
+    const away = [];
     for (let i = 0; i < Math.min(tl, first + 16); i++) {
       const s = row[i];
       if (!s) continue;
@@ -345,18 +346,21 @@ export class Screen {
       }
       for (const n of s.notes ?? [track.baseNote]) {
         const at = lane.rows.indexOf(n);
-        c.fillStyle = color;
         if (at < 0) {
           // scrolled out of view: an arrow at the edge says where it is
-          const up = n > lane.rows[0];
-          const [mid, edge, tip] = [x + (cw - 3) / 2, up ? y + 6 : y + h - 6, up ? y + 1 : y + h - 1];
-          c.beginPath(); c.moveTo(mid - 5, edge); c.lineTo(mid + 5, edge); c.lineTo(mid, tip); c.fill();
+          away.push([x + (cw - 3) / 2, n > lane.rows[0]]);
           continue;
         }
+        c.fillStyle = color;
         const top = y + h - (at + 1) * lane.rh;
         c.fillRect(x, top + 0.5, w, Math.max(2, lane.rh - 2));
         if (lane.rh >= 9) this.text(noteName(n).toUpperCase(), x + Math.min(w, cw - 3) / 2, top + lane.rh / 2 + 3, { size: 9, align: 'center', weight: 700, color: '#060606' });
       }
+    }
+    c.fillStyle = ACCENT;
+    for (const [mid, up] of away) {
+      const [edge, tip] = up ? [y + 6, y + 1] : [y + h - 6, y + h - 1];
+      c.beginPath(); c.moveTo(mid - 5, edge); c.lineTo(mid + 5, edge); c.lineTo(mid, tip); c.fill();
     }
     if (app.selSteps.size) return; // the footer says what is selected
     const what = pitched ? 'TAP: ADD, REMOVE. DRAG A NOTE: MOVE IT, A GAP: SCROLL. HOLD: SELECT' : 'TAP: ADD OR REMOVE A HIT. DRAG: HOW HARD. HOLD: SELECT';
