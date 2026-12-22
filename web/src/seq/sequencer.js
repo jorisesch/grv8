@@ -5,7 +5,7 @@
 import { FX_PARAMS, MACHINES } from '../model/machines.js';
 import { applyLfos, lfoSlots } from '../model/lfo.js';
 import { fillParts, stepAt, trackLen } from '../model/project.js';
-import { GenHistory, evolve, genOf } from '../model/gen.js';
+import { GenHistory, evolve, genOf, withKey } from '../model/gen.js';
 import { mixBpm, planMix, shapeTrack } from '../model/dj.js';
 import { BUS, GROUP_VOICES, lfoBus } from '../engine/engine.js';
 import { f } from '../engine/osc.js';
@@ -342,7 +342,7 @@ export class Sequencer extends EventTarget {
         const tl = trackLen(part, ti);
         if (i % tl === 0) {
           const now = part.tracks[ti].slice(0, tl);
-          const next = evolve(track, now, genOf(track), Math.random, this.genHistory.home(part, ti, now));
+          const next = evolve(track, now, withKey(genOf(track), project, track), Math.random, this.genHistory.home(part, ti, now));
           if (next) {
             this.genHistory.push(part.id, ti, now);
             this.genHistory.wrote(part.id, ti, next);

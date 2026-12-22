@@ -7,7 +7,7 @@ import { f } from '../engine/osc.js';
 
 const LEVEL = MIX_PARAMS.find((s) => s.key === 'amp');
 const VOLUME = MASTER_PARAMS.find((s) => s.key === 'volume');
-export const PAGE_ORDER = ['trig', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
+export const PAGE_ORDER = ['trig', 'note', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
 const LIVE_NODES = [50000, 59999]; // node ids for notes held on a keyboard
 
 export class Host {
@@ -54,7 +54,7 @@ export class Host {
     };
   }
 
-  /** The 8 on-screen knobs (A to H) as they show now: label, 0..1 position, value text. */
+  /** The 8 on-screen knobs as they show now: label, 0..1 position, value text. */
   knob(i) {
     const k = this.app.knobs[i];
     if (!k || k.el.classList.contains('disabled')) return null;

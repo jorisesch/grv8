@@ -22,7 +22,8 @@ import { nextSongId } from '../model/dj.js';
 import { infinityContinues, infinityLabel, infinityNext } from '../model/songs-infinity.js';
 import { FORMS, buildForm, chainBars } from '../model/forms.js';
 import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
-import { ROOTS, SCALES, HISTORY, floorNote, genDefaults, genOf, generate, settle } from '../model/gen.js';
+import { songKey } from '../model/key.js';
+import { ROOTS, SCALES, HISTORY, floorNote, genDefaults, genOf, generate, rootOf, settle, withKey } from '../model/gen.js';
 import { askText, pick, pickGrouped } from './dialog.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
@@ -31,7 +32,8 @@ import { installUnlock, unlockAudio } from '../engine/unlock.js';
 import { Midi } from '../midi/midi.js';
 
 const LOCK_MS = 10000; // how long the view stays put after a page pick or an edit while playing
-const PAGES = ['trig', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
+const HOT_TRAVEL = 180; // pixels of drag from end to end: hot knobs are for playing, so they stay quick
+const PAGES = ['trig', 'note', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
 
 const hz = (f) => (f >= 1000 ? `${(f / 1000).toFixed(1)}k` : `${Math.round(f)}`);
 const pct = (u) => (u < 0.005 ? 'OFF' : `${Math.round(u * 100)}%`);
@@ -51,7 +53,6 @@ const HOT = [
   { key: 'rise', control: 'hotRise', label: 'RISE', rest: 0, spring: true, text: pct, title: 'Build-up: the bass thins out while noise climbs. Springs back to zero when you let go, for the drop.' },
 ];
 const RETRIGS = [1, 2, 3, 4, 6, 8];
-const LETTERS = 'ABCDEFGH';
 
 export class App {
   constructor(root, store) {
@@ -227,9 +228,9 @@ export class App {
       const locks = this.lockText(steps[sel[0]]);
       const name = sel.length > 1 ? `STEPS ${sel.map((i) => i + 1).join(' ')}` : `STEP ${sel[0] + 1}`;
       const pageOk = ['src', 'fx', 'mix'].includes(this.page);
-      const glide = MACHINES[this.curTrack().machine]?.glide && this.page === 'trig';
+      const glide = MACHINES[this.curTrack().machine]?.glide && ['trig', 'note'].includes(this.page);
       const away = this.seq.playing && part.id !== this.seq.partId ? ` IN ${part.name} (NOT PLAYING NOW)` : '';
-      text = `${name}${away} SELECTED: ${glide ? 'LEN 2 OR MORE SLIDES INTO THE NEXT NOTE, VEL 100 IS AN ACCENT' : pageOk ? 'KNOBS NOW CHANGE THIS STEP ONLY' : 'OPEN SRC OR FX, KNOBS THEN CHANGE THIS STEP ONLY'}. ${locks ? `OWN VALUES: ${locks}` : 'NO OWN VALUES YET'}. TAP IT AGAIN (OR ESC) WHEN DONE`;
+      text = `${name}${away} SELECTED: ${glide ? 'LEN 2 OR MORE SLIDES INTO THE NEXT NOTE, VEL 100 IS AN ACCENT' : this.page === 'note' ? 'THE KNOBS CHANGE ITS NOTE, VELOCITY, LENGTH AND CHANCE' : pageOk ? 'KNOBS NOW CHANGE THIS STEP ONLY' : 'OPEN SRC OR FX, KNOBS THEN CHANGE THIS STEP ONLY'}. ${locks ? `OWN VALUES: ${locks}` : 'NO OWN VALUES YET'}. TAP IT AGAIN (OR ESC) WHEN DONE`;
       hot = true;
     } else if (this.hoverStep != null && steps[this.hoverStep]?.locks) {
       text = `STEP ${this.hoverStep + 1} HAS ITS OWN ${this.lockText(steps[this.hoverStep])}. HOLD IT TO CHANGE`;
@@ -309,7 +310,7 @@ export class App {
     // centre: screen, page keys, encoders
     this.pageBtns = Object.fromEntries(PAGES.map((pg) => [pg, h('button.page', {
       on: { click: () => this.setPage(pg) },
-      title: { trig: 'Steps: note, velocity, length, chance, retrig (Q)', src: 'The sound (W)', mix: 'Level, pan, sends (E)', fx: 'Insert effects for this track (R)', lfo: 'Two LFOs for this track (T)', gen: 'Generate: Euclidean rhythm, dice, scale, and how much a G track evolves (U)', mst: 'Master (Y)', hot: 'Hot knobs on the whole mix: filter, echo, wash, rise (I). Lit while one is turned up.' }[pg],
+      title: { trig: 'Steps: note, velocity, length, chance, retrig (Q)', note: 'The notes of the selected track, large: drag them along the scale (N). On a drum track, how hard each step hits', src: 'The sound (W)', mix: 'Level, pan, sends (E)', fx: 'Insert effects for this track (R)', lfo: 'Two LFOs for this track (T)', gen: 'Generate: Euclidean rhythm, dice, scale, and how much a G track evolves (U)', mst: 'Master (Y)', hot: 'Hot knobs on the whole mix: filter, echo, wash, rise (I). Lit while one is turned up.' }[pg],
     }, pg.toUpperCase())]));
     this.recBtn = h('button.mini.toggle.rec', { on: { click: () => this.toggleRec() }, title: 'Record knob moves: while playing, SRC, MIX and FX knobs are written into the steps as they pass' }, 'REC');
     this.viewBtns = Object.fromEntries(['grid', 'code', 'synth'].map((v) => [v, h('button.page.view', {
@@ -318,8 +319,7 @@ export class App {
     }, v === 'synth' ? 'SC' : v.toUpperCase())]));
     this.machineSel = h('select.machine', { title: 'Machine (sound engine) for this track', on: { change: (e) => this.setMachine(e.target.value) } },
       ...MACHINE_ORDER.map((m) => h('option', { value: m }, MACHINES[m].label)));
-    this.knobs = [...LETTERS].map((letter, i) => new Knob({
-      letter,
+    this.knobs = Array.from({ length: 8 }, (_, i) => new Knob({
       onInput: (u) => this.knobInput(i, u),
       onReset: () => this.knobReset(i),
     }));
@@ -405,7 +405,7 @@ export class App {
     this.hot = Object.fromEntries(HOT.map((k) => [k.key, k.rest]));
     this.hotSpecs = HOT; // the screen draws the HOT page from these
     this.hotKnobs = HOT.map((k) => {
-      const knob = new Knob({ letter: '', onInput: (u) => this.setHot(k.key, u), onReset: () => this.setHot(k.key, k.rest) });
+      const knob = new Knob({ onInput: (u) => this.setHot(k.key, u), onReset: () => this.setHot(k.key, k.rest) });
       knob.el.classList.add('hot');
       knob.el.title = k.title;
       if (k.spring) {
@@ -443,6 +443,7 @@ export class App {
   }
 
   onChange(what) {
+    this.keyCache = undefined;
     if (what === 'all') {
       this.refreshMachines();
       for (const syn of this.project.synths ?? []) this.store.engine?.addSynthDef(syn.name, b64.decode(syn.data)).catch(() => {});
@@ -610,6 +611,7 @@ export class App {
       let disabled = false;
       let text;
       let stepUnit = 0;
+      let travel = null;
       if (scope === 'param' || scope === 'mix') {
         const base = scope === 'param' ? t.params[spec.key] : t.mix[spec.key];
         stepMode = locks != null;
@@ -622,6 +624,7 @@ export class App {
         v = this.project.master[spec.key];
       } else if (scope === 'hot') {
         v = this.hot[spec.key];
+        travel = HOT_TRAVEL;
         text = item.hot.text(v);
       } else if (scope === 'lfo') {
         const lfo = t.lfos[item.lfo];
@@ -643,7 +646,7 @@ export class App {
           disabled = !hist.past.length;
         } else {
           v = g[spec.key];
-          text = spec.key === 'scale' ? SCALES[v][0] : spec.key === 'root' ? ROOTS[v]
+          text = spec.key === 'scale' ? SCALES[v][0] : spec.key === 'root' ? (v || !t.pitched ? ROOTS[v] : `AUTO (${this.rootName()})`)
             : spec.key === 'amount' ? `${Math.round(v * 100)}%` : spec.key === 'seed' ? (v ? String(v) : 'OFF') : String(v);
           if (['range', 'scale', 'root'].includes(spec.key)) disabled = !t.pitched;
         }
@@ -655,6 +658,7 @@ export class App {
       } else if (scope === 'project') {
         v = this.project[spec.key];
         text = spec.key === 'bpm' ? v.toFixed(1) : `${Math.round(50 + v * 25)}%`;
+        if (spec.key === 'bpm') travel = 560; // 4 pixels a beat per minute
       } else {
         const s = this.selectedStepObjs()[0];
         if (spec.key === 'note') {
@@ -662,6 +666,7 @@ export class App {
           v = s?.notes?.[0] ?? t.baseNote;
           text = t.pitched ? noteName(v).toUpperCase() + (s?.notes?.length > 1 ? `+${s.notes.length - 1}` : '') : '--';
           stepUnit = 1 / 127;
+          travel = 127 * 12; // a semitone every 12 pixels
         } else {
           disabled = !s;
           v = s ? (s[spec.key] ?? spec.def) : spec.def;
@@ -684,6 +689,7 @@ export class App {
         stepMode,
         disabled,
         stepUnit,
+        travel,
       });
     });
   }
@@ -900,7 +906,7 @@ export class App {
     HOT.forEach((k, i) => {
       const u = this.hot[k.key];
       const knob = this.hotKnobs[i];
-      knob.set({ label: k.label, unit: u, text: k.text(u), bipolar: k.bipolar });
+      knob.set({ label: k.label, unit: u, text: k.text(u), bipolar: k.bipolar, travel: HOT_TRAVEL });
       const amount = k.bipolar ? Math.abs(u - 0.5) * 2 : u;
       knob.el.classList.toggle('on', amount > 0.001);
       knob.el.style.setProperty('--heat', amount.toFixed(3));
@@ -1262,6 +1268,19 @@ export class App {
     }
   }
 
+  /** The selected track's GEN settings with the root that AUTO stands for (see model/key.js). */
+  genKeyed() {
+    if (this.keyCache === undefined) this.keyCache = songKey(this.project);
+    return withKey(this.genView(), this.project, this.curTrack(), this.keyCache);
+  }
+
+  /** The name of the root in use on the selected track. */
+  rootName() {
+    const part = this.editPart();
+    const steps = part ? part.tracks[this.track].slice(0, trackLen(part, this.track)) : [];
+    return ROOTS[rootOf(this.curTrack(), steps, this.genKeyed()) + 1];
+  }
+
   /** The GEN settings of the selected track. Until HITS is set, it shows the hits the track has. */
   genView() {
     const t = this.curTrack();
@@ -1349,7 +1368,7 @@ export class App {
         this.genBase = { part: part.id, ti, steps: cur().map((s) => (s ? JSON.parse(JSON.stringify(s)) : null)) };
         if (t.pitched) g.low = floorNote(t, this.genBase.steps);
       }
-      const out = generate(p.tracks[ti], tl, g, this.genBase.steps);
+      const out = generate(p.tracks[ti], tl, withKey(g, p, p.tracks[ti]), this.genBase.steps);
       write(out);
       this.genBase.out = JSON.stringify(cur());
     }, group);
@@ -1423,6 +1442,12 @@ export class App {
     this.renderPages();
     this.renderSteps();
     this.renderKnobs();
+  }
+
+  /** Select just this step, or let go of it when it is the one selected. */
+  toggleOnly(i) {
+    if (this.selSteps.size === 1 && this.selSteps.has(i)) this.clearSelection();
+    else this.holdSelect(i);
   }
 
   toggleSelect(i) {
@@ -1779,7 +1804,7 @@ export class App {
         e.shiftKey ? this.toggleMute(n - 1) : this.selectTrack(n - 1, true);
         return;
       }
-      const pageKey = { q: 'trig', w: 'src', e: 'mix', r: 'fx', t: 'lfo', u: 'gen', y: 'mst', i: 'hot' }[e.key.toLowerCase()];
+      const pageKey = { q: 'trig', n: 'note', w: 'src', e: 'mix', r: 'fx', t: 'lfo', u: 'gen', y: 'mst', i: 'hot' }[e.key.toLowerCase()];
       if (pageKey) this.setPage(pageKey);
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const pages = Math.ceil((this.editLen() || 16) / 16);
