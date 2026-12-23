@@ -3,8 +3,10 @@
 import { MASTER_PARAMS } from './machines.js';
 import { PART_COLORS, makePart, makeTrack } from './project.js';
 import { parsePart, trackSlug } from './notation.js';
+import { applyMoves } from './drum-moves.js';
+import { SONG_MOVES } from './song-moves.js';
 
-export function buildSong({ name, bpm, swing = 0, tracks: trackSpecs, parts: partSpecs, song, fill, master = {} }) {
+export function buildSong({ name, bpm, swing = 0, tracks: trackSpecs, parts: ownParts, song: ownSong, fill, master = {} }) {
   const tracks = trackSpecs.map(([tname, machine, mix, params, lfos]) => {
     const track = makeTrack(tname, machine, mix, params);
     // optional fifth item: up to two LFOs, { dest, wave, rate, depth }
@@ -12,6 +14,9 @@ export function buildSong({ name, bpm, swing = 0, tracks: trackSpecs, parts: par
     return track;
   });
   const slugs = tracks.map(trackSlug);
+  // the song's builds and fills get their drum moves (see drum-moves.js and song-moves.js)
+  const moves = SONG_MOVES[name];
+  const { parts: partSpecs, song, fills: fillNames } = applyMoves({ parts: ownParts, song: ownSong, fill, tracks, moves, fourFloor: !moves?.breaks });
   const parts = Object.entries(partSpecs).map(([pname, spec], i) => {
     const len = spec.len ?? 16;
     // A line must fill the part a whole number of times, or it would drift against the bar.
@@ -48,7 +53,7 @@ export function buildSong({ name, bpm, swing = 0, tracks: trackSpecs, parts: par
     tracks,
     parts,
     fillPart: fill ? id[fill] : null,
-    fills: fill ? [id[fill]] : [],
+    fills: fillNames.map((n) => id[n]),
     scenes: [null, null, null, null],
     song: song.map(([n, repeat]) => ({ part: id[n], repeat })),
     master: { ...Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])), ...master },

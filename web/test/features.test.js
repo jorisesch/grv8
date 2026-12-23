@@ -145,10 +145,57 @@ test('a scene saved before solos were stored recalls with no solo', () => {
 test('several parts can be fills', () => {
   const p = demoProject();
   const other = p.parts[0].id;
+  const own = [...p.fills];
   assert.equal(toggleFill(p, other), true);
-  assert.equal(p.fills.length, 2);
-  assert.equal(toggleFill(p, p.fills[0]), false);
+  assert.equal(p.fills.length, own.length + 1);
+  for (const id of own) assert.equal(toggleFill(p, id), false);
   assert.equal(p.fillPart, other);
+});
+
+test('every built-in song has three drum fills of its own, and no two songs share one', () => {
+  const drums = new Set(['kick', 'clap', 'snare', 'hat', 'perc', 'tom', 'cym', 'smp', 'sweep']);
+  const seen = new Map();
+  for (const song of SONGS) {
+    const p = song.build();
+    if (p.infinity) continue; // generated on the spot
+    assert.equal(p.fills.length, 3, song.name);
+    for (const id of p.fills) {
+      const part = p.parts.find((x) => x.id === id);
+      assert.equal(part.length, 16, `${song.name} / ${part.name}`);
+      part.tracks.forEach((t, i) => assert.ok(!t.some(Boolean) || drums.has(p.tracks[i].machine), `${song.name} / ${part.name} has ${p.tracks[i].name} in it`));
+      assert.ok(part.tracks[0].filter(Boolean).length >= 3, `${song.name} / ${part.name} is not led by the kick`);
+      const sig = JSON.stringify(part.tracks.map((t) => t.map((x) => (x ? [x.note ?? 0, x.vel] : 0))));
+      assert.equal(seen.get(sig), undefined, `${song.name} / ${part.name} is the same as ${seen.get(sig)}`);
+      seen.set(sig, `${song.name} / ${part.name}`);
+    }
+  }
+});
+
+test('a song builds two different ways, and the chain uses both', async () => {
+  const { BUILD_MOVES, buildLine } = await import('../src/model/drum-moves.js');
+  const { SONG_MOVES } = await import('../src/model/song-moves.js');
+  // every move fits every build length
+  for (const [name, move] of Object.entries(BUILD_MOVES)) {
+    for (const n of [16, 32, 64]) for (const role of ['kick', 'snare', 'hat', 'perc']) {
+      if (move[role]) assert.equal(buildLine(move[role], n, move.end?.[role]).length, n, `${name} ${role} ${n}`);
+    }
+  }
+  const used = new Set();
+  for (const song of SONGS) {
+    const moves = SONG_MOVES[song.name];
+    if (!moves?.build) continue;
+    assert.notEqual(moves.build[0], moves.build[1], song.name);
+    moves.build.forEach((m) => used.add(m));
+    const p = song.build();
+    const first = p.parts.find((x) => /^(BUILD|LIFT|RISE)$/.test(x.name));
+    const second = p.parts.find((x) => x.name === `${first.name} 2`);
+    assert.ok(second, `${song.name} has no ${first.name} 2`);
+    assert.equal(second.length, first.length, song.name);
+    assert.notDeepEqual(second.tracks, first.tracks, song.name);
+    const inChain = (part) => p.song.filter((e) => e.part === part.id).length;
+    if (inChain(first) + inChain(second) > 1) assert.equal(inChain(second), 1, `${song.name}: the second build is not in the chain`);
+  }
+  assert.deepEqual([...used].sort(), Object.keys(BUILD_MOVES).sort(), 'a build move is not used by any song');
 });
 
 test('ORIGINAL brings a song\'s own sounds back after one or more kits', async () => {

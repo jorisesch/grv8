@@ -5,6 +5,8 @@ import { FX_PARAMS, MACHINES, MASTER_PARAMS, MIX_PARAMS } from './machines.js';
 import { makeLfo } from './lfo.js';
 import { parsePart } from './notation.js';
 import { registerProjectSynths } from './synthdef.js';
+import { applyMoves } from './drum-moves.js';
+import { SONG_MOVES } from './song-moves.js';
 
 export const PART_COLORS = ['#ff4f2e', '#ffb02e', '#e8e8e8', '#38d9a9', '#4dabf7', '#b197fc', '#f783ac', '#8ce99a'];
 
@@ -245,9 +247,16 @@ chat:  ..x. ..x. ..x. ..x.
 ohat:  .... .... .... ..x.`,
 };
 
+const DEMO_SONG = [['INTRO', 2], ['BUILD', 1], ['DROP', 4], ['BREAK', 2], ['BUILD', 1], ['DROP', 4], ['OUTRO', 2]];
+
 export function demoProject() {
   const tracks = defaultTracks();
-  const parts = Object.entries(DEMO).map(([name, text], i) => makePart(name, tracks, text, 16, PART_COLORS[i]));
+  // builds and fills get their drum moves, as in the other built-in songs (drum-moves.js)
+  const moved = applyMoves({
+    parts: Object.fromEntries(Object.entries(DEMO).map(([name, text]) => [name, { text }])),
+    song: DEMO_SONG, fill: 'FILL', tracks, moves: SONG_MOVES['FIRST LIGHT'],
+  });
+  const parts = Object.entries(moved.parts).map(([name, spec], i) => makePart(name, tracks, spec.text, 16, PART_COLORS[i % PART_COLORS.length]));
   const byName = Object.fromEntries(parts.map((p) => [p.name, p.id]));
   // The FILL sweep falls instead of rising.
   const fill = parts.find((p) => p.name === 'FILL');
@@ -262,11 +271,9 @@ export function demoProject() {
     tracks,
     parts,
     fillPart: byName.FILL,
-    fills: [byName.FILL],
+    fills: moved.fills.map((n) => byName[n]),
     scenes: [null, null, null, null],
-    song: [
-      ['INTRO', 2], ['BUILD', 1], ['DROP', 4], ['BREAK', 2], ['BUILD', 1], ['DROP', 4], ['OUTRO', 2],
-    ].map(([n, repeat]) => ({ part: byName[n], repeat })),
+    song: moved.song.map(([n, repeat]) => ({ part: byName[n], repeat })),
     master: Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])),
   };
 }
