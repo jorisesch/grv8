@@ -35,7 +35,7 @@ export function nextSongId(id, order = djOrder()) {
 export function trackRole(track) {
   const m = MACHINES[track.machine];
   if (track.machine === 'kick' || m?.role === 'kick') return 'kick';
-  if (m?.pitched && (track.machine === 'bass' || /bass|sub|reese/i.test(track.name))) return 'bass';
+  if (m?.pitched && (track.machine === 'bass' || m?.role === 'bass' || /bass|sub|reese/i.test(track.name))) return 'bass';
   if (m?.kind === 'drum' && track.machine !== 'smp') return 'drums';
   return 'music';
 }

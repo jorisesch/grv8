@@ -80,6 +80,32 @@ export const PRESETS = {
     ['GLASS BASS', { ratio: 3, index: 2, idecay: 0.3, feedback: 0, sub: 0.6, drive: 0.05, release: 0.2 }],
     ['ORGAN', { ratio: 2, index: 1.2, idecay: 1.5, feedback: 0.05, sub: 0.7, drive: 0.1, release: 0.06 }],
   ],
+  umbra: [
+    ['OBSIDIAN', { detune: 0.14, cutoff: 245, res: 0.42, envAmt: 0.63, drive: 0.71, sub: 0.48, attack: 0.002, release: 0.085 }],
+    ['CORONA', { detune: 0.62, cutoff: 1450, res: 0.28, envAmt: 0.52, drive: 0.36, sub: 0, attack: 0.008, release: 0.32 }],
+    ['PENUMBRA', { detune: 0.47, cutoff: 970, res: 0.19, envAmt: 0.17, drive: 0.21, sub: 0, attack: 0.48, release: 2.3 }],
+    ['ICE PICK', { detune: 0.31, cutoff: 510, res: 0.63, envAmt: 0.98, drive: 0.24, sub: 0, attack: 0.002, release: 0.12 }],
+  ],
+  umbrahs: [
+    ['SOLAR FLARE', { density: 1, detune: 0.58, cutoff: 1480, res: 0.24, drive: 0.32, motion: 0.55, attack: 0.006, release: 0.34 }],
+    ['HALO', { density: 0.68, detune: 0.29, cutoff: 810, res: 0.37, drive: 0.23, motion: 0.71, attack: 0.025, release: 0.62 }],
+    ['NEON', { density: 0.83, detune: 0.76, cutoff: 2600, res: 0.18, drive: 0.52, motion: 0.33, attack: 0.002, release: 0.17 }],
+  ],
+  umbrava: [
+    ['CARBON', { width: 0.51, sub: 0.55, cutoff: 262, res: 0.47, drive: 0.71, motion: 0.09, attack: 0.002, release: 0.09 }],
+    ['MAGNET', { width: 0.81, sub: 0.32, cutoff: 470, res: 0.61, drive: 0.46, motion: 0.21, attack: 0.004, release: 0.17 }],
+    ['DEEP END', { width: 0.25, sub: 0.78, cutoff: 175, res: 0.22, drive: 0.36, motion: 0.04, attack: 0.007, release: 0.24 }],
+  ],
+  umbrawt: [
+    ['NACRE', { pos: 0.55, scan: 0.81, cutoff: 1900, res: 0.22, drive: 0.24, motion: 0.79, attack: 0.38, release: 2.1 }],
+    ['MIRAGE', { pos: 0.39, scan: 0.52, cutoff: 980, res: 0.29, drive: 0.43, motion: 0.65, attack: 0.72, release: 2.8 }],
+    ['ION', { pos: 0.81, scan: 0.37, cutoff: 3300, res: 0.35, drive: 0.19, motion: 0.44, attack: 0.055, release: 0.89 }],
+  ],
+  umbragr: [
+    ['STARDUST', { size: 0.68, scatter: 0.44, cutoff: 2300, res: 0.24, drive: 0.32, motion: 0.68, attack: 0.31, release: 1.87 }],
+    ['FROST', { size: 0.28, scatter: 0.84, cutoff: 4300, res: 0.19, drive: 0.25, motion: 0.43, attack: 0.09, release: 0.74 }],
+    ['VEIL', { size: 0.91, scatter: 0.21, cutoff: 1150, res: 0.31, drive: 0.41, motion: 0.88, attack: 0.63, release: 2.6 }],
+  ],
   stab: [
     ['SUPERSAW', { detune: 0.45, cutoff: 2600, res: 0.2, envAmt: 0.3, fdecay: 0.2, attack: 0.003, release: 0.3 }],
     ['RAVE STAB', { detune: 0.25, cutoff: 3000, res: 0.2, envAmt: 0.4, fdecay: 0.2, attack: 0.003, release: 0.15 }],
@@ -196,6 +222,21 @@ export const KITS = [
     kick: k('kick', 'TIGHT DNB'), snare: k('snare', 'DNB CRACK'), clap: k('clap', 'TIGHT'), hat: k('hat', '808 TICK'),
     ohat: k('hat', 'SIZZLE'), perc: k('perc', 'ZAP'), tom: k('tom', 'HIGH'), cym: k('cym', 'BELL'),
     bass: k('fm', 'GROWL'), lead: k('wave', 'GLASS'), pad: k('wave', 'SWEEP PAD') } },
+  { id: 'umbra', name: 'UMBRA', detail: 'analogue bass, nine saws and scanning wavetables over 909 drums', sounds: {
+    kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
+    ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
+    bass: k('umbrava', 'CARBON'), lead: k('umbrahs', 'SOLAR FLARE', { revSend: 0.22, dlySend: 0.24 }),
+    pad: k('umbrawt', 'NACRE', { revSend: 0.42, dlySend: 0.09 }) } },
+  { id: 'umbra-gr', name: 'UMBRA GRAIN', detail: 'pulsing bass, soft saws and clouds of FM grains over 909 drums', sounds: {
+    kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
+    ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
+    bass: k('umbrava', 'MAGNET'), lead: k('umbrahs', 'HALO', { revSend: 0.22, dlySend: 0.24 }),
+    pad: k('umbragr', 'STARDUST', { revSend: 0.42, dlySend: 0.09 }) } },
+  { id: 'umbra-dark', name: 'UMBRA DARK', detail: 'driven sub bass, wide unison saws and drifting pads over 909 drums', sounds: {
+    kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
+    ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
+    bass: k('umbra', 'OBSIDIAN'), lead: k('umbra', 'CORONA', { revSend: 0.22, dlySend: 0.24 }),
+    pad: k('umbra', 'PENUMBRA', { revSend: 0.42, dlySend: 0.09 }) } },
 ];
 
 const FALLBACK = { clap: 'snare', snare: 'clap', tom: 'perc', perc: 'tom', cym: 'ohat', ohat: 'hat' };
@@ -207,7 +248,8 @@ export function roleOfTrack(track) {
   if (m === 'smp') return null; // a song's samples are its signature: kits leave them alone
   if (m === 'hat' || MACHINES[m]?.role === 'hat') return (track.params.decay ?? 0) > 0.12 ? 'ohat' : 'hat';
   if (m === 'stab' || m === 'pluck' || m === 'vox') return 'lead';
-  if (m === 'wave') return (track.params.attack ?? 0) > 0.2 ? 'pad' : 'lead';
+  if (m === 'umbra' && track.params.sub > 0.25) return 'bass';
+  if (m === 'wave' || m === 'umbra') return (track.params.attack ?? 0) > 0.2 ? 'pad' : 'lead';
   if (m === 'acid' || m === 'fm') return 'bass';
   if (m === 'sweep') return 'fx';
   return MACHINES[m]?.role ?? m; // kick, snare, clap, perc, tom, cym, bass, pad
