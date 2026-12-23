@@ -152,14 +152,15 @@ test('several parts can be fills', () => {
   assert.equal(p.fillPart, other);
 });
 
-test('every built-in song has three drum fills of its own, and no two songs share one', () => {
+test('every built-in song keeps its own fill and adds two drum fills that no other song has', () => {
   const drums = new Set(['kick', 'clap', 'snare', 'hat', 'perc', 'tom', 'cym', 'smp', 'sweep']);
   const seen = new Map();
   for (const song of SONGS) {
     const p = song.build();
     if (p.infinity) continue; // generated on the spot
     assert.equal(p.fills.length, 3, song.name);
-    for (const id of p.fills) {
+    assert.equal(p.fills[0], p.fillPart, song.name);
+    for (const id of p.fills.slice(1)) {
       const part = p.parts.find((x) => x.id === id);
       assert.equal(part.length, 16, `${song.name} / ${part.name}`);
       part.tracks.forEach((t, i) => assert.ok(!t.some(Boolean) || drums.has(p.tracks[i].machine), `${song.name} / ${part.name} has ${p.tracks[i].name} in it`));
@@ -171,8 +172,8 @@ test('every built-in song has three drum fills of its own, and no two songs shar
   }
 });
 
-test('a song builds two different ways, and the chain uses both', async () => {
-  const { BUILD_MOVES, buildLine } = await import('../src/model/drum-moves.js');
+test('a song keeps its own build and builds another way the second time', async () => {
+  const { BUILD_MOVES, buildLine, randomFill } = await import('../src/model/drum-moves.js');
   const { SONG_MOVES } = await import('../src/model/song-moves.js');
   // every move fits every build length
   for (const [name, move] of Object.entries(BUILD_MOVES)) {
@@ -180,12 +181,11 @@ test('a song builds two different ways, and the chain uses both', async () => {
       if (move[role]) assert.equal(buildLine(move[role], n, move.end?.[role]).length, n, `${name} ${role} ${n}`);
     }
   }
-  const used = new Set();
+  const used = new Set(['clapRamp']); // the builds the songs wrote themselves
   for (const song of SONGS) {
     const moves = SONG_MOVES[song.name];
     if (!moves?.build) continue;
-    assert.notEqual(moves.build[0], moves.build[1], song.name);
-    moves.build.forEach((m) => used.add(m));
+    used.add(moves.build);
     const p = song.build();
     const first = p.parts.find((x) => /^(BUILD|LIFT|RISE)$/.test(x.name));
     const second = p.parts.find((x) => x.name === `${first.name} 2`);
@@ -196,6 +196,11 @@ test('a song builds two different ways, and the chain uses both', async () => {
     if (inChain(first) + inChain(second) > 1) assert.equal(inChain(second), 1, `${song.name}: the second build is not in the chain`);
   }
   assert.deepEqual([...used].sort(), Object.keys(BUILD_MOVES).sort(), 'a build move is not used by any song');
+  // a new fill for any song: one bar of drums, or nothing when there is no kick
+  const p = SONGS[0].build();
+  const made = randomFill(p.tracks, p.parts[1].tracks[0], () => 0.5);
+  assert.match(made.text, /kick: /);
+  assert.equal(randomFill(p.tracks.filter((t) => t.machine !== 'kick'), null), null);
 });
 
 test('ORIGINAL brings a song\'s own sounds back after one or more kits', async () => {

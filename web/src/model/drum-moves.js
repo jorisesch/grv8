@@ -180,23 +180,20 @@ export function fillText(tracks, moveName, garnish, fourFloor = true) {
 /**
  * Adds a song's moves to its parts. `parts` is { NAME: { text, len, ... } }, `song` the chain
  * as [[name, repeat], ...], `fill` the name of its own fill part, `moves` its row of the table:
- * { build: [first, second], fills: [[move, garnish], [move, garnish]], fill: [move, garnish] }.
+ * { build: move, fills: [[move, garnish], [move, garnish]] }.
  * Returns { parts, song, fills } (new objects; fills is the list of fill part names).
  */
 export function applyMoves({ parts, song, fill, tracks, moves, fourFloor }) {
   if (!moves) return { parts, song, fills: fill ? [fill] : [] };
+  // what the song wrote itself stays as it is: its BUILD and its FILL are never replaced
   const out = {};
   let buildName = null;
   for (const [name, spec] of Object.entries(parts)) {
-    const isBuild = !buildName && moves.build && /^(BUILD|LIFT|RISE)$/.test(name);
-    if (isBuild) {
+    out[name] = spec;
+    if (!buildName && moves.build && /^(BUILD|LIFT|RISE)$/.test(name)) {
       buildName = name;
-      const n = spec.len ?? 16;
-      out[name] = { ...spec, text: buildText(spec.text, tracks, moves.build[0], n, fourFloor) };
-      out[`${name} 2`] = { ...spec, text: buildText(spec.text, tracks, moves.build[1], n, fourFloor) };
-    } else if (name === fill && moves.fill) {
-      out[name] = { text: fillText(tracks, moves.fill[0], moves.fill[1], fourFloor) };
-    } else out[name] = spec;
+      out[`${name} 2`] = { ...spec, text: buildText(spec.text, tracks, moves.build, spec.len ?? 16, fourFloor) };
+    }
   }
   const fills = fill ? [fill] : [];
   (moves.fills ?? []).forEach(([m, g], i) => {
@@ -208,4 +205,17 @@ export function applyMoves({ parts, song, fill, tracks, moves, fourFloor }) {
   let seen = 0;
   const chain = song.map(([name, repeat]) => (name === buildName && seen++ === 1 ? [`${name} 2`, repeat] : [name, repeat]));
   return { parts: out, song: chain, fills };
+}
+
+/**
+ * A new one-bar drum fill for any song, yours included: a kick move picked at random, with a bit
+ * of hats or percussion. `kickSteps` is the kick of the part that plays (to tell a broken beat).
+ * Returns { name, text }, or null when the song has no kick track.
+ */
+export function randomFill(tracks, kickSteps, rng = Math.random) {
+  if (drumRoles(tracks).kick < 0) return null;
+  const fourFloor = !kickSteps?.some(Boolean) || isFourFloor(kickSteps);
+  const names = Object.keys(fourFloor ? FILL_MOVES : BREAK_FILL_MOVES);
+  const name = names[Math.floor(rng() * names.length)];
+  return { name, text: fillText(tracks, name, Math.floor(rng() * GARNISH.length), fourFloor) };
 }
