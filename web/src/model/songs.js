@@ -13,6 +13,7 @@ import { IBIZA_SONGS } from './songs-ibiza.js';
 import { BEACH_SONGS } from './songs-beach.js';
 import { STEEL_SONGS } from './songs-steel.js';
 import { CLIFF_SONGS } from './songs-cliff.js';
+import { SUPERSAW_SONGS } from './songs-supersaw.js';
 import { INFINITY_NAME, UMBRA_NAME, buildInfinity, buildUmbra } from './songs-infinity.js';
 
 // ---------------------------------------------------------------- ACID RAIN
@@ -590,6 +591,7 @@ export const SONGS = [
   ...BEACH_SONGS,
   ...STEEL_SONGS,
   ...CLIFF_SONGS,
+  ...SUPERSAW_SONGS,
   // written afresh every time it plays; DJ mode keeps the selected channel playing (songs-infinity.js)
   { id: 'umbra', name: UMBRA_NAME, style: 'DARK MELODIC TECHNO · UMBRA II', build: () => buildUmbra() },
   { id: 'infinity', name: INFINITY_NAME, style: 'ENDLESS · MIXED STYLES', build: () => buildInfinity() },
@@ -620,7 +622,7 @@ export function songFromSearch(search) {
 export const ALBUMS = [
   { name: 'FESTIVAL', about: 'MAIN STAGE EDM', songs: ['first-light', 'skyline', 'stargate', 'pulse-code', 'slapback', 'paper-planes', 'hammerfall'] },
   { name: 'HOUSE', about: 'MELODIC, DEEP, PIANO', songs: ['glass-house', 'halogen', 'mirage', 'sunlit'] },
-  { name: 'TRANCE', about: 'UPLIFTING TO PSY', songs: ['aurora-line', 'strobe-garden', 'northern-light', 'high-tide', 'glass-arrow', 'red-shift'] },
+  { name: 'TRANCE', about: 'UPLIFTING TO PSY', songs: ['rooftops', 'aurora-line', 'strobe-garden', 'northern-light', 'high-tide', 'glass-arrow', 'red-shift'] },
   { name: 'TECHNO & ACID', about: 'HYPNOTIC, DUB, 303', songs: ['concrete', 'rust-belt', 'black-ice', 'deep-field', 'monolith', 'acid-rain', 'voltage'] },
   { name: 'BODY MUSIC', about: 'EBM · THE BELGIAN COMMANDOS IN MIND', songs: ['body-machine', 'iron-lung', 'cold-chain', 'zero-sector', 'sodium'] },
   { name: 'STEEL AGE', about: '90S HARD EBM · LATE BELGIAN COMMANDOS IN MIND · SAMPLED', songs: ['kill-switch', 'black-box', 'static-faith', 'hard-currency', 'last-rites'] },

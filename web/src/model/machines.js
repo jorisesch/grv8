@@ -161,6 +161,20 @@ export const MACHINES = {
   u2wt: umbraII('u2wt', 'WT2', 'pad', 'POS', 'SCAN'),
   u2gr: umbraII('u2gr', 'GR2', 'pad', 'SIZE', 'SPRD'),
   u2pls: umbraII('u2pls', 'PLS2', 'lead', 'SYNC', 'ENV'),
+  // layer places the second stack of saws: octave down, unison (0) or octave up.
+  ssaw: {
+    def: 'gb_ssaw', label: 'SSAW', kind: 'synth', pitched: true, role: 'lead',
+    params: [
+      p('detune', 'DTUN', 0, 1, 0.6),
+      p('layer', 'LAYR', -1, 1, 0.42),
+      p('cutoff', 'FREQ', 80, 16000, 7500, 'exp', 'Hz'),
+      p('res', 'RES', 0, 1, 0.1),
+      p('envAmt', 'ENV', 0, 1, 0.08),
+      p('fdecay', 'FDEC', 0.02, 3, 0.9, 'exp', 's'),
+      p('attack', 'ATK', 0.001, 3, 0.004, 'exp', 's'),
+      p('release', 'REL', 0.01, 5, 0.35, 'exp', 's'),
+    ],
+  },
   stab: {
     def: 'gb_stab', label: 'STAB', kind: 'synth', pitched: true,
     params: [
@@ -410,7 +424,7 @@ export function formatParam(spec, v) {
   if (spec.key === 'smp') return (SAMPLE_NAMES[Math.round(v)] ?? '?').toUpperCase();
   if (spec.key === 'cut' || spec.key === 'back') return v > 0.5 ? 'ON' : 'OFF';
   if (spec.key === 'tune' && spec.min < 0) return (v > 0 ? '+' : '') + v.toFixed(1);
-  if (spec.key === 'scan') return (v > 0 ? '+' : '') + Math.round(v * 100);
+  if (spec.key === 'scan' || spec.key === 'layer') return (v > 0 ? '+' : '') + Math.round(v * 100);
   if (spec.unit === 's') return v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + 's';
   if (spec.max <= 1.2 && spec.min >= -1) return Math.round(v * 100) + '';
   return v.toFixed(v < 10 ? 2 : 1);
