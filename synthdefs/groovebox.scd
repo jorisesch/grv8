@@ -45,6 +45,21 @@ var route = { |sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt|
 	Out.ar(key, sig * keyAmt);
 };
 
+// UMBRA FX. Saturate before the moving all-pass stages. Mix a short
+// modulated delay in parallel and keep the dry attack on both channels.
+var umbraFX = { |sig, motion, drive|
+	var lfo = SinOsc.kr([0.23, 0.31], [0, 1.57]);
+	var wet;
+	sig = (sig * (1 + (drive * 3))).tanh / (1 + (drive * 1.4));
+	wet = sig;
+	4.do({ |i|
+		var a = 0.68 + (lfo * 0.19) + (i * 0.032);
+		wet = FOS.ar(wet, a.neg, 1, a);
+	});
+	wet = wet + DelayL.ar(sig, 0.023, 0.015 + (lfo * 0.003));
+	sig + ((wet - sig) * motion * 0.32);
+};
+
 // ---------------------------------------------------------------- drums
 
 defs.add(SynthDef(\gb_kick, { |out=18, rev=20, dly=22, key=24, amp=0.8, pan=0, revSend=0, dlySend=0, keyAmt=1,
@@ -236,6 +251,111 @@ defs.add(SynthDef(\gb_bass, { |out=16, rev=20, dly=22, key=24, amp=0.6, pan=0, r
 	sig = (sig * (1 + (drive * 6))).tanh;
 	sig = LeakDC.ar(sig) * env * 0.7;
 	route.(sig, out, rev, dly, key, amp, pan, revSend, dlySend, keyAmt);
+}));
+
+// Umbra: anchored saw, two opposing detuned pairs and a centred octave sub.
+// The first filter shapes the attack into the saturator. The second rolls
+// off its harmonics, drifting independently on each side of the stereo field.
+defs.add(SynthDef(\gb_umbra, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.2, dlySend=0.2, keyAmt=0,
+	freq=220, sus=0.2, detune=0.46, cutoff=1600, res=0.3, envAmt=0.45, drive=0.35, sub=0, attack=0.005, release=0.27|
+	var env = EnvGen.ar(Env([0, 1, 1, 0], [attack, sus, release], [1, 0, -4]), doneAction: 2);
+	var sweep = EnvGen.kr(Env.perc(attack, 0.16 + (release * 0.45), 1, -4));
+	var drift = SinOsc.kr([0.19, 0.23], Rand(0, 6.28));
+	var spread = detune * (1 + (drift * 0.09)) * [-0.015, 0.015];
+	var centre = Saw.ar(freq) * 0.34;
+	var sides = Saw.ar(freq * (1 + spread)) + Saw.ar(freq * (1 - (spread * 0.37)));
+	var cf = cutoff * (1 + (sweep * envAmt * 8)) + (freq * 0.55);
+	var sig = RLPF.ar(centre + (sides * 0.23), cf.clip(60, 16000), 1 - (res * 0.85));
+	sig = (sig * (1 + (drive * 4))).tanh / (1 + (drive * 1.6));
+	sig = LPF.ar(sig, (cf * (1.65 + (drift * detune * 0.6))).clip(90, 17000));
+	sig = sig + (SinOsc.ar(freq * 0.5) * sub * 0.48);
+	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * env * amp;
+	Out.ar(out, sig);
+	Out.ar(rev, sig * revSend);
+	Out.ar(dly, sig * dlySend);
+}));
+
+// Nine saws. Fade in four pairs successively while keeping the centre stable.
+defs.add(SynthDef(\gb_umbrahs, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.2, dlySend=0.2, keyAmt=0,
+	freq=220, sus=0.2, density=1, detune=0.58, cutoff=1480, res=0.24, drive=0.32, motion=0.55, attack=0.006, release=0.34|
+	var env = EnvGen.ar(Env([0, 1, 1, 0], [attack, sus, release], [1, 0, -4]), doneAction: 2);
+	var sweep = EnvGen.kr(Env.perc(attack, 0.15 + (release * 0.38)));
+	var cf = (cutoff * (1 + (sweep * 3)) + (freq * 0.6)).clip(60, 16000);
+	var count = density * 4;
+	var sides = Mix.fill(4, { |i|
+		var offset = [-1, 1] * [0.0023, -0.0061, 0.011, -0.018][i] * detune;
+		Saw.ar(freq * (1 + offset)) * (count - i).clip(0, 1);
+	});
+	var sig = (Saw.ar(freq) + sides) * (0.54 / (count + 1).sqrt);
+	sig = RLPF.ar(sig, cf, 1 - (res * 0.84));
+	sig = umbraFX.(sig, motion, drive);
+	sig = LPF.ar(sig, (cf * 1.8).clip(90, 17500));
+	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * env * amp;
+	Out.ar(out, sig);
+	Out.ar(rev, sig * revSend);
+	Out.ar(dly, sig * dlySend);
+}));
+
+// Pulse width modulation, a detuned saw and a centred octave below.
+defs.add(SynthDef(\gb_umbrava, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.2, dlySend=0.2, keyAmt=0,
+	freq=220, sus=0.2, width=0.51, sub=0.55, cutoff=262, res=0.47, drive=0.71, motion=0.09, attack=0.002, release=0.09|
+	var env = EnvGen.ar(Env([0, 1, 1, 0], [attack, sus, release], [1, 0, -4]), doneAction: 2);
+	var sweep = EnvGen.kr(Env.perc(attack, 0.15 + (release * 0.38)));
+	var cf = (cutoff * (1 + (sweep * 3)) + (freq * 0.6)).clip(60, 16000);
+	var pwm = SinOsc.kr(0.63, [0, 0.45]) * width * 0.39 + 0.5;
+	var sig = Pulse.ar(freq, pwm) * 0.24 + (Saw.ar(freq * [0.998, 1.002]) * 0.29);
+	sig = LeakDC.ar(sig) + (SinOsc.ar(freq * 0.5) * sub * 0.43);
+	sig = RLPF.ar(sig, cf, 1 - (res * 0.84));
+	sig = umbraFX.(sig, motion, drive);
+	sig = LPF.ar(sig, (cf * 1.8).clip(90, 17500));
+	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * env * amp;
+	Out.ar(out, sig);
+	Out.ar(rev, sig * revSend);
+	Out.ar(dly, sig * dlySend);
+}));
+
+// Four periodic frames sharing phase-locked sine table lookups. Interpolate adjacent frames.
+defs.add(SynthDef(\gb_umbrawt, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.2, dlySend=0.2, keyAmt=0,
+	freq=220, sus=0.2, pos=0.55, scan=0.81, cutoff=1900, res=0.22, drive=0.24, motion=0.79, attack=0.38, release=2.1|
+	var env = EnvGen.ar(Env([0, 1, 1, 0], [attack, sus, release], [1, 0, -4]), doneAction: 2);
+	var sweep = EnvGen.kr(Env.perc(attack, 0.15 + (release * 0.38)));
+	var cf = (cutoff * (1 + (sweep * 3)) + (freq * 0.6)).clip(60, 16000);
+	var h = SinOsc.ar(freq * [1, 2, 3, 4, 5, 7]);
+	var frames = [
+		h[0],
+		(h[0] + (h[1] * 0.52) + (h[2] * 0.26)) * 0.82,
+		(h[0] + (h[2] * 0.6) + (h[4] * 0.37)) * 0.76,
+		(h[0] + (h[1] * 0.13) + (h[3] * 0.4) + (h[5] * 0.55)) * 0.72
+	];
+	var index = (pos + (SinOsc.kr([0.17, 0.21], [0, 0.9]) * scan * 0.5)).clip(0, 1);
+	var sig = index.collect({ |i| SelectX.ar(i * 3, frames) }) * 0.48;
+	sig = RLPF.ar(sig, cf, 1 - (res * 0.84));
+	sig = umbraFX.(sig, motion, drive);
+	sig = LPF.ar(sig, (cf * 1.8).clip(90, 17500));
+	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * env * amp;
+	Out.ar(out, sig);
+	Out.ar(rev, sig * revSend);
+	Out.ar(dly, sig * dlySend);
+}));
+
+// Overlapping Hann-windowed FM grains. Keep four grains active as duration changes.
+defs.add(SynthDef(\gb_umbragr, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.2, dlySend=0.2, keyAmt=0,
+	freq=220, sus=0.2, size=0.68, scatter=0.44, cutoff=2300, res=0.24, drive=0.32, motion=0.68, attack=0.31, release=1.87|
+	var env = EnvGen.ar(Env([0, 1, 1, 0], [attack, sus, release], [1, 0, -4]), doneAction: 2);
+	var sweep = EnvGen.kr(Env.perc(attack, 0.15 + (release * 0.38)));
+	var cf = (cutoff * (1 + (sweep * 3)) + (freq * 0.6)).clip(60, 16000);
+	var dur = 0.035 + (size * 0.18);
+	var trig = Impulse.ar(4 / dur);
+	var ratio = TRand.ar(-1, 1, trig) * scatter * 0.029 + 1;
+	var place = TRand.ar(-0.78, 0.78, trig) * scatter;
+	var sig = GrainFM.ar(2, trig, dur, freq * ratio, freq * 2, scatter * 1.6, place, -1, 16) * 0.36;
+	sig = RLPF.ar(sig, cf, 1 - (res * 0.84));
+	sig = umbraFX.(sig, motion, drive);
+	sig = LPF.ar(sig, (cf * 1.8).clip(90, 17500));
+	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * env * amp;
+	Out.ar(out, sig);
+	Out.ar(rev, sig * revSend);
+	Out.ar(dly, sig * dlySend);
 }));
 
 // Supersaw-ish stab / lead.

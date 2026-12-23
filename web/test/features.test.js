@@ -5,7 +5,7 @@ import { applyLfos, lfoValue, LFO_WAVES } from '../src/model/lfo.js';
 import { addTrack, captureScene, demoProject, recallScene, removeTrack, sceneIsOn, toggleFill, validateProject, MAX_TRACKS } from '../src/model/project.js';
 import { KITS, PRESETS, applyKit, kitFromProject, roleOfTrack } from '../src/model/presets.js';
 import { voiceMessages } from '../src/seq/sequencer.js';
-import { SONGS } from '../src/model/songs.js';
+import { SONGS, songFromSearch } from '../src/model/songs.js';
 
 const arg = (msg, key) => { const i = msg.indexOf(key, 5); return i < 0 ? undefined : msg[i + 1].v ?? msg[i + 1]; };
 
@@ -405,4 +405,26 @@ test('808 circuit drums keep their roles, so another kit can replace them again'
   assert.ok(p.tracks.some((t) => t.machine === 'bd8'), 'the kick became a BD8');
   applyKit(p, KITS.find((k) => k.id === '909'));
   assert.ok(!p.tracks.some((t) => /^(bd|sd|cp|hh|cy|cb|tm)8$/.test(t.machine)), 'the 909 kit replaced every 808 circuit drum');
+});
+
+test('UMBRA keeps bass, lead and pad distinct when changing kits', () => {
+  const project = SONGS.find((s) => s.id === 'first-light').build();
+  const roles = project.tracks.map(roleOfTrack);
+  applyKit(project, KITS.find((k) => k.id === 'umbra'));
+  const voices = project.tracks.filter((t) => t.machine.startsWith('umbra'));
+  assert.deepEqual(voices.map(roleOfTrack).sort(), ['bass', 'lead', 'pad']);
+  applyKit(project, KITS.find((k) => k.id === '909'));
+  assert.deepEqual(project.tracks.map(roleOfTrack), roles);
+});
+
+test('kit links change only the linked song and ignore unknown kits', () => {
+  const original = songFromSearch('?song=first-light');
+  for (const id of ['umbra', 'umbra-gr', 'umbra-dark']) {
+    const p = songFromSearch('?song=first-light&kit=' + id).build();
+    assert.equal(p.kit.name, KITS.find((k) => k.id === id).name);
+    assert.equal(p.tracks.filter((t) => t.machine.startsWith('umbra')).length, 3);
+  }
+  assert.equal(original.build().kit, undefined);
+  assert.equal(songFromSearch('?song=first-light&kit=missing'), original);
+  assert.equal(songFromSearch('?kit=umbra'), null);
 });

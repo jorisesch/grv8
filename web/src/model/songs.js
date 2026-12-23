@@ -2,6 +2,7 @@
 // Each song sets up its own 8 tracks (machines and sound settings), its
 // parts in live-code notation, and a chain.
 
+import { KITS, applyKit } from './presets.js';
 import { demoProject } from './project.js';
 import { bars, buildSong, hold } from './song-build.js';
 import { MORE_SONGS } from './songs-more.js';
@@ -595,9 +596,19 @@ export const SONGS = [
 
 /** A song link accepts a library title or its stable id, e.g. high%20pulpit or high-pulpit. */
 export function songFromSearch(search) {
-  const title = new URLSearchParams(search).get('song')?.trim().replace(/\s+/g, ' ').toLowerCase();
+  const query = new URLSearchParams(search);
+  const title = query.get('song')?.trim().replace(/\s+/g, ' ').toLowerCase();
   if (!title) return null;
-  return SONGS.find((song) => song.name.toLowerCase() === title || song.id === title) ?? null;
+  const song = SONGS.find((song) => song.name.toLowerCase() === title || song.id === title);
+  if (!song) return null;
+  const kitId = query.get('kit')?.trim().toLowerCase();
+  const kit = KITS.find((k) => k.id === kitId);
+  if (!kit) return song;
+  return { ...song, build() {
+    const project = song.build();
+    applyKit(project, kit);
+    return project;
+  } };
 }
 
 /**
