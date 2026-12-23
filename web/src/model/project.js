@@ -10,7 +10,7 @@ import { SONG_MOVES } from './song-moves.js';
 
 export const PART_COLORS = ['#ff4f2e', '#ffb02e', '#e8e8e8', '#38d9a9', '#4dabf7', '#b197fc', '#f783ac', '#8ce99a'];
 
-const BASE_NOTES = { umbrava: 33, umbra: 57, umbrahs: 57, umbrawt: 57, umbragr: 57, bass: 33, stab: 57, pad: 57, pluck: 69, acid: 33, fm: 33, wave: 57, smp: 60 };
+const BASE_NOTES = { u2va: 33, u2hs: 57, u2pls: 57, u2gr: 57, u2wt: 57, umbrava: 33, umbra: 57, umbrahs: 57, umbrawt: 57, umbragr: 57, bass: 33, stab: 57, pad: 57, pluck: 69, acid: 33, fm: 33, wave: 57, smp: 60 };
 
 export const MIN_TRACKS = 4;
 export const MAX_TRACKS = 16;

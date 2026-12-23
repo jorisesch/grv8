@@ -18,7 +18,7 @@ import {
   MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, TRACK_LENGTHS, addTrack, captureScene, clonePart, cloneStep, emptyProject, fillParts, lengthAt, lengthStop, makePart, recallScene, removeTrack, restoreTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
 import { SONGS, songAlbums } from '../model/songs.js';
-import { nextSongId } from '../model/dj.js';
+import { bindListening } from './listening.js';
 import { infinityContinues, infinityLabel, infinityNext } from '../model/songs-infinity.js';
 import { FORMS, buildForm, chainBars } from '../model/forms.js';
 import { randomFill } from '../model/drum-moves.js';
@@ -79,8 +79,8 @@ export class App {
     this.build();
     this.refreshMachines();
     this.bindSequencer();
-    // DJ mode is on from the start, with the chain playing, so PLAY runs the whole song and then
-    // mixes into the next one, forever. DJ (or J) turns it off.
+    this.listening = bindListening(this.seq, () => this.stop());
+    // Regular songs loop in place. DJ mixes only within a generated channel.
     this.djOn = this.project.song.length > 0;
     this.bindDj();
     if (this.djOn) this.seq.setSongMode(true, 0);
@@ -353,7 +353,7 @@ export class App {
     this.bindFill();
     this.songToggle = h('button.small.toggle', { on: { click: () => this.seq.setSongMode(!this.seq.songMode) }, title: 'Play the chain' }, 'SONG');
     this.songList = h('div.song-list');
-    this.djToggle = h('button.small.toggle', { on: { click: () => this.toggleDj() }, title: 'DJ mode (J): every song mixes into the next one, album after album, forever' }, 'DJ');
+    this.djToggle = h('button.small.toggle', { on: { click: () => this.toggleDj() }, title: 'DJ mode (J): mix episodes on the selected channel or loop the selected song' }, 'DJ');
     this.djLine = h('div.dj-line', { hidden: true });
     const side = h('aside.side',
       // no PARTS label: the part buttons below say what this is, and the actions then fit on one line
@@ -798,26 +798,21 @@ export class App {
 
   // ------------------------------------------------------------------ DJ mode
 
-  /**
-   * The song DJ mode plays next: INFINITY plays another episode of itself until six hours of it
-   * have played, every other song the next one in album order.
-   */
   nextDjSong() {
-    if (infinityContinues(this.project)) {
-      return { id: 'infinity', name: `INFINITY ${this.project.infinity.episode + 2}`, build: () => infinityNext(this.project) };
-    }
-    return SONGS.find((x) => x.id === nextSongId(this.currentSongId()));
+    const project = this.project;
+    if (!infinityContinues(project)) return null;
+    return {
+      name: `${project.name} ${project.infinity.episode + 2}`,
+      build: () => infinityNext(project),
+    };
   }
-
-  /** The built-in song the project is (by name), or null for the user's own. */
-  currentSongId() { return SONGS.find((x) => x.name === this.project.name)?.id ?? null; }
 
   toggleDj() {
     this.djOn = !this.djOn;
     if (this.djOn) {
       if (!this.seq.songMode) this.seq.setSongMode(true);
       const next = this.nextDjSong();
-      this.say(`DJ ON: AT THE END OF THE CHAIN THIS SONG MIXES INTO ${next.name}`, false, 4000);
+      this.say(next ? `DJ ON: NEXT ${next.name}` : 'DJ ON: LOOPING THIS SONG', false, 4000);
     } else {
       this.seq.cancelMix();
       this.say('DJ OFF');
@@ -849,7 +844,7 @@ export class App {
         this.renderAll();
         this.codeView.syncFromPart(true);
         const next = this.nextDjSong();
-        this.say(`NOW PLAYING ${b.infinity ? infinityLabel(b.infinity) : b.name}  ·  NEXT ${next.name}`, false, 4000);
+        this.say(`NOW PLAYING ${b.infinity ? infinityLabel(b.infinity) : b.name}  ·  ${next ? 'NEXT ' + next.name : 'LOOPING'}`, false, 4000);
       },
     };
   }
@@ -867,7 +862,7 @@ export class App {
       this.djLine.classList.add('mixing');
     } else {
       const next = this.nextDjSong();
-      this.djLine.textContent = `NEXT ${next.name}`;
+      this.djLine.textContent = next ? `NEXT ${next.name}` : 'LOOPING THIS SONG';
       this.djLine.classList.remove('mixing');
     }
   }

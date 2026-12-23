@@ -28,6 +28,8 @@ export class Midi {
       if (port.grv8Tapped === port.onmidimessage && port.onmidimessage) continue;
       const inner = port.onmidimessage;
       const tapped = (e) => {
+        // Channel messages from a connected controller, excluding system traffic.
+        if (inner && e.data[0] >= 0x80 && e.data[0] < 0xf0) this.app.listening?.input();
         // clock and active sensing come many times a second: not worth showing
         if (performance.now() < this.monitorUntil && e.data[0] !== 0xf8 && e.data[0] !== 0xfe) {
           const hex = [...e.data].slice(0, 8).map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');

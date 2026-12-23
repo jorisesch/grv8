@@ -13,7 +13,7 @@ import { IBIZA_SONGS } from './songs-ibiza.js';
 import { BEACH_SONGS } from './songs-beach.js';
 import { STEEL_SONGS } from './songs-steel.js';
 import { CLIFF_SONGS } from './songs-cliff.js';
-import { INFINITY_NAME, buildInfinity } from './songs-infinity.js';
+import { INFINITY_NAME, UMBRA_NAME, buildInfinity, buildUmbra } from './songs-infinity.js';
 
 // ---------------------------------------------------------------- ACID RAIN
 // Acid techno, 134 BPM, A minor. One resonant bass line; the parts open and
@@ -590,8 +590,9 @@ export const SONGS = [
   ...BEACH_SONGS,
   ...STEEL_SONGS,
   ...CLIFF_SONGS,
-  // written afresh every time it plays; DJ mode keeps it going for six hours (songs-infinity.js)
-  { id: 'infinity', name: INFINITY_NAME, style: 'ENDLESS · UP TO 6 HOURS', build: () => buildInfinity() },
+  // written afresh every time it plays; DJ mode keeps the selected channel playing (songs-infinity.js)
+  { id: 'umbra', name: UMBRA_NAME, style: 'DARK MELODIC TECHNO · UMBRA II', build: () => buildUmbra() },
+  { id: 'infinity', name: INFINITY_NAME, style: 'ENDLESS · MIXED STYLES', build: () => buildInfinity() },
 ];
 
 /** A song link accepts a library title or its stable id, e.g. high%20pulpit or high-pulpit. */
@@ -631,7 +632,7 @@ export const ALBUMS = [
   { name: 'CLIFF EDGE', about: 'MELODIC HOUSE & TECHNO · B2B ABOVE THE FJORD', songs: ['cliff-line', 'high-pulpit', 'fjord-glass', 'midnight-sun'] },
   { name: 'ST BARTHS', about: 'BEACH CLUB AT SUNSET', songs: ['salt-linen', 'sundowner', 'palm-shadow'] },
   { name: 'BASS & BREAKS', about: 'DRUM & BASS, GARAGE, DUBSTEP', songs: ['night-bus', 'afterburn', 'overpass', 'low-tide', 'kite-string', 'low-orbit'] },
-  { name: 'INFINITY', about: 'ONE ENDLESS GENERATED SET · UP TO 6 HOURS IN DJ MODE', songs: ['infinity'] },
+  { name: 'INFINITY', about: 'GENERATED SETS · FRESH EPISODES IN DJ MODE', songs: ['umbra', 'infinity'] },
 ];
 
 /** The albums with their songs looked up: [{ name, about, songs: [song] }]. */

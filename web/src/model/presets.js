@@ -106,6 +106,31 @@ export const PRESETS = {
     ['FROST', { size: 0.28, scatter: 0.84, cutoff: 4300, res: 0.19, drive: 0.25, motion: 0.43, attack: 0.09, release: 0.74 }],
     ['VEIL', { size: 0.91, scatter: 0.21, cutoff: 1150, res: 0.31, drive: 0.41, motion: 0.88, attack: 0.63, release: 2.6 }],
   ],
+  u2hs: [
+    ['ZENITH', { shape: 1, spread: 0.65, cutoff: 1340, res: 0.28, drive: 0.31, motion: 0.61, attack: 0.007, release: 0.37 }],
+    ['BLUE HOUR', { shape: 0.74, spread: 0.43, cutoff: 760, res: 0.37, drive: 0.28, motion: 0.67, attack: 0.025, release: 0.49 }],
+    ['NOVA', { shape: 0.9, spread: 0.72, cutoff: 2400, res: 0.19, drive: 0.33, motion: 0.34, attack: 0.003, release: 0.21 }],
+  ],
+  u2va: [
+    ['GRAPHITE', { shape: 0.46, spread: 0.21, cutoff: 372, res: 0.34, drive: 0.48, motion: 0.05, attack: 0.002, release: 0.085 }],
+    ['COIL', { shape: 0.71, spread: 0.36, cutoff: 290, res: 0.59, drive: 0.64, motion: 0.08, attack: 0.003, release: 0.13 }],
+    ['SLATE', { shape: 0.34, spread: 0.22, cutoff: 580, res: 0.42, drive: 0.38, motion: 0.11, attack: 0.002, release: 0.12 }],
+  ],
+  u2wt: [
+    ['OPAL', { shape: 0.44, spread: 0.87, cutoff: 1350, res: 0.19, drive: 0.25, motion: 0.77, attack: 0.33, release: 1.8 }],
+    ['PRISM', { shape: 0.73, spread: 0.63, cutoff: 2450, res: 0.34, drive: 0.21, motion: 0.66, attack: 0.18, release: 1.32 }],
+    ['FOG', { shape: 0.27, spread: 0.46, cutoff: 840, res: 0.21, drive: 0.19, motion: 0.78, attack: 0.65, release: 2.3 }],
+  ],
+  u2gr: [
+    ['AFTERGLOW', { shape: 0.72, spread: 0.62, cutoff: 2150, res: 0.17, drive: 0.29, motion: 0.71, attack: 0.26, release: 1.95 }],
+    ['RIME', { shape: 0.29, spread: 0.85, cutoff: 3350, res: 0.26, drive: 0.23, motion: 0.53, attack: 0.15, release: 1.28 }],
+    ['SMOKE', { shape: 0.85, spread: 0.44, cutoff: 1080, res: 0.18, drive: 0.22, motion: 0.8, attack: 0.45, release: 2.5 }],
+  ],
+  u2pls: [
+    ['RAZOR', { shape: 0.38, spread: 0.51, cutoff: 1130, res: 0.37, drive: 0.39, motion: 0.47, attack: 0.003, release: 0.22 }],
+    ['WIRE', { shape: 0.71, spread: 0.68, cutoff: 1920, res: 0.26, drive: 0.28, motion: 0.32, attack: 0.005, release: 0.16 }],
+    ['VELVET', { shape: 0.16, spread: 0.33, cutoff: 790, res: 0.41, drive: 0.24, motion: 0.72, attack: 0.035, release: 0.46 }],
+  ],
   stab: [
     ['SUPERSAW', { detune: 0.45, cutoff: 2600, res: 0.2, envAmt: 0.3, fdecay: 0.2, attack: 0.003, release: 0.3 }],
     ['RAVE STAB', { detune: 0.25, cutoff: 3000, res: 0.2, envAmt: 0.4, fdecay: 0.2, attack: 0.003, release: 0.15 }],
@@ -188,6 +213,11 @@ export const PRESETS = {
 // settings (roleOfTrack), so a kit fits any song whatever order its tracks are in.
 const k = (machine, preset, mix = {}) => ({ machine, params: Object.fromEntries([PRESETS[machine].find((x) => x[0] === preset)].map((x) => Object.entries(x[1])).flat()), mix });
 
+const umbraDrums = {
+    kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
+    ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
+};
+
 export const KITS = [
   // Every drum is a model of the TR-808 circuit (the BD8..TM8 machines).
   { id: '808', name: '808', detail: 'drums modelled on the 808 circuits: ringing kick, two-square cowbell, six-square hats; sub bass', sounds: {
@@ -237,6 +267,18 @@ export const KITS = [
     ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('umbra', 'OBSIDIAN'), lead: k('umbra', 'CORONA', { revSend: 0.22, dlySend: 0.24 }),
     pad: k('umbra', 'PENUMBRA', { revSend: 0.42, dlySend: 0.09 }) } },
+  { id: 'umbra-ii', name: 'UMBRA II', detail: 'wide saws, opal pad', sounds: {
+    ...umbraDrums,
+    bass: k('u2va', 'GRAPHITE'), lead: k('u2hs', 'ZENITH', { revSend: 0.2, dlySend: 0.21 }),
+    pad: k('u2wt', 'OPAL', { revSend: 0.36, dlySend: 0.08 }) } },
+  { id: 'umbra-ii-grain', name: 'UMBRA II GRAIN', detail: 'octave grains, PWM bass', sounds: {
+    ...umbraDrums,
+    bass: k('u2va', 'COIL'), lead: k('u2hs', 'BLUE HOUR', { revSend: 0.2, dlySend: 0.21 }),
+    pad: k('u2gr', 'AFTERGLOW', { revSend: 0.36, dlySend: 0.08 }) } },
+  { id: 'umbra-ii-sync', name: 'UMBRA II SYNC', detail: 'sync lead, glass pad', sounds: {
+    ...umbraDrums,
+    bass: k('u2va', 'SLATE'), lead: k('u2pls', 'RAZOR', { revSend: 0.2, dlySend: 0.21 }),
+    pad: k('u2wt', 'PRISM', { revSend: 0.36, dlySend: 0.08 }) } },
 ];
 
 const FALLBACK = { clap: 'snare', snare: 'clap', tom: 'perc', perc: 'tom', cym: 'ohat', ohat: 'hat' };

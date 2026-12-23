@@ -1,9 +1,9 @@
-// INFINITY: the last album, one song that never repeats. Each time it comes round it is written
+// INFINITY: the last album, two channels of generated music. Each time it comes round it is written
 // afresh from a seed (a house, techno, acid, EBM or melodic track, now and then on the 808, with a
 // lead voice, hook, key and form of its own), its hats, percussion, bass and lead evolve while
 // they play (G), and DJ mode mixes it into the next one. The
 // key moves round the circle of fifths and the tempo rises and falls slowly, so hours of it
-// still sound like one set. After six hours of music DJ mode moves on to the first album.
+// still sound like one set.
 //
 // Every episode is an ordinary project: it can be edited, saved or stopped like any song.
 
@@ -11,10 +11,11 @@ import { buildSong, hold } from './song-build.js';
 import { buildForm, chainBars, FORMS } from './forms.js';
 import { SCALES, seeded } from './gen.js';
 import { euclid } from './patterns.js';
+import { KITS, applyKit } from './presets.js';
 import { noteName } from './notation.js';
 
 export const INFINITY_NAME = 'INFINITY';
-export const INFINITY_SECONDS = 6 * 60 * 60;
+export const UMBRA_NAME = 'UMBRA';
 
 const MODES = { minor: 'MINOR', dorian: 'DORIAN', phryg: 'PHRYG' };
 // Progressions as scale degrees, one chord per bar.
@@ -292,15 +293,38 @@ function nextKey(rng, prev, seconds) {
   return { root, bpm };
 }
 
+// Build the voices by role before writing notes. A sync lead can play a
+// riff or an arpeggio, and a granular pad stays a pad through every mix.
+function umbraTracks(id) {
+  const { sounds } = KITS.find((kit) => kit.id === id);
+  const track = (name, role, amp, pan = 0, lfos) => {
+    const { machine, params, mix } = sounds[role];
+    return [name, machine, { amp, pan, ...mix }, params, lfos];
+  };
+  return [
+    track('KICK', 'kick', 0.92), track('CLAP', 'clap', 0.46),
+    track('C.HAT', 'hat', 0.24, 0.14), track('O.HAT', 'ohat', 0.22, -0.14),
+    track('PERC', 'perc', 0.24, -0.21), track('BASS', 'bass', 0.6),
+    track('LEAD', 'lead', 0.3, 0.06, [{ dest: 'cutoff', wave: 0, rate: 128, depth: 0.23 }]),
+    track('PAD', 'pad', 0.24, 0, [{ dest: 'shape', wave: 0, rate: 256, depth: 0.26 }]),
+  ];
+}
+
+export function buildUmbra(seed) {
+  return buildInfinity(seed, null, UMBRA_NAME);
+}
+
 /**
  * One episode of INFINITY. `prev` is the episode before (its project's `infinity` field), so the
  * set keeps a thread through it; without it the set starts. `seed` makes it repeatable.
  */
-export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev = null) {
+export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev = null, channel = prev?.channel ?? INFINITY_NAME) {
   const rng = seeded(seed);
   const episode = prev ? prev.episode + 1 : 0;
   const seconds = prev ? prev.seconds + prev.length : 0;
-  const flavor = prev && rng() < 0.5 ? prev.flavor : pick(rng, Object.keys(FLAVORS));
+  const umbra = channel === UMBRA_NAME;
+  const flavors = umbra ? ['melodic', 'techno', 'ebm'] : Object.keys(FLAVORS);
+  const flavor = umbra && !prev ? 'melodic' : prev && rng() < 0.5 ? prev.flavor : pick(rng, flavors);
   const { root, bpm } = nextKey(rng, prev, seconds);
   const mode = pick(rng, FLAVORS[flavor].modes);
   const scaleIdx = SCALES.findIndex(([name]) => name === MODES[mode]);
@@ -323,8 +347,10 @@ export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev =
   const leadStyle = chords ? 'stab' : style.lead === 'stab' ? 'hook' : style.lead;
   const lead = leadLine(rng, leadStyle, scale, leadBase - (leadStyle === 'acid' || leadStyle === 'riff' ? 12 : 0), prog);
   const lead2 = leadLine(rng, leadStyle, scale, leadBase - (leadStyle === 'acid' || leadStyle === 'riff' ? 12 : 0), prog);
-  const drums808 = flavor !== 'techno' && rng() < 0.25;
-  const kit = [...(drums808 ? KIT_808 : style.kit.slice(0, 5)), ...style.kit.slice(5, 6), LEADS[voice], style.kit[6]];
+  const palette = umbra && (!prev ? 'umbra-ii-grain'
+    : pick(rng, ['umbra-ii-grain', 'umbra-ii-sync', 'umbra-ii'].filter((id) => id !== prev.palette)));
+  const drums808 = !umbra && flavor !== 'techno' && rng() < 0.25;
+  const kit = umbra ? umbraTracks(palette) : [...(drums808 ? KIT_808 : style.kit.slice(0, 5)), ...style.kit.slice(5, 6), LEADS[voice], style.kit[6]];
   kit[0] = vary(rng, kit[0]);
   kit[6] = vary(rng, kit[6]);
   const pad = padLine(scale, leadBase - 24, prog);
@@ -332,7 +358,7 @@ export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev =
   const groove = [line('kick', kick), line('clap', `${drums.clap}   ${drums.clap}   ${drums.clap}   ${drums.clap.slice(0, -1)}o`), line('chat', drums.chat), line('ohat', drums.ohat), line('perc', perc)];
 
   const project = buildSong({
-    name: INFINITY_NAME,
+    name: channel,
     bpm,
     swing: FLAVORS[flavor].swing,
     tracks: kit,
@@ -373,22 +399,27 @@ export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev =
 
   const length = (chainBars(project, project.song) * 4 * 60) / bpm;
   project.infinity = { episode, seconds, length, seed, root, mode, bpm, flavor, voice, drums808 };
+  if (umbra) Object.assign(project.infinity, { channel, palette, voice: kit[6][1] });
   return project;
 }
 
 /** A short line about an episode: "INFINITY 3 · ACID · F MINOR · 126". */
 export function infinityLabel(info) {
   const key = noteName(info.root + 12).replace(/\d+$/, '').toUpperCase();
-  return `${INFINITY_NAME} ${info.episode + 1} · ${FLAVORS[info.flavor].label}${info.drums808 ? ' 808' : ''} · ${key} ${MODES[info.mode]} · ${info.bpm}`;
+  return `${info.channel ?? INFINITY_NAME} ${info.episode + 1} · ${FLAVORS[info.flavor].label}${info.drums808 ? ' 808' : ''} · ${key} ${MODES[info.mode]} · ${info.bpm}`;
 }
 
-/** True while INFINITY has another episode to play: it is INFINITY and six hours haven't played yet. */
+/** Renaming a generated project makes it an ordinary song. */
 export function infinityContinues(project) {
   const info = project?.infinity;
-  return !!info && project.name === INFINITY_NAME && info.seconds + info.length < INFINITY_SECONDS;
+  const channel = info?.channel ?? INFINITY_NAME;
+  return !!info && [INFINITY_NAME, UMBRA_NAME].includes(channel) && project.name === channel;
 }
 
-/** The episode after this project, or null once six hours of INFINITY have played (or it isn't INFINITY). */
 export function infinityNext(project, seed) {
-  return infinityContinues(project) ? buildInfinity(seed, project.infinity) : null;
+  if (!infinityContinues(project)) return null;
+  const next = buildInfinity(seed, project.infinity);
+  const kit = project.kit && KITS.find((k) => k.name === project.kit.name);
+  if (kit) applyKit(next, kit);
+  return next;
 }

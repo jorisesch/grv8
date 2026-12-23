@@ -631,3 +631,6 @@ html.phone .power-song + .power-sub::after { content: 'TAP TO PLAY'; }
   html.phone .track-row { gap: 3px; padding-left: 5px; }
   html.phone .tname { font-size: 10px; letter-spacing: 0.02em; }
 }
+
+dialog.listener { margin: auto; color: var(--text); }
+dialog.listener::backdrop { background: rgba(5,5,6,0.7); }

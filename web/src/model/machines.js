@@ -5,6 +5,22 @@
 
 const p = (key, label, min, max, def, curve = 'lin', unit = '') => ({ key, label, min, max, def, curve, unit });
 
+function umbraII(id, label, role, shape, spread) {
+  return {
+    def: 'gb_' + id, label, role, kind: 'synth', pitched: true,
+    params: [
+      p('shape', shape, 0, 1, 0.5),
+      p('spread', spread, 0, 1, 0.4),
+      p('cutoff', 'FREQ', 80, 12000, 1000, 'exp', 'Hz'),
+      p('res', 'RES', 0, 1, 0.3),
+      p('drive', 'DRV', 0, 1, 0.35),
+      p('motion', 'FX', 0, 1, 0.45),
+      p('attack', 'ATK', 0.001, 3, 0.005, 'exp', 's'),
+      p('release', 'REL', 0.01, 5, 0.3, 'exp', 's'),
+    ],
+  };
+}
+
 export const MACHINES = {
   kick: {
     def: 'gb_kick', label: 'KICK', kind: 'drum', key: true,
@@ -140,6 +156,11 @@ export const MACHINES = {
       p('release', 'REL', 0.01, 5, 1.87, 'exp', 's'),
     ],
   },
+  u2hs: umbraII('u2hs', 'HS2', 'lead', 'DENS', 'DTUN'),
+  u2va: umbraII('u2va', 'VA2', 'bass', 'PWM', 'DTUN'),
+  u2wt: umbraII('u2wt', 'WT2', 'pad', 'POS', 'SCAN'),
+  u2gr: umbraII('u2gr', 'GR2', 'pad', 'SIZE', 'SPRD'),
+  u2pls: umbraII('u2pls', 'PLS2', 'lead', 'SYNC', 'ENV'),
   stab: {
     def: 'gb_stab', label: 'STAB', kind: 'synth', pitched: true,
     params: [
