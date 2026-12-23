@@ -278,7 +278,7 @@ export const KITS = [
   { id: 'umbra-ii-sync', name: 'UMBRA II SYNC', detail: 'sync lead, glass pad', sounds: {
     ...umbraDrums,
     bass: k('u2va', 'SLATE'), lead: k('u2pls', 'RAZOR', { revSend: 0.2, dlySend: 0.21 }),
-    pad: k('u2wt', 'PRISM', { revSend: 0.36, dlySend: 0.08 }) } },
+    pad: k('u2wt', 'PRISM', { kitGain: 10 ** (-2 / 20), revSend: 0.36, dlySend: 0.08 }) } },
 ];
 
 const FALLBACK = { clap: 'snare', snare: 'clap', tom: 'perc', perc: 'tom', cym: 'ohat', ohat: 'hat' };
@@ -343,7 +343,7 @@ export function kitFromProject(project, name) {
   const sounds = {};
   for (const track of project.tracks) {
     const role = roleOfTrack(track);
-    if (role && role !== 'fx' && !sounds[role]) sounds[role] = { machine: track.machine, params: { ...track.params }, mix: {} };
+    if (role && role !== 'fx' && !sounds[role]) sounds[role] = { machine: track.machine, params: { ...track.params }, mix: track.mix.kitGain == null ? {} : { kitGain: track.mix.kitGain } };
   }
   return { id: `user:${name}`, name, detail: 'saved from a song', user: true, sounds };
 }

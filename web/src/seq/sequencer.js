@@ -39,10 +39,11 @@ export function voiceMessages(track, step, stepDur, ctx = {}) {
   const mix = { ...moved.mix, ...pick(locks, MIX_KEYS) };
   const params = { ...moved.params, ...pick(locks, m.params.map((p) => p.key)) };
   const val = (k, v) => (buses[k] != null && locks[k] == null ? `c${buses[k]}` : f(v));
+  const amp = mix.amp * (step.vel ?? 0.8) * (mix.kitGain ?? 1);
   const args = [
     'out', m.kind === 'drum' ? BUS.drums : BUS.music,
     'rev', BUS.rev, 'dly', BUS.dly, 'key', BUS.key, 'keyAmt', f(m.key ? 1 : 0),
-    'amp', f(mix.amp * (step.vel ?? 0.8)), 'pan', val('pan', Math.max(-1, Math.min(1, mix.pan))),
+    'amp', f(amp), 'pan', val('pan', Math.max(-1, Math.min(1, mix.pan))),
     'revSend', val('revSend', mix.revSend), 'dlySend', val('dlySend', mix.dlySend),
     ...Object.entries(params).flatMap(([k, v]) => [k, val(k, v)]),
   ];
@@ -55,7 +56,7 @@ export function voiceMessages(track, step, stepDur, ctx = {}) {
   const notes = step.notes?.length ? step.notes : [track.baseNote];
   const gain = notes.length > 1 ? 1 / Math.sqrt(notes.length) : 1;
   return notes.map((n) => ['/s_new', m.def, -1, 0, GROUP_VOICES, ...args,
-    'freq', f(midicps(n + Math.round(mix.transpose ?? 0))), 'amp', f(mix.amp * (step.vel ?? 0.8) * gain)]);
+    'freq', f(midicps(n + Math.round(mix.transpose ?? 0))), 'amp', f(amp * gain)]);
 }
 
 function pick(obj, keys) {

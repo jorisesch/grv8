@@ -480,3 +480,15 @@ test('kit links change only the linked song and ignore unknown kits', () => {
   assert.equal(songFromSearch('?song=first-light&kit=missing'), original);
   assert.equal(songFromSearch('?kit=umbra'), null);
 });
+
+test('Sync pad trim follows the kit without stacking or changing the fader', () => {
+  const p = songFromSearch('?song=first-light').build();
+  const pad = p.tracks.find((t) => roleOfTrack(t) === 'pad');
+  const level = pad.mix.amp;
+  const gain = () => arg(voiceMessages(pad, { notes: [60], vel: 1 }, 0.125)[0], 'amp');
+  for (const id of ['umbra-ii-sync', 'umbra-ii-sync', 'umbra-ii', 'umbra-ii-grain']) {
+    applyKit(p, KITS.find((k) => k.id === id));
+    assert.equal(pad.mix.amp, level);
+    assert.ok(Math.abs(gain() / level - (id === 'umbra-ii-sync' ? 10 ** (-2 / 20) : 1)) < 1e-6);
+  }
+});

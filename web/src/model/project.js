@@ -36,6 +36,7 @@ export function makeTrack(name, machine, mix = {}, params = {}) {
 /** Changes a track's machine, keeping its name, mix and mute. `params` overrides the machine's defaults. */
 export function setMachine(track, machine, params = {}) {
   const fresh = makeTrack(track.name, machine, track.mix, params);
+  delete track.mix.kitGain; // A kit trim belongs to the outgoing sound, not the fader.
   Object.assign(track, { machine, pitched: fresh.pitched, baseNote: fresh.baseNote, params: fresh.params });
   // An LFO aimed at a control the new machine does not have is switched off.
   for (const lfo of track.lfos ?? []) if (lfo.dest && !(lfo.dest in track.params) && !(lfo.dest in track.mix)) lfo.dest = null;
