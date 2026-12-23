@@ -291,11 +291,11 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
       <ul class="list">
         <li><b>Parts:</b> click a part to play it next. It switches at the end of the current one, so you always land on the beat.</li>
         <li><b>FILL</b> (or hold <kbd>F</kbd>) swaps in the fill part's steps while held, in time with the bar. A tap plays the fill to the end of the bar.</li>
-        <li><b>ROLL</b> (hold, or <kbd>G</kbd>) repeats the selected track in 32nd notes.</li>
+        <li><b>STUTTER</b> (hold, or <kbd>G</kbd>) loops the last sixteenth note of the whole mix. Release to return to the live groove.</li>
         <li><b>SONG</b> plays the chain below it. Click a chip's <b>×N</b> to change how often it repeats, <span class="key">+Add</span> appends the current part.</li>
       </ul>
     </div>
-    <figure><a class="zoom" href="img/side.jpg"><img class="shot" src="img/side.jpg" width="284" height="360" alt="The parts panel: INTRO, BUILD, DROP, BREAK, FILL and OUTRO, the FILL and ROLL buttons, and the song chain." loading="lazy"></a><figcaption>Parts, FILL and ROLL, and the song chain.</figcaption></figure>
+    <figure><a class="zoom" href="img/side.jpg"><img class="shot" src="img/side.jpg" width="284" height="360" alt="The parts panel: INTRO, BUILD, DROP, BREAK, FILL and OUTRO, the FILL and STUTTER buttons, and the song chain." loading="lazy"></a><figcaption>Parts, FILL and STUTTER, and the song chain.</figcaption></figure>
   </div>
 
   <h3>Fills</h3>
@@ -539,7 +539,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
       <tr><td>Knobs 1–8</td><td>The eight encoders of the page on screen, left to right. Shift turns them finely.</td></tr>
       <tr><td>Knob page ▲ ▼</td><td>Previous or next page: TRIG NOTE SRC MIX FX LFO GEN MST HOT.</td></tr>
       <tr><td>Scene ▶</td><td>FILL: tap plays the fill to the end of the bar, hold keeps it going.</td></tr>
-      <tr><td>Function</td><td>ROLL on the selected track while held.</td></tr>
+      <tr><td>Function</td><td>STUTTER loops the last sixteenth of the mix while held.</td></tr>
       <tr><td>Play, Stop, Record, Loop</td><td>Play, stop, REC, SONG on or off.</td></tr>
       <tr><td>Undo</td><td>Undo. Shift + Undo: redo.</td></tr>
       <tr><td>Pitch wheel</td><td>Hot FILTER: down closes a low pass, up opens a high pass, letting go turns it off.</td></tr>
@@ -562,7 +562,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
   <div class="grid-cards">
     <div class="card"><h4>Browser</h4><p>Open GRV-8 on its web page. In Safari, <b>Share › Add to Home Screen</b> installs it; after one visit it works offline.</p></div>
     <div class="card"><h4>iPad and Mac app</h4><p>A real app that needs no network, in landscape, with Launchkey support. It is built from the source with Xcode; see <code>ipad/</code> in the repository.</p></div>
-    <div class="card"><h4>Phone</h4><p>For playing only: parts, FILL and ROLL, the hot knobs, M, F and G per track, and the song chain. No editing and no scenes.</p></div>
+    <div class="card"><h4>Phone</h4><p>For playing only: parts, FILL and STUTTER, the hot knobs, M, F and G per track, and the song chain. No editing and no scenes.</p></div>
   </div>
   <p>Everything is touch-ready: tap step keys, drag encoders, hold a step to lock a value, double-tap an encoder to reset it. Songs are saved in the browser on each device; use <span class="key">Save</span> and <span class="key">Load</span> to move them between devices.</p>
 </section>
@@ -580,7 +580,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
     <div><span>Scroll the NOTE page</span><span><kbd>↑</kbd> <kbd>↓</kbd></span></div>
     <div><span>Grid ⇄ code</span><span><kbd>Tab</kbd></span></div>
     <div><span>Fill (hold)</span><span><kbd>F</kbd></span></div>
-    <div><span>Roll (hold)</span><span><kbd>G</kbd></span></div>
+    <div><span>Stutter (hold)</span><span><kbd>G</kbd></span></div>
     <div><span>DJ</span><span><kbd>J</kbd></span></div>
     <div><span>Clear selection</span><span><kbd>Esc</kbd></span></div>
     <div><span>Undo / redo</span><span><kbd>Ctrl Z</kbd> <kbd>Ctrl ⇧ Z</kbd></span></div>

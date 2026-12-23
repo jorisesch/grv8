@@ -249,6 +249,7 @@ select.machine {
   flex: 1; padding: 10px; border-radius: 3px; border: 1px solid #0008; font-weight: 800; letter-spacing: 0.3em;
   background: linear-gradient(180deg, var(--key-hi), var(--key)); color: var(--dim); box-shadow: 0 2px 0 #0009;
 }
+.fill.stutter { letter-spacing: 0.06em; touch-action: none; padding-inline: 4px; }
 .fill.on { color: #111; background: var(--accent); box-shadow: 0 0 14px rgba(255,79,46,0.5); }
 
 /* the chain sits on an even grid so the chips line up in columns */

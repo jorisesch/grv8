@@ -72,7 +72,7 @@ items = [
     (18, 'Keys', 'Play the selected track. Synths hold while the key is down; velocity counts.'),
     (16, 'Pitch wheel', 'Hot <b>FILTER</b>: down closes a low pass, up opens a high pass. Let go: off.'),
     (17, 'Mod wheel', 'Hot <b>RISE</b>, the build-up. Back to zero for the drop.'),
-    (12, 'Function', '<b>ROLL</b>: repeats the selected track while held.'),
+    (12, 'Function', '<b>STUTTER</b>: loops the last sixteenth of the mix while held.'),
   ]),
   ('TRANSPORT', [
     (14, '■ ▶ ● and loop', 'Stop and play. <b>●</b>: REC knob recording. <b>Loop</b>: SONG on / off.'),

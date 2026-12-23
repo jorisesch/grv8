@@ -83,8 +83,8 @@ export class Host {
   toggleArm(i) { if (i < this.trackCount) this.app.toggleArm(i); }
   fillDown() { this.app.fillOn(); }
   fillUp() { this.app.fillOff(); }
-  rollDown() { this.app.rollOn(); }
-  rollUp() { this.app.rollOff(); }
+  stutterDown() { this.app.stutterOn('midi'); }
+  stutterUp() { this.app.stutterOff('midi'); }
   cycleFill() { this.app.cycleFill(); }
 
   /** Steps through the pages (TRIG, SRC, ... HOT) by `d`. */

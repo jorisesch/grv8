@@ -59,6 +59,9 @@ export class BaseEngine extends EventTarget {
     // Offline renderers and sampler projects need their buffers before the first note.
     if (!deferSamples) await this.prepareSamples();
     this.sendRaw(encodeMessage('/g_freeAll', [0]));
+    // gb_master's stereo stutter history, reserved below the sample bank.
+    this.sendRaw(encodeMessage('/b_alloc', [199, 32768, 2]));
+    await this.sync();
     this.sendRaw(encodeMessage('/g_new', [GROUP_VOICES, 0, 0]));
     this.sendRaw(encodeMessage('/g_new', [GROUP_FX, 3, GROUP_VOICES]));
     this.sendRaw(encodeMessage('/s_new', ['gb_master', MASTER_NODE, 0, GROUP_FX,

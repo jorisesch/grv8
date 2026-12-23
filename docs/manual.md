@@ -34,7 +34,7 @@ Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move t
 
 ## Playing
 
-* **Space** play / stop · **1–0** select track · **Shift+number** mute · **Q W E R T Y** pages · **Tab** grid ⇄ code · **F** (hold) fill · **G** (hold) roll · **Ctrl+Z** undo
+* **Space** play / stop · **1–0** select track · **Shift+number** mute · **Q W E R T Y** pages · **Tab** grid ⇄ code · **F** (hold) fill · **G** (hold) stutter · **Ctrl+Z** undo
 * **Step keys**: click to toggle a trig. Hold (or right-click / shift-click) to select steps, then turn encoders to **lock** a parameter on just those steps. Double-click an encoder to remove its lock.
 * **TRIG** page: note, velocity, length, probability and retrig (2 to 8 hits inside the step) of the selected steps; part length, swing and tempo.
 * **NOTE** page (key N): the notes of the selected track across the whole screen, sixteen steps at a time. Each row is a note of the scale (SCALE and ROOT on the GEN page; ALL 12 for every semitone), so a drag stays in key; Shift moves octaves. In a chord only the note you drag moves; the NOTE knob moves the whole chord. Tap an empty spot to add a note; above or below a note that makes a chord. Tap a note to remove it. Hold a note to select its step for the knobs. For higher or lower notes, drag an empty spot or the note names, scroll, or press ↑ ↓; an arrow at the edge marks a note out of view. A drum track shows how hard each step hits.
@@ -52,7 +52,7 @@ Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move t
 * **INFINITY** and **UMBRA** generate fresh episodes with gradual tempo changes and related keys. INFINITY explores several styles. UMBRA opens with granular pads and rotates through three UMBRA II kits over synthesized 909 drums.
 * After an hour of playback without user input, GRV-8 asks “Are you still there?” Playback continues while the question is open. Yes resets the hour and No stops playback.
 * **Fills**: FILL PART ± marks the current part as a fill; a song can have several, and the button next to it picks which one FILL plays. Press **F** on a track to light it: with F lit on some tracks, FILL changes only those tracks and the rest carry on. With no F lit, FILL changes every track. Hold that button for a new drum fill, led by the kick: it is added to the song as one more fill part (FILL 4, FILL 5, ...) and nothing is replaced. Every built-in song keeps the fill and the build it was written with, and adds two drum fills (FILL 2, FILL 3) and a second build (BUILD 2, played the second time the chain builds); which moves a song gets is in [`web/src/model/song-moves.js`](../web/src/model/song-moves.js).
-* **ROLL** (hold) repeats the selected track in 32nd notes.
+* **STUTTER** (hold) loops the last sixteenth note of the whole mix. Release to return to the live groove.
 * **Tracks**: **+** adds a track (up to 16), **−** removes the selected one, NAME renames it. **SCENES** 1 to 4 remember which tracks are muted and which are soloed. Mute or solo some tracks with M and S, then tap an empty scene number to save that; tap a lit number to get it back, hold a number to overwrite it, and CLR then a number empties it. The line under the row says what each scene holds, and hovering a scene outlines the M and S buttons it would change.
 
 ## MIDI controllers
@@ -75,7 +75,7 @@ has no MIDI, so on an iPad or Mac without Chrome use the app.
 | Knobs 1 to 8 | The eight encoders of the page on screen, left to right. Shift turns them finely |
 | Knob page ▲ ▼ | Previous / next page: TRIG NOTE SRC MIX FX LFO GEN MST HOT |
 | Scene ▶ (right of the pads) | FILL: tap plays the fill to the end of the bar, hold keeps it going |
-| Function | ROLL on the selected track while held |
+| Function | STUTTER loops the last sixteenth of the mix while held |
 | Play, Stop, Record, Loop | Play, stop, REC, SONG on/off |
 | Undo | Undo. Shift + Undo: redo |
 | Pitch wheel | Hot FILTER: down closes a low pass, up opens a high pass, letting go turns it off |
@@ -165,7 +165,7 @@ them, and lists them under the code with **USE ON T#**.
 
 ## On a phone
 
-On a phone-sized screen (up to 600 px wide, or a phone held sideways) GRV-8 is for playing only: the parts (tap to switch), FILL and ROLL, the four hot knobs, a mute (M), fill (F) and evolve (G) button per track, and the song chain. The bar at the bottom has the name of the song (tap it for the song list), stop, play and the tempo; SONGS, KITS and LOAD are at the top.
+On a phone-sized screen (up to 600 px wide, or a phone held sideways) GRV-8 is for playing only: the parts (tap to switch), FILL and STUTTER, the four hot knobs, a mute (M), fill (F) and evolve (G) button per track, and the song chain. The bar at the bottom has the name of the song (tap it for the song list), stop, play and the tempo; SONGS, KITS and LOAD are at the top.
 
 There is no editing on a phone, and no scenes: the screen, the knob pages, the step keys, the code and SC views and the buttons that change a song are left to bigger screens. Messages appear as a strip above the bar. Tablets and desktops keep the full layout.
 

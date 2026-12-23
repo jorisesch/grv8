@@ -14,7 +14,7 @@
 //   knobs 1-8          the eight screen knobs of the page shown; Shift: fine
 //   knob page ▲ ▼      previous / next page (TRIG NOTE SRC MIX FX LFO GEN MST HOT)
 //   scene ▶ (by pads)  FILL: tap = to the end of the bar, hold = as long as held
-//   function           ROLL on the selected track while held
+//   function           STUTTER loops the last sixteenth of the mix while held
 //   play / stop        play / stop;  record: REC;  loop: SONG on/off
 //   undo               undo; Shift + undo: redo
 //   pitch wheel        hot FILTER (centre is off)
@@ -108,6 +108,7 @@ export class LaunchkeyMk4 {
   }
 
   close() {
+    this.host.stutterUp();
     this.host.allNotesOff();
     try { this.send(DAW(false)); } catch { /* unplugged */ }
     this.ports.input.onmidimessage = null;
@@ -260,7 +261,7 @@ export class LaunchkeyMk4 {
     if (cc === CC.shift) { this.shift = down; return; }
     // hold buttons act on press and release
     if (cc === CC.scene) { if (down) { h.wake(); h.fillDown(); } else h.fillUp(); return; }
-    if (cc === CC.func) { if (down) h.rollDown(); else h.rollUp(); return; }
+    if (cc === CC.func) { if (down) h.stutterDown(); else h.stutterUp(); return; }
     if (!down) return;
     h.wake();
     if (cc >= BTN && cc < BTN + 8) {

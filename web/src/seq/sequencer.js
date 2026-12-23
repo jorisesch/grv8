@@ -82,7 +82,6 @@ export class Sequencer extends EventTarget {
     this.nextTime = 0;
     this.pos = 0;          // steps since play, the LFO clock
     this.fillIndex = 0;    // which of the project's fill parts FILL plays
-    this.roll = null;      // { track } while ROLL is held
     this.rec = null;       // { track, values, until }: knob moves being recorded
     this.genHistory = new GenHistory(); // earlier versions of tracks that evolve (G)
     this.tied = [];        // per track: { note, until } of the last note, for slides
@@ -359,15 +358,13 @@ export class Sequencer extends EventTarget {
           }
         }
       }
-      let step = stepAt(src, ti, i);
+      const step = stepAt(src, ti, i);
       // Recording knob moves: the value is written into each trig the playhead passes.
       const rec = this.rec;
       if (rec && rec.track === ti && step && src === part && performance.now() < rec.until) {
         step.locks = { ...(step.locks ?? {}), ...rec.values };
         this.recorded = true;
       }
-      const rolling = this.roll?.track === ti;
-      if (rolling) step = { vel: 0.7, len: 1, ...(step ?? {}), prob: 1, retrig: Math.max(2, step?.retrig ?? 1) };
       if (!step || track.mute || (anySolo && !track.solo)) return;
       if ((step.prob ?? 1) < 1 && Math.random() > step.prob) return;
       // DJ mode: while mixing into the next song this track fades, hands over or morphs

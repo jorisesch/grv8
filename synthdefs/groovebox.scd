@@ -595,7 +595,7 @@ defs.add(SynthDef(\gb_smp, { |out=18, rev=20, dly=22, key=24, amp=0.6, pan=0, re
 defs.add(SynthDef(\gb_master, { |musicBus=16, drumBus=18, rev=20, dly=22, key=24,
 	volume=0.8, duck=0.6, duckRelease=0.18, revSize=0.7, revDamp=0.5, revMix=1,
 	dlyTime=0.375, dlyFb=0.45, dlyMix=1, lpf=20000, hpf=20,
-	hotFilter=0, hotEcho=0, hotWash=0, hotRise=0|
+	hotFilter=0, hotEcho=0, hotWash=0, hotRise=0, stutter=0, sliceTime=0.125|
 	// The four hot knobs. Lagged here so a turn is smooth however coarse the messages are.
 	var hf = hotFilter.lag(0.08), he = hotEcho.lag(0.08), hw = hotWash.lag(0.1), hr = hotRise.lag(0.08);
 	var lpAmt = ((hf.neg - 0.04) / 0.96).clip(0, 1), hpAmt = ((hf - 0.04) / 0.96).clip(0, 1);
@@ -608,6 +608,14 @@ defs.add(SynthDef(\gb_master, { |musicBus=16, drumBus=18, rev=20, dly=22, key=24
 	var dlyIn = In.ar(dly, 2);
 	var fb = LocalIn.ar(2);
 	var dry, delayed, wet, sig, room;
+	// Capture stereo audio before the limiter. Freeze the write head while
+	// held, reading only the slice behind it so the reserved frame is never heard.
+	var history = 199;
+	var head = Phasor.ar(0, 1 - stutter, 0, 32768);
+	var frames = (sliceTime * SampleRate.ir).round(1).clip(512, 32767);
+	var phase = Phasor.ar(K2A.ar(stutter), 1, 0, frames, 0);
+	var edge = phase.min(frames - phase) / (SampleRate.ir * 0.002);
+	var loop, blend = stutter.lag(0.008);
 	// RISE: the bass thins out while a band of noise climbs
 	dry = HPF.ar(music + drums, hr.linexp(0, 1, 20, 500));
 	dry = dry + (BPF.ar({ WhiteNoise.ar } ! 2, hr.linexp(0, 1, 400, 9000), 0.35) * hr.squared * 0.6);
@@ -623,6 +631,9 @@ defs.add(SynthDef(\gb_master, { |musicBus=16, drumBus=18, rev=20, dly=22, key=24
 	sig = XFade2.ar(sig, RLPF.ar(sig, lpAmt.linexp(0, 1, 18000, 150), lpAmt.linlin(0, 0.3, 1, 0.4)), (lpAmt * 16).clip(0, 1) * 2 - 1);
 	sig = XFade2.ar(sig, RHPF.ar(sig, hpAmt.linexp(0, 1, 30, 7000), hpAmt.linlin(0, 0.3, 1, 0.4)), (hpAmt * 16).clip(0, 1) * 2 - 1);
 	sig = HPF.ar(LPF.ar(sig, lpf.clip(200, 20000)), hpf.clip(20, 2000));
+	BufWr.ar(sig, history, head);
+	loop = BufRd.ar(2, history, (head + phase - frames).wrap(0, 32768), 1, 1);
+	sig = sig + (((loop * edge.clip(0, 1)) - sig) * blend);
 	sig = Limiter.ar(sig * volume, 0.95, 0.005);
 	Out.ar(0, sig);
 }));

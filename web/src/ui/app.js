@@ -349,7 +349,7 @@ export class App {
     this.partGrid = h('div.part-grid');
     this.followed = new Map(); // the item each list was last scrolled to, see follow()
     this.fillBtn = h('button.fill', { title: 'Hold (or key F) to play the fill part in place of the pattern; tap for a fill to the end of the bar. With F lit on some tracks, only those tracks switch.' }, 'FILL');
-    this.rollBtn = h('button.fill.roll', { title: 'Hold to roll the selected track in 32nd notes (G)' }, 'ROLL');
+    this.stutterBtn = h('button.fill.stutter', { title: 'Hold to loop the last sixteenth of the mix (G)', 'aria-pressed': 'false' }, 'STUTTER');
     this.fillPick = h('button.mini', { title: 'Which fill part FILL plays; click for the next one. Hold for a new drum fill: it is added to the song, the others stay' }, 'NO FILL');
     this.bindFillPick();
     this.bindFill();
@@ -368,7 +368,7 @@ export class App {
           h('button.mini', { on: { click: () => this.clearPart() }, title: 'Clear all steps of this part' }, 'CLR'),
           h('button.mini', { on: { click: () => this.deletePart() }, title: 'Delete this part' }, 'DEL'))),
       this.partGrid,
-      h('div.fill-row', this.fillBtn, this.rollBtn),
+      h('div.fill-row', this.fillBtn, this.stutterBtn),
       h('div.fill-row', this.fillPick,
         h('button.mini', { on: { click: () => this.setFillPart() }, title: 'Mark or unmark the current part as a fill; a song can have several' }, 'FILL PART ±')),
       h('div.panel-title', 'SONG', h('div.title-actions', this.djToggle, this.songToggle,
@@ -1700,13 +1700,35 @@ export class App {
     this.fillBtn.addEventListener('pointerleave', off);
     this.fillOn = on;
     this.fillOff = off;
-    const rollOn = () => { this.seq.roll = { track: this.track }; this.rollBtn.classList.add('on'); };
-    const rollOff = () => { this.seq.roll = null; this.rollBtn.classList.remove('on'); };
-    this.rollBtn.addEventListener('pointerdown', rollOn);
-    this.rollBtn.addEventListener('pointerup', rollOff);
-    this.rollBtn.addEventListener('pointerleave', rollOff);
-    this.rollOn = rollOn;
-    this.rollOff = rollOff;
+    const button = this.stutterBtn;
+    const held = new Set();
+    const update = () => {
+      const on = held.size > 0;
+      if (on === button.classList.contains('on')) return;
+      this.store.engine?.setMaster(on ? { stutter: 1, sliceTime: stepDuration(this.seq.tempo()) } : { stutter: 0 });
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-pressed', String(on));
+    };
+    this.stutterOn = (source) => {
+      if (!this.seq.playing) return;
+      held.add(source);
+      update();
+    };
+    this.stutterOff = (source) => {
+      held.delete(source);
+      update();
+    };
+    const reset = () => { held.clear(); update(); };
+    button.addEventListener('pointerdown', (event) => {
+      button.setPointerCapture(event.pointerId);
+      this.stutterOn(event.pointerId);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      button.addEventListener(type, (event) => this.stutterOff(event.pointerId));
+    }
+    window.addEventListener('blur', reset);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+    this.seq.addEventListener('transport', () => { if (!this.seq.playing) reset(); });
   }
 
   addToSong() {
@@ -1933,7 +1955,7 @@ export class App {
       if (e.key === 'Tab') { e.preventDefault(); this.setView(this.view === 'grid' ? 'code' : 'grid'); return; }
       if (e.key === 'Escape') { this.clearSelection(); return; }
       if (e.key.toLowerCase() === 'f' && !e.repeat) { this.fillOn(); return; }
-      if (e.key.toLowerCase() === 'g' && !e.repeat) { this.rollOn(); return; }
+      if (e.key.toLowerCase() === 'g' && !e.repeat) { this.stutterOn('keyboard'); return; }
       if (e.key.toLowerCase() === 'j' && !e.repeat) { this.toggleDj(); return; }
       const n = parseInt(e.code.replace('Digit', ''), 10) || 10;
       if (e.code.startsWith('Digit') && n <= this.project.tracks.length) {
@@ -1956,7 +1978,7 @@ export class App {
     });
     window.addEventListener('keyup', (e) => {
       if (e.key.toLowerCase() === 'f') this.fillOff();
-      if (e.key.toLowerCase() === 'g') this.rollOff();
+      if (e.key.toLowerCase() === 'g') this.stutterOff('keyboard');
       if (e.code === 'Space' && !e.target.closest?.('textarea, input')) e.preventDefault();
     });
     // Buttons give focus back after a click, so space/enter never re-press them.

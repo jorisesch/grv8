@@ -48,7 +48,7 @@ function rig(names = ['Launchkey MK4 49 MIDI', 'Launchkey MK4 49 DAW']) {
     masterVolume: () => 0.6,
     wake() {}, allNotesOff() {},
     ...Object.fromEntries(['cuePart', 'toggleMute', 'toggleSolo', 'selectTrack', 'toggleArm', 'turnKnob', 'releaseKnob', 'setTrackLevel',
-      'setMasterVolume', 'noteOn', 'noteOff', 'setHot', 'play', 'stop', 'fillDown', 'fillUp', 'movePage', 'undo', 'redo'].map((n) => [n, log(n)])),
+      'setMasterVolume', 'noteOn', 'noteOff', 'setHot', 'play', 'stop', 'fillDown', 'fillUp', 'stutterDown', 'stutterUp', 'movePage', 'undo', 'redo'].map((n) => [n, log(n)])),
   };
   const ports = LaunchkeyMk4.find(access);
   const d = new LaunchkeyMk4(host, ports, { sysex: true, pickup: new Pickup() });
@@ -167,4 +167,14 @@ test('the MIDI monitor shows what comes in and still hands it to the driver', as
   input.onmidimessage({ data: Uint8Array.from([0xb0, 0x73, 0x7f]) });
   assert.deepEqual(got, [[0xb0, 0x73, 0x7f]]);
   assert.match(said.at(-1), /DAW Out: B0 73 7F/);
+});
+
+test('Launchkey Function holds stutter and releases it on disconnect', () => {
+  const { d, daw, calls } = rig();
+  daw(0xb0, 0x69, 127);
+  daw(0xb0, 0x69, 0);
+  daw(0xb0, 0x69, 127);
+  d.close();
+  assert.deepEqual(calls.filter(([name]) => name.startsWith('stutter')).map(([name]) => name),
+    ['stutterDown', 'stutterUp', 'stutterDown', 'stutterUp']);
 });
