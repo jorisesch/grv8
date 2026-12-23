@@ -21,7 +21,9 @@ let defCache = null;
 /** Fetches the compiled SynthDefs once (synthdefs.json, packed from public/synthdefs/ at build). */
 export async function fetchSynthDefs() {
   defCache ??= (async () => {
-    const res = await fetch(new URL('synthdefs.json', document.baseURI));
+    // Share the exact versioned preload URL. Headless renderers have no page.
+    const bank = document.getElementById?.('synth-bank')?.href ?? 'synthdefs.json';
+    const res = await fetch(new URL(bank, document.baseURI));
     if (!res.ok) throw new Error('could not load the SynthDefs');
     const packed = await res.json();
     return SYNTHDEF_NAMES.map((name) => {
