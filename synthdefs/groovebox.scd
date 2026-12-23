@@ -332,7 +332,7 @@ defs.add(SynthDef(\gb_umbrawt, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0
 	sig = RLPF.ar(sig, cf, 1 - (res * 0.84));
 	sig = umbraFX.(sig, motion, drive);
 	sig = LPF.ar(sig, (cf * 1.8).clip(90, 17500));
-	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * env * amp;
+	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * env * amp * (-10.3).dbamp;
 	Out.ar(out, sig);
 	Out.ar(rev, sig * revSend);
 	Out.ar(dly, sig * dlySend);
