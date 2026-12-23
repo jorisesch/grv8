@@ -21,6 +21,7 @@ import { SONGS, songAlbums } from '../model/songs.js';
 import { nextSongId } from '../model/dj.js';
 import { infinityContinues, infinityLabel, infinityNext } from '../model/songs-infinity.js';
 import { FORMS, buildForm, chainBars } from '../model/forms.js';
+import { randomFill } from '../model/drum-moves.js';
 import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
 import { songKey } from '../model/key.js';
 import { ROOTS, SCALES, HISTORY, floorNote, genDefaults, genOf, generate, rootOf, settle, withKey } from '../model/gen.js';
@@ -347,7 +348,8 @@ export class App {
     this.followed = new Map(); // the item each list was last scrolled to, see follow()
     this.fillBtn = h('button.fill', { title: 'Hold (or key F) to play the fill part in place of the pattern; tap for a fill to the end of the bar. With F lit on some tracks, only those tracks switch.' }, 'FILL');
     this.rollBtn = h('button.fill.roll', { title: 'Hold to roll the selected track in 32nd notes (G)' }, 'ROLL');
-    this.fillPick = h('button.mini', { on: { click: () => this.cycleFill() }, title: 'Which fill part FILL plays; click for the next one' }, 'NO FILL');
+    this.fillPick = h('button.mini', { title: 'Which fill part FILL plays; click for the next one. Hold for a new drum fill: it is added to the song, the others stay' }, 'NO FILL');
+    this.bindFillPick();
     this.bindFill();
     this.songToggle = h('button.small.toggle', { on: { click: () => this.seq.setSongMode(!this.seq.songMode) }, title: 'Play the chain' }, 'SONG');
     this.songList = h('div.song-list');
@@ -1568,6 +1570,38 @@ export class App {
     if (!n) { this.say('MARK A PART WITH FILL PART ± FIRST', true); return; }
     this.seq.fillIndex = (this.seq.fillIndex + 1) % n;
     this.renderParts();
+  }
+
+  /** The fill picker: a click steps to the next fill, a hold adds a new drum fill to the song. */
+  bindFillPick() {
+    let timer = null;
+    let held = false;
+    const clear = () => { clearTimeout(timer); timer = null; };
+    this.fillPick.addEventListener('pointerdown', () => {
+      held = false;
+      clear();
+      timer = setTimeout(() => { held = true; this.newFill(); }, 500);
+    });
+    this.fillPick.addEventListener('pointerup', clear);
+    this.fillPick.addEventListener('pointerleave', clear);
+    this.fillPick.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.fillPick.addEventListener('click', () => { if (!held) this.cycleFill(); held = false; });
+  }
+
+  /** Adds a new one-bar drum fill to the song and makes it the one FILL plays. Nothing is replaced. */
+  newFill() {
+    const { tracks, parts } = this.project;
+    const kick = tracks.findIndex((t) => t.machine === 'kick');
+    const now = parts.find((p) => p.id === this.seq.partId);
+    const made = randomFill(tracks, kick < 0 ? null : now?.tracks[kick]);
+    if (!made) { this.say('A NEW FILL NEEDS A KICK TRACK', true); return; }
+    let n = 2;
+    while (parts.some((p) => p.name === `FILL ${n}`)) n++;
+    const part = makePart(`FILL ${n}`, tracks, made.text, 16, PART_COLORS[parts.length % PART_COLORS.length]);
+    this.store.edit('parts', (p) => { p.parts.push(part); toggleFill(p, part.id); });
+    this.seq.fillIndex = this.project.fills.indexOf(part.id);
+    this.renderParts();
+    this.say(`NEW FILL: ${part.name} (CTRL+Z TO UNDO)`);
   }
 
   bindFill() {
