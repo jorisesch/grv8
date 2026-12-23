@@ -315,6 +315,8 @@ export function validateProject(p) {
   // Older projects: no insert effects, LFOs, scenes or list of fills yet.
   for (const t of p.tracks) {
     t.mix = { ...mixDefaults(), ...t.mix };
+    // MIDI out: the channel (1 to 16) of an external synth this track plays on
+    if (t.midi && !(Number.isInteger(t.midi.ch) && t.midi.ch >= 1 && t.midi.ch <= 16)) delete t.midi;
     t.lfos = [0, 1].map((i) => ({ ...makeLfo(), ...(t.lfos?.[i] ?? {}) }));
   }
   for (const part of p.parts) {

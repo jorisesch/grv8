@@ -136,7 +136,7 @@ test('the native bridge looks like Web MIDI to the drivers', async () => {
   listeners.message({ id: '1', data: [0x90, 0x60, 100] });
   access.outputs.get('2').send([0x9f, 0x0c, 0x7f]);
   assert.deepEqual(got, [[0x90, 0x60, 100]]);
-  assert.deepEqual(sent, [{ id: '2', data: [0x9f, 0x0c, 0x7f] }]);
+  assert.deepEqual(sent, [{ id: '2', data: [0x9f, 0x0c, 0x7f], at: 0 }]);
   let changed = false;
   access.onstatechange = () => { changed = true; };
   ports = { inputs: [], outputs: [] };

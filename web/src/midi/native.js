@@ -1,7 +1,8 @@
 // Web MIDI look-alike on top of the native MidiBridge plugin (ipad/ios/App/App/MidiBridge.swift),
 // for the Mac and iPad apps, whose web view has no Web MIDI.
 //
-// The plugin: list() -> { inputs: [{ id, name }], outputs: [{ id, name }] }; send({ id, data });
+// The plugin: list() -> { inputs: [{ id, name }], outputs: [{ id, name }] }; send({ id, data, at })
+// (at: wall clock ms to play it at, 0 for now);
 // events "message" { id, data: number[] } and "devices" (something was plugged in or out).
 
 class NativeInput {
@@ -10,7 +11,11 @@ class NativeInput {
 
 class NativeOutput {
   constructor(plugin, id, name) { this.plugin = plugin; this.id = id; this.name = name; this.type = 'output'; }
-  send(data) { this.plugin.send({ id: this.id, data: Array.from(data) }); }
+  /** timestamp is performance.now() time, as in Web MIDI. */
+  send(data, timestamp = 0) {
+    const wait = timestamp - performance.now();
+    this.plugin.send({ id: this.id, data: Array.from(data), at: wait > 0 ? Date.now() + wait : 0 })?.catch?.(() => {}); // unplugged meanwhile
+  }
 }
 
 export async function nativeMidiAccess(plugin) {

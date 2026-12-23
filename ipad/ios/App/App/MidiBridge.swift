@@ -6,7 +6,7 @@ import CoreMIDI
 /// through CoreMIDI. The web side (web/src/midi/native.js) wraps it to look like Web MIDI.
 ///
 ///   list() -> { inputs: [{ id, name }], outputs: [{ id, name }] }
-///   send({ id, data: [bytes] })
+///   send({ id, data: [bytes], at }) (at: wall clock ms to play it at, 0 or left out for now)
 ///   events: "message" { id, data: [bytes] } (one complete MIDI message each), "devices"
 @objc(MidiBridgePlugin)
 public class MidiBridgePlugin: CAPPlugin, CAPBridgedPlugin {
@@ -107,6 +107,15 @@ public class MidiBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["inputs": ins, "outputs": outs])
     }
 
+    /// CoreMIDI plays a message at a host time, so notes sent a little ahead land exactly in time.
+    private static func hostTime(atWallClock ms: Double) -> MIDITimeStamp {
+        let wait = ms / 1000 - Date().timeIntervalSince1970
+        guard ms > 0, wait > 0, wait < 10 else { return 0 }
+        var base = mach_timebase_info_data_t()
+        mach_timebase_info(&base)
+        return mach_absolute_time() + UInt64(wait * 1_000_000_000 * Double(base.denom) / Double(base.numer))
+    }
+
     @objc func send(_ call: CAPPluginCall) {
         guard let id = call.getString("id"), let raw = call.getArray("data") else {
             call.reject("send needs id and data")
@@ -119,13 +128,14 @@ public class MidiBridgePlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("no such MIDI output")
             return
         }
+        let time = Self.hostTime(atWallClock: call.getDouble("at") ?? 0)
         let bytes = raw.compactMap { ($0 as? NSNumber)?.uint8Value }
         let size = bytes.count + 64
         let buffer = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 8)
         defer { buffer.deallocate() }
         let list = buffer.bindMemory(to: MIDIPacketList.self, capacity: 1)
         var packet = MIDIPacketListInit(list)
-        packet = MIDIPacketListAdd(list, size, packet, 0, bytes.count, bytes)
+        packet = MIDIPacketListAdd(list, size, packet, time, bytes.count, bytes)
         MIDISend(outPort, dest, list)
         call.resolve()
     }

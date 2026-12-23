@@ -227,7 +227,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <li>Works offline</li>
     <li>63 built-in songs</li>
     <li>Up to 16 tracks</li>
-    <li>MIDI: Launchkey MK4</li>
+    <li>MIDI: Launchkey MK4 in, any synth out</li>
   </ul>
 </header>
 
@@ -549,6 +549,10 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
   </table></div>
   <p><b>Faders pick up.</b> A fader does nothing until it reaches the value it controls, so loading a song never makes the sound jump. The keyboard's screen says which way to move it. Knobs turn the value from wherever it is.</p>
   <p><a href="GRV-8-Launchkey-manual.pdf">Printable one-page Launchkey card (PDF)</a></p>
+  <h3>MIDI out</h3>
+  <p>Any track can play an external synth. Select the track, choose <b>MIDI OUT…</b> at the bottom of the machine menu and pick a channel. OUTPUT in the same list picks the synth, and TIMING pulls a late one forward (a negative number of ms). Picking a machine brings the built-in sound back.</p>
+  <p>The synth gets the notes, LEVL and PAN (CC 7 and 10), and start, clock and stop. Drum tracks send General MIDI notes. While the synth is unplugged the track plays its built-in sound.</p>
+  <p>For a synth app on the same Mac, open Audio MIDI Setup, choose <b>Window › Show MIDI Studio</b>, double-click <b>IAC Driver</b> and tick “Device is online”. It then shows up as an output.</p>
 </section>
 
 <!-- ============================================================ -->

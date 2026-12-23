@@ -32,6 +32,7 @@ import { b64 } from '../model/synthdef.js';
 import { WasmEngine } from '../engine/wasm.js';
 import { installUnlock, unlockAudio } from '../engine/unlock.js';
 import { Midi } from '../midi/midi.js';
+import { TRIM_MS } from '../midi/out.js';
 
 const LOCK_MS = 10000; // how long the view stays put after a page pick or an edit while playing
 const HOT_TRAVEL = 180; // pixels of drag from end to end: hot knobs are for playing, so they stay quick
@@ -77,6 +78,7 @@ export class App {
     this.message = null;
     this.powered = false;
     this.midi = new Midi(this);
+    this.seq.midiOut = this.midi.out;
     this.build();
     this.refreshMachines();
     this.bindSequencer();
@@ -319,8 +321,7 @@ export class App {
       on: { click: () => this.setView(v) },
       title: { grid: 'Step grid (tab)', code: 'Live-code the part (tab)', synth: 'Write SynthDefs in SuperCollider' }[v],
     }, v === 'synth' ? 'SC' : v.toUpperCase())]));
-    this.machineSel = h('select.machine', { title: 'Machine (sound engine) for this track', on: { change: (e) => this.setMachine(e.target.value) } },
-      ...MACHINE_ORDER.map((m) => h('option', { value: m }, MACHINES[m].label)));
+    this.machineSel = h('select.machine', { title: 'Machine (sound engine) for this track', on: { change: (e) => (e.target.value === 'midi' ? this.pickMidiOut() : this.setMachine(e.target.value)) } });
     this.knobs = Array.from({ length: 8 }, (_, i) => new Knob({
       onInput: (u) => this.knobInput(i, u),
       onReset: () => this.knobReset(i),
@@ -340,7 +341,7 @@ export class App {
       h('div.controls-row',
         h('div.pages', ...PAGES.map((pg) => this.pageBtns[pg])),
         h('div.machine-wrap', h('span.mini-label', 'MACHINE'), this.machineSel,
-          h('button.mini', { on: { click: () => this.pickPreset() }, title: 'Sound presets for this machine' }, 'PRESET'), this.recBtn),
+          this.presetBtn = h('button.mini', { on: { click: () => (this.curTrack().midi ? this.pickMidiOut() : this.pickPreset()) } }), this.recBtn),
         h('div.pages', ...['grid', 'code', 'synth'].map((v) => this.viewBtns[v]))),
       encoders);
 
@@ -442,9 +443,28 @@ export class App {
 
   /** Rebuilds the machine list (after SynthDefs are compiled or a project is loaded). */
   refreshMachines() {
-    this.machineSel.replaceChildren(...MACHINE_ORDER.map((m) => h('option', { value: m }, MACHINES[m].custom ? `★ ${MACHINES[m].label}` : MACHINES[m].label)));
-    this.machineSel.value = this.curTrack().machine;
+    this.machineSel.replaceChildren(...MACHINE_ORDER.map((m) => h('option', { value: m }, MACHINES[m].custom ? `★ ${MACHINES[m].label}` : MACHINES[m].label)),
+      this.midiOption = h('option', { value: 'midi' }));
+    this.renderMachine();
   }
+
+  /** The machine menu for the selected track. A track on MIDI out shows its channel there. */
+  renderMachine() {
+    const t = this.curTrack();
+    this.midiOption.textContent = t.midi ? `MIDI CH ${t.midi.ch}` : 'MIDI OUT…';
+    this.machineSel.value = t.midi ? 'midi' : t.machine;
+    this.presetBtn.textContent = t.midi ? 'MIDI' : 'PRESET';
+    this.presetBtn.title = t.midi ? 'Channel, output and timing of the external synth' : 'Sound presets for this machine';
+  }
+
+  /** What plays a track, in a word or two: its machine, or the MIDI channel. */
+  machineLabel(t) {
+    if (!t.midi) return MACHINES[t.machine].label;
+    return `MIDI ${t.midi.ch}${this.midi.out.plays(t) ? '' : ' OFF'}`;
+  }
+
+  /** The external synth was connected or unplugged. */
+  midiOutChanged() { this.renderTracks(); this.renderKnobs(); }
 
   onChange(what) {
     this.keyCache = undefined;
@@ -536,7 +556,7 @@ export class App {
     tracks.forEach((t, i) => {
       const r = this.trackRows[i];
       r.name.textContent = t.name;
-      r.mach.textContent = MACHINES[t.machine].label;
+      r.mach.textContent = this.machineLabel(t);
       r.row.classList.toggle('selected', i === this.track);
       r.row.classList.toggle('muted', t.mute || (anySolo && !t.solo));
       r.mute.classList.toggle('on', !!t.mute);
@@ -545,7 +565,7 @@ export class App {
       r.evo.classList.toggle('on', !!t.gen?.on);
     });
     this.renderScenes();
-    this.machineSel.value = this.curTrack().machine;
+    this.renderMachine();
     this.recBtn.classList.toggle('on', this.recording);
   }
 
@@ -560,6 +580,8 @@ export class App {
 
   knobSpecs() {
     const t = this.curTrack();
+    // the sound of a track on MIDI out is made on the synth
+    if (['src', 'fx'].includes(this.page) && this.midi.out.plays(t)) return [];
     if (this.page === 'src') return MACHINES[t.machine].params.map((s) => ({ spec: s, scope: 'param' }));
     if (this.page === 'mix') return MIX_PARAMS.map((s) => ({ spec: s, scope: 'mix' }));
     if (this.page === 'fx') return FX_PARAMS.map((s) => ({ spec: s, scope: 'mix' }));
@@ -986,6 +1008,7 @@ export class App {
       return;
     }
     if (!this.seq.play()) this.say('ENGINE NOT READY', true);
+    else if (!this.midi.out.port && this.project.tracks.some((t) => t.midi)) this.say('NO MIDI OUT CONNECTED: ITS TRACKS PLAY THEIR OWN SOUNDS', true, 3000);
   }
 
   stop() {
@@ -1227,8 +1250,45 @@ export class App {
     if (v === 'synth') this.synthView.open();
   }
 
+  /** Puts the selected track on an external synth: channel, output and timing in one list. */
+  async pickMidiOut() {
+    const { out } = this.midi;
+    const t = this.curTrack();
+    this.renderMachine(); // the menu shows what is on until a channel is picked
+    if (!await this.midi.start()) { this.say('NO MIDI HERE: USE CHROME, OR THE MAC OR IPAD APP', true, 4000); return; }
+    if (!out.port && out.ports.length === 1) { out.choose(out.ports[0]); this.midiOutChanged(); }
+    const users = (ch) => this.project.tracks.filter((x) => x.midi?.ch === ch).map((x) => x.name).join(', ');
+    const choice = await pick(`MIDI OUT · ${t.name}`, [
+      { label: 'OUTPUT', detail: out.port?.name ?? (out.ports.length ? 'choose' : 'nothing connected'), value: { output: true } },
+      { label: 'TIMING', detail: `${out.trim > 0 ? '+' : ''}${out.trim} ms`, value: { timing: true } },
+      ...Array.from({ length: 16 }, (_, i) => ({ label: `${t.midi?.ch === i + 1 ? '● ' : ''}CHANNEL ${i + 1}`, detail: users(i + 1), value: { ch: i + 1 } })),
+    ]);
+    if (!choice) return;
+    if (choice.output) {
+      const port = await pick(out.ports.length ? 'MIDI OUTPUT' : 'NO MIDI OUTPUT FOUND. CONNECT THE SYNTH AND TRY AGAIN. FOR A SYNTH APP ON THIS MAC, SWITCH ON THE IAC DRIVER IN AUDIO MIDI SETUP (WINDOW, SHOW MIDI STUDIO)', out.ports.map((p) => ({ label: p.name, detail: p === out.port ? 'in use' : '', value: p })));
+      if (port) { out.choose(port); this.midiOutChanged(); }
+      this.pickMidiOut();
+    } else if (choice.timing) {
+      const ms = await askText(`TIMING IN MS, ${-TRIM_MS} TO ${TRIM_MS}. MINUS PLAYS THE SYNTH EARLIER`, String(out.trim));
+      if (ms != null && Number.isFinite(Number(ms))) out.setTrim(Number(ms));
+      this.pickMidiOut();
+    } else {
+      const ti = this.project.tracks.indexOf(t);
+      if (ti < 0) return; // another song was loaded meanwhile
+      this.store.edit('tracks', (p) => { p.tracks[ti].midi = { ch: choice.ch }; });
+      this.renderKnobs();
+      this.say(out.port ? `${t.name} PLAYS ON ${out.port.name}, CHANNEL ${choice.ch}` : `${t.name}: MIDI CHANNEL ${choice.ch}, NO OUTPUT CONNECTED YET`, !out.port, 3000);
+      if (!this.seq.playing) this.seq.audition(ti);
+    }
+  }
+
   setMachine(machine) {
-    this.store.edit('tracks', (p) => setMachine(p.tracks[this.track], machine));
+    this.store.edit('tracks', (p) => {
+      const t = p.tracks[this.track];
+      const back = t.midi && t.machine === machine; // back from MIDI out: the sound it had
+      delete t.midi;
+      if (!back) setMachine(t, machine);
+    });
     this.say(`T${this.track + 1} MACHINE: ${MACHINES[machine].label}`);
     this.seq.audition(this.track);
   }

@@ -4,6 +4,7 @@
 import { requestMidi } from './access.js';
 import { DRIVERS } from './drivers/index.js';
 import { Host } from './host.js';
+import { MidiOut } from './out.js';
 import { Pickup } from './pickup.js';
 
 export class Midi {
@@ -11,6 +12,7 @@ export class Midi {
     this.app = app;
     this.drivers = drivers;
     this.host = new Host(app);
+    this.out = new MidiOut(); // tracks that play on an external synth
     this.pickup = new Pickup();
     this.access = null;
     this.driver = null;
@@ -30,8 +32,10 @@ export class Midi {
       const tapped = (e) => {
         // Channel messages from a connected controller, excluding system traffic.
         if (inner && e.data[0] >= 0x80 && e.data[0] < 0xf0) this.app.listening?.input();
+        // the Mac's IAC Driver hands back what MIDI out sends: that is not news
+        const echo = !inner && port.name === this.out.port?.name;
         // clock and active sensing come many times a second: not worth showing
-        if (performance.now() < this.monitorUntil && e.data[0] !== 0xf8 && e.data[0] !== 0xfe) {
+        if (!echo && performance.now() < this.monitorUntil && e.data[0] !== 0xf8 && e.data[0] !== 0xfe) {
           const hex = [...e.data].slice(0, 8).map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
           this.app.say(`MIDI ${shortName(port.name)}: ${hex}${inner ? '' : ' (NOT LISTENED TO)'}`, false, 2500);
         }
@@ -49,12 +53,23 @@ export class Midi {
     this.access.onstatechange = () => this.scan();
     this.scan();
     this.timer = setInterval(() => { try { this.driver?.refresh(); } catch (e) { console.warn('midi refresh', e); } }, 60);
-    globalThis.addEventListener?.('pagehide', () => this.driver?.close());
+    globalThis.addEventListener?.('pagehide', () => { this.driver?.close(); this.out.stop(); });
     return true;
+  }
+
+  /** Finds the external synth's output again. A controller's own control port is never offered. */
+  scanOut() {
+    const had = this.out.port?.name;
+    this.out.refresh(this.access, this.drivers.map((D) => D.find(this.access)?.output.id).filter(Boolean));
+    const has = this.out.port?.name;
+    if (had === has) return;
+    this.app.say(has ? `MIDI OUT: ${has}` : `MIDI OUT UNPLUGGED (${had}): ITS TRACKS PLAY THEIR OWN SOUNDS`, !has, 3000);
+    this.app.midiOutChanged?.();
   }
 
   /** Looks for a known controller; starts or drops a driver when that changes. */
   scan() {
+    this.scanOut();
     for (const D of this.drivers) {
       const ports = D.find(this.access);
       if (!ports) continue;
