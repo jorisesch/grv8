@@ -2,6 +2,7 @@
 // WasmEngine (SuperSonic, scsynth compiled to WebAssembly, in this page).
 
 import { encodeBundle, encodeMessage, f } from './osc.js';
+import { b64 } from '../model/synthdef.js';
 import { SYNTHDEF_NAMES } from '../model/machines.js';
 import { SAMPLE_BUF, fetchSamples, parseWav, resample } from './samples.js';
 
@@ -25,7 +26,7 @@ export async function fetchSynthDefs() {
     const packed = await res.json();
     return SYNTHDEF_NAMES.map((name) => {
       if (!packed[name]) throw new Error(`missing synthdef ${name}`);
-      return { name, bytes: Uint8Array.from(atob(packed[name]), (c) => c.charCodeAt(0)) };
+      return { name, bytes: b64.decode(packed[name]) };
     });
   })();
   return defCache;
@@ -52,11 +53,11 @@ export class BaseEngine extends EventTarget {
   bundle(time, messages) { if (this.ready && messages.length) this.sendRaw(encodeBundle(time, messages)); }
 
   /** After boot: load defs, build groups and the master chain. */
-  async setupGraph(master) {
+  async setupGraph(master, { deferSamples = false } = {}) {
     const defs = await fetchSynthDefs();
     await this.loadDefs([...defs, ...[...this.extraDefs].map(([name, bytes]) => ({ name, bytes }))]);
-    // Samples are a bonus: without them the sampler is silent, everything else plays.
-    try { await this.loadSamples(await fetchSamples()); } catch (e) { console.warn('samples:', e.message ?? e); }
+    // Offline renderers and sampler projects need their buffers before the first note.
+    if (!deferSamples) await this.prepareSamples();
     this.sendRaw(encodeMessage('/g_freeAll', [0]));
     this.sendRaw(encodeMessage('/g_new', [GROUP_VOICES, 0, 0]));
     this.sendRaw(encodeMessage('/g_new', [GROUP_FX, 3, GROUP_VOICES]));
@@ -72,6 +73,11 @@ export class BaseEngine extends EventTarget {
       this.lfoSent[slot] = JSON.stringify(v);
       this.sendRaw(encodeMessage('/n_set', [LFO_NODE + slot, ...Object.entries(v).flatMap(([k, x]) => [k, f(x)])]));
     }
+  }
+
+  async prepareSamples(generation = this.generation) {
+    try { await this.loadSamples(await fetchSamples(), generation); }
+    catch (e) { console.warn('samples:', e.message ?? e); }
   }
 
   /**

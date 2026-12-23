@@ -3,7 +3,7 @@
 
 import { BaseEngine } from './engine.js';
 import { wallNtp } from './osc.js';
-import { SAMPLE_BUF } from './samples.js';
+import { SAMPLE_BUF, fetchSamples } from './samples.js';
 import { unlockAudio } from './unlock.js';
 
 const vendor = (p) => new URL(`vendor/${p}`, document.baseURI).href;
@@ -16,10 +16,13 @@ export class WasmEngine extends BaseEngine {
     this.latency = 0.1;
     this.sonic = null;
     this.analyser = null;
+    this.generation = 0;
   }
 
-  async boot(master) {
+  async boot(master, needsSamples = () => true) {
     this.setStatus('booting');
+    // Overlap sample I/O with WASM startup. setupGraph handles optional sample failures.
+    if (needsSamples()) fetchSamples().catch(() => {});
     try {
       const { SuperSonic } = await import(/* @vite-ignore */ vendor('supersonic/supersonic.js'));
       this.sonic = new SuperSonic({
@@ -34,7 +37,17 @@ export class WasmEngine extends BaseEngine {
       // 'setup' fires on first boot and whenever a recovery brings back a
       // fresh engine, so the node tree is rebuilt in both cases.
       this.masterValues = master;
-      this.sonic.on('setup', () => this.setupGraph(this.masterValues));
+      this.sonic.on('setup', async () => {
+        const generation = ++this.generation;
+        this.samplesPending = null;
+        const deferSamples = !needsSamples();
+        await this.setupGraph(this.masterValues, { deferSamples });
+        if (deferSamples && generation === this.generation) {
+          this.samplesPending = this.prepareSamples(generation).finally(() => {
+            if (generation === this.generation) this.samplesPending = null;
+          });
+        }
+      });
       await this.sonic.init();
       await this.sonic.clock?.settled?.();
       const ctx = this.sonic.audioContext;
@@ -75,13 +88,17 @@ export class WasmEngine extends BaseEngine {
 
   async sync() { await this.sonic.sync(); }
 
-  async loadSamples(samples) {
-    for (const [i, s] of samples.entries()) await this.sonic.loadSample(SAMPLE_BUF + i, s.bytes.slice().buffer);
+  async loadSamples(samples, generation) {
+    for (const [i, s] of samples.entries()) {
+      if (generation !== this.generation) return;
+      await this.sonic.loadSample(SAMPLE_BUF + i, s.bytes.slice().buffer);
+    }
   }
 
   async resume() { await this.sonic?.audioContext?.resume(); }
 
   async shutdown() {
+    this.generation++;
     try { await this.sonic?.shutdown(); } catch { /* already gone */ }
     this.sonic = null;
     this.analyser = null;

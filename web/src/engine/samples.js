@@ -2,7 +2,15 @@
 // samples.json at build in SMPL knob order. Each engine puts sample i into buffer
 // SAMPLE_BUF + i, where gb_smp looks for it.
 
+import { b64 } from '../model/synthdef.js';
+
 export const SAMPLE_BUF = 200;
+
+// Custom SynthDefs may read a sample buffer even without an SMPL track.
+export function usesSamples(project) {
+  return project.tracks.some((track) => track.machine === 'smp')
+    || !!project.synths?.length;
+}
 
 let cache = null;
 /** [{ name, bytes }] in knob order, fetched once. */
@@ -11,7 +19,7 @@ export function fetchSamples() {
     const res = await fetch(new URL('samples.json', document.baseURI));
     if (!res.ok) throw new Error('could not load the samples');
     const list = await res.json();
-    return list.map(({ name, wav }) => ({ name, bytes: Uint8Array.from(atob(wav), (c) => c.charCodeAt(0)) }));
+    return list.map(({ name, wav }) => ({ name, bytes: b64.decode(wav) }));
   })();
   return cache;
 }

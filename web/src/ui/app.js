@@ -26,6 +26,7 @@ import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.j
 import { songKey } from '../model/key.js';
 import { ROOTS, SCALES, HISTORY, floorNote, genDefaults, genOf, generate, rootOf, settle, withKey } from '../model/gen.js';
 import { askText, pick, pickGrouped } from './dialog.js';
+import { usesSamples } from '../engine/samples.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
 import { WasmEngine } from '../engine/wasm.js';
@@ -940,6 +941,7 @@ export class App {
   }
 
   async startEngine() {
+    this.pendingPlay = null;
     this.booting = true;
     const wasPlaying = this.seq.playing;
     if (wasPlaying) this.seq.stop();
@@ -954,26 +956,40 @@ export class App {
     this.renderEngine();
     this.say(`STARTING ${engine.label} ENGINE`);
     try {
-      await engine.boot(this.masterValues());
+      await engine.boot(this.masterValues(), () => usesSamples(this.project));
       this.syncLfos();
       this.say(`${engine.label} ENGINE READY`);
-      if (wasPlaying) this.seq.play();
+      if (wasPlaying) this.play();
     } catch (e) {
       this.say(`ENGINE ERROR: ${e.message}`.toUpperCase(), true, 6000);
     }
     this.booting = false;
   }
 
-  togglePlay() { this.seq.playing ? this.stop() : this.play(); }
+  togglePlay() { this.seq.playing || this.pendingPlay ? this.stop() : this.play(); }
 
   play() {
     if (!this.powered) { this.powerOn().then(() => this.play()); return; }
     unlockAudio();
     this.store.engine?.resume?.();
+    // A sampler song may have been selected while a synth-only boot was finishing.
+    const engine = this.store.engine;
+    if (engine?.samplesPending && usesSamples(this.project)) {
+      const project = this.project;
+      this.pendingPlay = project;
+      this.say('LOADING SAMPLES');
+      engine.samplesPending.then(() => {
+        if (this.pendingPlay !== project || engine !== this.store.engine) return;
+        this.pendingPlay = null;
+        if (project === this.project) this.play();
+      });
+      return;
+    }
     if (!this.seq.play()) this.say('ENGINE NOT READY', true);
   }
 
   stop() {
+    this.pendingPlay = null;
     this.seq.stop(); this.playStep = -1;
     if (this.hold) { clearTimeout(this.holdTimer); this.hold = null; this.renderAll(); } // the page stays where it is
     this.renderPlayhead(); this.codeView.markStep(-1);
@@ -1823,7 +1839,8 @@ export class App {
   loadSong(id) {
     const song = SONGS.find((x) => x.id === id);
     if (!song) return;
-    const wasPlaying = this.seq.playing;
+    const wasPlaying = this.seq.playing || !!this.pendingPlay;
+    this.pendingPlay = null;
     this.seq.stop();
     this.store.replace(song.build());
     this.seq.partId = this.project.parts[0].id;

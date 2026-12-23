@@ -61,7 +61,13 @@ export function registerCustomMachine({ name, controls }) {
 
 export const b64 = {
   encode(bytes) { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); },
-  decode(str) { return Uint8Array.from(atob(str), (c) => c.charCodeAt(0)); },
+  decode(str) {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(str);
+    const binary = atob(str);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  },
 };
 
 /** Registers every SynthDef stored in a project (project.synths). */

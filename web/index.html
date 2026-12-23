@@ -8,6 +8,10 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="GRV-8" />
+    <!-- Warm the engine without creating an AudioContext before the first gesture. -->
+    <link rel="modulepreload" crossorigin href="./vendor/supersonic/supersonic.js" />
+    <link rel="preload" as="fetch" crossorigin href="./vendor/supersonic-core/wasm/clockwork-scsynth.wasm" />
+    <link rel="preload" as="fetch" crossorigin href="./synthdefs.json" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icon-180.png" />
     <meta name="color-scheme" content="dark" />
