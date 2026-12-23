@@ -91,6 +91,26 @@ way to move it. The knobs turn the value from wherever it is, so they never jump
 The code is in `web/src/midi/`. Each controller is one driver file in `web/src/midi/drivers/`;
 see the notes at the top of `drivers/index.js` to add one.
 
+## MIDI out
+
+Any track can play an external synth. Select the track, choose **MIDI OUT…** at the bottom of the
+machine menu and pick a channel. The same list has OUTPUT (which synth, remembered on this device)
+and TIMING. The **MIDI** button next to the menu opens the list again; picking a machine brings the
+built-in sound back. It works where MIDI in works: Chrome on a computer, and the Mac and iPad apps.
+
+* **What is sent**: notes with velocity, CC 7 for LEVL and CC 10 for PAN on the track's channel. Drum
+  tracks send their General MIDI note (kick 36, snare 38, clap 39, hat 42, open hat 46). When several
+  tracks share a channel, LEVL scales the velocity instead. Tied ACID notes overlap, so a mono synth slides.
+* **Clock**: while a song with a MIDI track plays, the output also gets start, clock (24 a beat) and stop.
+* **Timing**: notes are stamped with the moment GRV-8's own sound is heard. A synth that answers late is
+  pulled forward with a negative TIMING, in ms.
+* **Unplugged**: the track plays its built-in sound (it reads `MIDI 3 OFF`) until the synth is back.
+* **A synth app on the same Mac**: open Audio MIDI Setup, Window > Show MIDI Studio, double-click IAC
+  Driver and tick "Device is online". It then shows up as an output, and the synth app listens to it.
+
+The SRC and FX pages, reverb, delay and the HOT knobs work on GRV-8's own sound, so they do not reach
+the external synth. The code is in `web/src/midi/out.js`.
+
 ## Kits and presets
 
 **KITS** in the top bar swaps every sound in the song for a kit while the patterns stay: 808, 909, acid, trance, techno, garage, synthwave and digital. The 808 kit's drums copy how the real machine's circuits work: a pulse rings a tuned filter for the kick, snare and toms, the hats and cymbal come from six square waves at the 808's odd pitches, the cowbell from two of them (540 and 800 Hz), and every hit drifts a hair in pitch. A kit finds each track by what it does (kick, snare, hat, bass, lead, pad...), so it works on any song. Every song comes with its own sounds: **ORIGINAL** at the top of the list brings them back, the dot marks what is on, and the button reads `KIT: 808` while a kit is on. SAVE AS KIT keeps the current song's sounds as your own kit.
@@ -200,7 +220,7 @@ web/            the app (Vite, plain JS)
   src/seq/      lookahead sequencer
   src/model/    machines, project, notation, SynthDef parsing
   src/ui/       screen, encoders, views
-  src/midi/     MIDI: Web MIDI or the apps' CoreMIDI bridge, pickup, and one driver per controller in drivers/
+  src/midi/     MIDI: Web MIDI or the apps' CoreMIDI bridge, MIDI out, pickup, and one driver per controller in drivers/
   public/synthdefs/   compiled .scsyndef files (committed)
 ```
 

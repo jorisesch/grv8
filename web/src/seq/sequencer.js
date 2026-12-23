@@ -89,7 +89,8 @@ export class Sequencer extends EventTarget {
     // DJ mode (see model/dj.js): { on(), next() -> project, started(plan), handover(project, plan) }
     this.dj = null;
     this.mix = null;       // while a song mixes into the next: { plan, b, step, tied }
-    this.ticker = makeTicker(20, () => this.tick());
+    this.midiOut = null;   // tracks that play on an external synth (see midi/out.js)
+    this.ticker = makeTicker(20, () => { this.tick(); this.midiOut?.flush(this.engine); });
   }
 
   get project() { return this.store.project; }
@@ -130,6 +131,7 @@ export class Sequencer extends EventTarget {
     this.fillUntil = 0;
     this.mix = null;
     this.engine?.panic();
+    this.midiOut?.stop();
     this.emit('transport', { playing: false });
     this.emit('step', { partId: this.partId, step: -1 });
   }
@@ -170,6 +172,7 @@ export class Sequencer extends EventTarget {
         if (!part) { this.stop(); return; }
       }
       const dur = stepDuration(this.tempo());
+      this.midiOut?.step(this.project.tracks, this.pos, this.nextTime, dur);
       this.scheduleStep(part, this.stepIndex, this.nextTime);
       if (this.mix) this.scheduleMix(this.nextTime);
       this.stepIndex++;
@@ -313,6 +316,10 @@ export class Sequencer extends EventTarget {
     }
     if (m.pitched && step.notes?.length) tied[ti] = { note: step.notes[0], len: step.len ?? 1, until: this.pos + (step.len ?? 1) };
     const n = Math.max(1, Math.min(8, Math.round(step.retrig ?? 1)));
+    if (this.midiOut?.plays(track)) {
+      for (let k = 0; k < n; k++) this.midiOut.note(track, k ? { ...step, vel: (step.vel ?? 0.8) * 0.85 } : step, dur, t + (k * dur) / n, { ...ctx, lenScale: 1 / n });
+      return;
+    }
     if (n === 1) { msgs.push(...voiceMessages(track, step, dur, ctx)); return; }
     ctx.lenScale = 1 / n;
     for (let k = 0; k < n; k++) {
@@ -394,7 +401,13 @@ export class Sequencer extends EventTarget {
     if (!this.engine?.ready) return;
     const track = this.project.tracks[ti];
     const s = track.pitched && !step.notes ? { ...step, notes: [track.baseNote] } : step;
-    this.engine.bundle(this.engine.now() + 0.03, voiceMessages(track, s, stepDuration(this.project.bpm), { pos: this.pos, seed: ti, buses: this.lfoBuses(track, ti) }));
+    const at = this.engine.now() + 0.03;
+    const dur = stepDuration(this.project.bpm);
+    if (this.midiOut?.plays(track)) {
+      this.midiOut.follow(this.project.tracks);
+      this.midiOut.note(track, s, dur, at, { pos: this.pos, seed: ti });
+      this.midiOut.flush(this.engine);
+    } else this.engine.bundle(at, voiceMessages(track, s, dur, { pos: this.pos, seed: ti, buses: this.lfoBuses(track, ti) }));
     this.emit('audition', { track: ti });
   }
 }

@@ -60,6 +60,15 @@ export class WasmEngine extends BaseEngine {
     if (Array.isArray(msg) && msg[0] === '/fail') console.warn('scsynth:', msg.slice(1).join(' '));
   }
 
+  /**
+   * Seconds from rendering a sound to hearing it, as far as the browser knows (Bluetooth adds a lot):
+   * baseLatency gets it to the audio system, outputLatency from there to the speaker.
+   */
+  get outputLatency() {
+    const ctx = this.sonic?.audioContext;
+    return (ctx?.baseLatency || 0) + (ctx?.outputLatency || 0);
+  }
+
   now() { return this.sonic?.clock?.now?.() || wallNtp(); }
 
   sendRaw(bytes) { this.sonic?.sendOSC(bytes); }

@@ -13,7 +13,7 @@ const LIVE_NODES = [50000, 59999]; // node ids for notes held on a keyboard
 export class Host {
   constructor(app) {
     this.app = app;
-    this.voices = new Map(); // MIDI note -> node ids, for held keys
+    this.voices = new Map(); // MIDI note -> node ids (or how to let go of it on MIDI out), for held keys
     this.nextNode = LIVE_NODES[0];
   }
 
@@ -144,6 +144,12 @@ export class Host {
     const track = this.project.tracks[ti];
     const m = MACHINES[track.machine];
     if (!m) return;
+    const out = this.app.midi?.out;
+    if (out?.plays(track)) {
+      this.voices.set(note, out.live(track, note, velocity));
+      this.app.flash[ti] = performance.now();
+      return;
+    }
     const dur = stepDuration(this.project.bpm);
     // our own SynthDefs have a gate; a custom SC voice may not, so it plays a short note
     const held = m.kind === 'synth' && m.def.startsWith('gb_');
@@ -165,6 +171,7 @@ export class Host {
     const ids = this.voices.get(note);
     if (!ids) return;
     this.voices.delete(note);
+    if (typeof ids === 'function') { ids(); return; } // held on the external synth
     for (const id of ids) this.app.store.engine?.send('/n_set', id, 'gate', f(0));
   }
 

@@ -85,7 +85,7 @@ export class Screen {
     this.text(`T${app.track + 1}`, 10, 18, { color: ACCENT, weight: 700 });
     const nx = app.track >= 9 ? 42 : 34;
     this.text(`${track.name}`, nx, 18, { weight: 700 });
-    const mlabel = MACHINES[track.machine].label;
+    const mlabel = app.machineLabel(track);
     if (mlabel !== track.name) this.text(mlabel, nx + track.name.length * 7 + 10, 18, { color: DIM });
     this.text(app.page.toUpperCase(), 280, 18, { color: DIM, align: 'center' });
     const songTxt = seq.songMode && p.song.length ? `  ${seq.songIndex + 1}.${seq.songRepeat + 1}` : '';
@@ -95,7 +95,8 @@ export class Screen {
     c.fillStyle = FAINT;
     c.fillRect(10, 26, W - 20, 1);
 
-    if (app.page === 'trig') this.drawTrig(p, part);
+    if (['src', 'fx'].includes(app.page) && app.midi.out.plays(track)) this.drawOutside(track);
+    else if (app.page === 'trig') this.drawTrig(p, part);
     else if (app.page === 'note') this.drawNotes(track, part);
     else if (app.page === 'src') this.drawParams(MACHINES[track.machine].params, track.params, app.lockedValues());
     else if (app.page === 'mix') this.drawMix(p);
@@ -730,6 +731,13 @@ export class Screen {
       this.text(formatParam(spec, v), x + bw / 2, y + bh + 33, { align: 'center', size: 11 });
     }
     if (n < 8) this.drawScope(x0 + n * bw + 8, 40, (8 - n) * bw - 16, 96 + this.spare);
+  }
+
+  /** SRC and FX of a track that plays on an external synth: there is nothing to turn here. */
+  drawOutside(track) {
+    const y = 90 + this.spare / 2;
+    this.text(`PLAYS ON ${this.app.midi.out.port.name.toUpperCase()}, CHANNEL ${track.midi.ch}`, W / 2, y, { align: 'center', weight: 700 });
+    this.text('SHAPE THE SOUND ON THE SYNTH. LEVEL AND PAN ARE ON THE MIX PAGE', W / 2, y + 20, { align: 'center', color: DIM, size: 10 });
   }
 
   /** The HOT page: one bar per hot knob (the filter grows from the middle), then the scope. */
