@@ -110,6 +110,9 @@ export const PRESETS = {
     ['ZENITH', { shape: 1, spread: 0.65, cutoff: 1340, res: 0.28, drive: 0.31, motion: 0.61, attack: 0.007, release: 0.37 }],
     ['BLUE HOUR', { shape: 0.74, spread: 0.43, cutoff: 760, res: 0.37, drive: 0.28, motion: 0.67, attack: 0.025, release: 0.49 }],
     ['NOVA', { shape: 0.9, spread: 0.72, cutoff: 2400, res: 0.19, drive: 0.33, motion: 0.34, attack: 0.003, release: 0.21 }],
+    ['NIGHT FLIGHT', { shape: 1, spread: 0.82, cutoff: 2050, res: 0.21, drive: 0.39, motion: 0.25, attack: 0.009, release: 0.52 }],
+    ['SUNDIAL', { shape: 0.95, spread: 0.54, cutoff: 870, res: 0.46, drive: 0.31, motion: 0.28, attack: 0.002, release: 0.19 }],
+    ['CIRRUS', { shape: 1, spread: 0.47, cutoff: 1100, res: 0.14, drive: 0.16, motion: 0.48, attack: 0.23, release: 1.65 }],
   ],
   u2va: [
     ['GRAPHITE', { shape: 0.46, spread: 0.21, cutoff: 372, res: 0.34, drive: 0.48, motion: 0.05, attack: 0.002, release: 0.085 }],

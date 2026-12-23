@@ -62,13 +62,13 @@ var umbraFX = { |sig, motion, drive|
 
 // UMBRA II. Each oscillator callback builds a separate graph at compile time.
 // Each side has its own filter envelope. Motion blends in two offset delay taps.
-var umbraII = { |name, source, level, parallel=false|
+var umbraII = { |name, source, level, parallel=false, sweepDepth=4, chorusMix=0.29|
 	defs.add(SynthDef(name, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.2, dlySend=0.2, keyAmt=0,
 		freq=220, sus=0.2, shape=0.5, spread=0.4, cutoff=1000, res=0.3, drive=0.35, motion=0.45, attack=0.005, release=0.3|
 		var env = EnvGen.ar(Env([0,1,1,0], [attack,sus,release], [1,0,-4]), doneAction: 2);
 		var sweep = [0.95,1.05].collect({ |k| EnvGen.kr(Env.perc(attack*k, (0.12 + (release*0.48))*k)) });
 		var drift = SinOsc.kr([0.13,0.19], Rand(0,6.28));
-		var cf = (cutoff * (1 + (sweep * 4)) * (1 + (drift * motion * 0.22)) + (freq * 0.7)).clip(60,16500);
+		var cf = (cutoff * (1 + (sweep * sweepDepth)) * (1 + (drift * motion * 0.22)) + (freq * 0.7)).clip(60,16500);
 		var dry = source.(freq, shape, spread, sweep, drift);
 		var sig = RLPF.ar(dry, cf, 1 - (res * 0.81));
 		var chorus;
@@ -80,7 +80,7 @@ var umbraII = { |name, source, level, parallel=false|
 		});
 		chorus = DelayL.ar(sig.reverse, 0.024, 0.014 + (drift * 0.004))
 			+ DelayL.ar(sig, 0.024, 0.009 + (SinOsc.kr([0.41,0.33], [0,1.7]) * 0.002));
-		sig = sig + ((chorus - sig) * motion * 0.29);
+		sig = sig + ((chorus - sig) * motion * chorusMix);
 		sig = fx.(Balance2.ar(sig[0],sig[1],pan)) * amp * env * level;
 		Out.ar(out,sig);
 		Out.ar(rev,sig*revSend);
@@ -386,15 +386,22 @@ defs.add(SynthDef(\gb_umbragr, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0
 	Out.ar(dly, sig * dlySend);
 }));
 
-// Drift the upper bank against a narrow centre. Keep the root steady.
+// Each side has four detuned saws. Offset each by a fraction of its own
+// period for independent starts without changing pitch. Keep a mono core.
 umbraII.(\gb_u2hs, { |f,x,w,e,d|
-	var bank = Mix.fill(4, { |i|
-		var det = [0.0019,-0.0054,0.0113,-0.019][i] * w * [-1,1];
-		Saw.ar(f * (1 + det + (d * w * 0.0009))) * (x * 4 - i).clip(0,1);
+	var count = x * 4;
+	var pairs = Mix.fill(4, { |i|
+		var det = [[0.002,-0.0024],[-0.0057,0.0051],[0.0107,-0.0119],[-0.018,0.017]][i];
+		var wander = SinOsc.kr([0.21,0.27] + (i * 0.074), { Rand(0, 2pi) } ! 2);
+		var hz = f * (1 + ((det + (wander * 0.0012)) * w));
+		var phase = { Rand(0.02, 0.98) } ! 2;
+		DelayC.ar(Saw.ar(hz), 0.009, (phase / hz).clip(0.0001,0.0089)) * (count - i).clip(0,1);
 	});
-	var octave = Saw.ar(f * [1.997,2.004]) * x * 0.42;
-	(Saw.ar(f) + bank + octave) * (0.53 / (1 + (4*x)).sqrt)
-}, 1.27, true);
+	var core = Saw.ar(f) * (1 - (x * 0.42));
+	var lower = Saw.ar(f * ([0.499,0.501] + (d * w * 0.0005))) * x * 0.34;
+	var upper = Saw.ar(f * [1.992,2.007]) * x * (0.18 + (e * 0.32));
+	(core + pairs + lower + upper) * (0.55 / (1 + count).sqrt)
+}, 1.27, true, 6, 0.15);
 
 // Bass. Keep the fundamental in the centre and put width in the harmonics.
 umbraII.(\gb_u2va, { |f,x,w,e,d|
