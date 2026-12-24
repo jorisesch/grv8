@@ -264,7 +264,7 @@ export class App {
     // top bar
     this.engineLed = h('span.led');
     this.engineText = h('span.engine-status', 'OFF');
-    this.cpuText = h('span.cpu', '');
+    this.cpuText = h('span.cpu', { title: 'CPU load and sounding voices' });
     // the play triangle breathes green until the song first plays, so the way in is obvious (see beckon in styles.css)
     this.playBtn = h('button.transport.play.beckon', { title: 'Play (space)', on: { click: () => this.togglePlay() } }, h('i.icon-play'));
     this.stopBtn = h('button.transport.stop', { title: 'Stop', on: { click: () => this.stop() } }, h('i.icon-stop'));
@@ -904,7 +904,7 @@ export class App {
     const e = this.store.engine;
     if (!e?.ready) { this.cpuText.textContent = ''; return; }
     e.send('/status');
-    if (e.stats) this.cpuText.textContent = `CPU ${e.stats.cpu.toFixed(0)}%  ${e.stats.synths}V`;
+    if (e.stats) this.cpuText.replaceChildren(h('span.cpu-label', 'CPU '), `${e.stats.cpu.toFixed(0)}% ${e.stats.synths}V`);
   }
 
   // ------------------------------------------------------------------ engine + transport

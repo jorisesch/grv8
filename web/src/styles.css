@@ -64,7 +64,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 .engine { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .engine-status { font: 700 10px var(--mono); color: var(--dim); min-width: 6ch; }
-.cpu { font: 500 10px var(--mono); color: var(--faint); min-width: 11ch; }
+.cpu { font: 500 10px var(--mono); color: var(--faint); min-width: 11ch; white-space: nowrap; }
 .led { width: 8px; height: 8px; border-radius: 50%; background: #333; box-shadow: 0 0 0 1px rgba(0,0,0,0.5) inset; }
 .led.ready { background: var(--ok); box-shadow: 0 0 8px rgba(56,217,169,0.7); }
 .led.booting { background: #ffb02e; animation: blink 0.6s infinite; }
@@ -454,9 +454,11 @@ html:not(.phone) .hot-row { display: none; }
   html:not(.phone) .topbar { flex-wrap: nowrap; gap: 10px; padding-bottom: 8px; }
   html:not(.phone) .device { gap: 10px; padding-top: 8px; }
   html:not(.phone) .brand { gap: 8px; flex: 0 1 auto; }
-  html:not(.phone) .project-name { width: 12ch; }
+  html:not(.phone) .logo { flex: none; white-space: nowrap; }
+  html:not(.phone) .project-name { width: 12ch; min-width: 0; }
   html:not(.phone) .engine { gap: 5px; }
-  html:not(.phone) .engine-status, html:not(.phone) .cpu { display: none; }
+  html:not(.phone) .engine-status, html:not(.phone) .cpu-label { display: none; }
+  html:not(.phone) .cpu { min-width: 8ch; color: var(--dim); }
   html:not(.phone) .menu .small { padding: 5px 6px; letter-spacing: 0.06em; }
   html:not(.phone) .transport-group { gap: 5px; }
   html:not(.phone) .transport { width: 36px; }
