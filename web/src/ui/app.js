@@ -15,7 +15,7 @@ import {
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
-  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, TRACK_LENGTHS, addTrack, captureScene, clonePart, cloneStep, emptyProject, fillParts, lengthAt, lengthStop, makePart, recallScene, removeTrack, restoreTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
+  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, TRACK_LENGTHS, addTrack, captureScene, clonePart, cloneStep, copyTrack, emptyProject, fillParts, lengthAt, lengthStop, makePart, recallScene, removeTrack, restoreTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
 import { SONGS, songAlbums } from '../model/songs.js';
 import { bindListening } from './listening.js';
@@ -300,11 +300,13 @@ export class App {
       this.bindScene(b, i);
       return b;
     });
+    const action = (label, title, click) => h('button.mini', { title, on: { click } }, label);
     const strip = h('aside.tracks',
-      h('div.panel-title', 'TRACKS', this.cpuTexts[1], h('div.title-actions',
-        h('button.mini', { on: { click: () => this.addTrack() }, title: `Add a track (up to ${MAX_TRACKS})` }, '+'),
-        h('button.mini', { on: { click: () => this.removeTrack() }, title: 'Remove the selected track' }, '−'),
-        h('button.mini', { on: { click: () => this.renameTrack() }, title: 'Rename the selected track' }, 'NAME'))),
+      h('div.panel-title.edit-head', 'TRACKS', this.cpuTexts[1], h('div.title-actions',
+        action('NEW', `New track (up to ${MAX_TRACKS})`, () => this.addTrack()),
+        action('COPY', 'Copy this track across all parts, initially muted', () => this.copyTrack()),
+        action('NAME', 'Rename the selected track', () => this.renameTrack()),
+        action('DEL', 'Delete this track from all parts', () => this.removeTrack()))),
       this.trackList,
       h('div.scene-row', h('span.mini-label', 'SCENES'), ...this.sceneBtns, this.sceneClr = h('button.mini.scene-clr', {
         title: 'Empty a scene: press CLR, then the scene',
@@ -365,15 +367,12 @@ export class App {
       }, mode.toUpperCase())));
     this.djLine = h('div.dj-line', { hidden: true });
     const side = h('aside.side',
-      // no PARTS label: the part buttons below say what this is, and the actions then fit on one line
-      h('div.panel-title.parts-head',
-        h('div.title-actions',
-          h('button.mini', { on: { click: () => this.newPart() }, title: 'New empty part' }, '+NEW'),
-          h('button.mini', { on: { click: () => this.copyPart() }, title: 'Duplicate this part' }, 'COPY'),
-          h('button.mini', { on: { click: () => this.renamePart() }, title: 'Rename this part' }, 'NAME'),
-          h('button.mini', { on: { click: () => this.pickTool() }, title: 'Pattern tools for the selected track' }, 'TOOLS'),
-          h('button.mini', { on: { click: () => this.clearPart() }, title: 'Clear all steps of this part' }, 'CLR'),
-          h('button.mini', { on: { click: () => this.deletePart() }, title: 'Delete this part' }, 'DEL'))),
+      h('div.panel-title.edit-head.parts-head', 'PARTS', h('div.title-actions',
+        action('NEW', 'New empty part', () => this.newPart()),
+        action('COPY', 'Duplicate this part', () => this.copyPart()),
+        action('NAME', 'Rename this part', () => this.renamePart(this.editPart().id)),
+        action('CLR', 'Clear all steps of this part', () => this.clearPart()),
+        action('DEL', 'Delete this part', () => this.deletePart()))),
       this.partGrid,
       h('div.fill-row', this.fillBtn, this.stutterBtn),
       h('div.fill-row', this.fillPick,
@@ -411,7 +410,8 @@ export class App {
     this.screenWrap.addEventListener('wheel', touch, { capture: true, passive: true });
     encoders.addEventListener('pointerdown', () => { if (this.page !== 'hot') touch(); }, true);
     this.codeWrap.addEventListener('keydown', touch, true);
-    const steps = h('footer.steps', stepKeyRow, h('div.step-foot', this.stepHint, this.stepTools, this.stepPages));
+    const patternTools = action('TOOLS', 'Edit the selected track in this part', () => this.pickTool());
+    const steps = h('footer.steps', stepKeyRow, h('div.step-foot', patternTools, this.stepHint, this.stepTools, this.stepPages));
 
     // hot knobs: four big performance controls on the whole mix. They are not saved with the song.
     this.hot = Object.fromEntries(HOT.map((k) => [k.key, k.rest]));
@@ -469,6 +469,7 @@ export class App {
     if (!this.project.song.length && this.seq.songMode) this.seq.setPlayMode('part', 0);
     this.keyCache = undefined;
     if (what === 'all') {
+      this.track = Math.min(this.track, this.project.tracks.length - 1);
       this.renderMachine();
       for (const syn of this.project.synths ?? []) this.store.engine?.addSynthDef(syn.name, b64.decode(syn.data)).catch(() => {});
       this.selSteps.clear();
@@ -550,7 +551,6 @@ export class App {
 
   renderTracks() {
     const tracks = this.project.tracks;
-    if (this.track >= tracks.length) this.track = tracks.length - 1;
     if (this.trackRows.length !== tracks.length) this.buildTrackRows();
     const anySolo = tracks.some((t) => t.solo);
     tracks.forEach((t, i) => {
@@ -1152,6 +1152,15 @@ export class App {
     let index = -1;
     this.store.edit('all', (p) => { index = addTrack(p, machine); });
     if (index >= 0) { this.selectTrack(index, true); this.say(`TRACK ${index + 1}: ${this.project.tracks[index].name}`); }
+  }
+
+  copyTrack() {
+    if (this.project.tracks.length >= MAX_TRACKS) { this.say(`${MAX_TRACKS} TRACKS AT MOST`, true); return; }
+    let index;
+    this.store.edit('all', (p) => { index = copyTrack(p, this.track); });
+    this.selectTrack(index);
+    this.trackRows[index].row.scrollIntoView({ block: 'nearest' });
+    this.say(`COPIED TO ${this.curTrack().name} · MUTED`);
   }
 
   removeTrack() {
@@ -1766,7 +1775,8 @@ export class App {
   /** Pattern tools for the selected track in the current part. */
   async pickTool() {
     const t = this.curTrack();
-    const tool = await pick(`TOOLS · ${t.name}`, [
+    const part = this.editPart();
+    const tool = await pick(`TOOLS · ${t.name} · ${part.name}`, [
       { label: 'EUCLID', detail: 'spread a number of hits evenly over each bar', value: 'euclid' },
       { label: 'RANDOM', detail: 'a new pattern from the notes this track uses', value: 'random' },
       { label: 'SHIFT LEFT', detail: 'one step earlier', value: 'left' },
@@ -1775,10 +1785,9 @@ export class App {
       { label: 'THIN', detail: 'drop every other hit', value: 'thin' },
       { label: 'CLEAR TRACK', detail: 'remove this track\'s steps in this part', value: 'clear' },
       { label: 'CLEAR LOCKS', detail: 'remove locked and recorded knob values from this track in this part', value: 'unlock' },
-      { label: 'DOUBLE LENGTH', detail: 'repeat the whole part to twice its length', value: 'double' },
+      { label: 'DOUBLE PART LENGTH', detail: 'repeat the whole part to twice its length', value: 'double' },
     ]);
-    if (!tool) return;
-    const part = this.editPart();
+    if (!tool || !this.project.parts.includes(part) || t !== this.curTrack()) return;
     // the tools work on the track's own steps, which can be fewer than the part's
     const steps = part.tracks[this.track].slice(0, trackLen(part, this.track));
     let next = null;
