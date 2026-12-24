@@ -300,12 +300,12 @@ export class App {
       this.bindScene(b, i);
       return b;
     });
-    const action = (label, title, click) => h('button.mini', { title, on: { click } }, label);
+    const action = (label, title, click) => h('button.mini', { title, 'aria-label': `${label} — ${title}`, on: { click } }, label);
     const strip = h('aside.tracks',
       h('div.panel-title.edit-head', 'TRACKS', this.cpuTexts[1], h('div.title-actions',
         action('NEW', `New track (up to ${MAX_TRACKS})`, () => this.addTrack()),
-        action('COPY', 'Copy this track across all parts, initially muted', () => this.copyTrack()),
-        action('NAME', 'Rename the selected track', () => this.renameTrack()),
+        action('CPY', 'Copy this track across all parts, initially muted', () => this.copyTrack()),
+        action('NME', 'Rename the selected track', () => this.renameTrack()),
         action('DEL', 'Delete this track from all parts', () => this.removeTrack()))),
       this.trackList,
       h('div.scene-row', h('span.mini-label', 'SCENES'), ...this.sceneBtns, this.sceneClr = h('button.mini.scene-clr', {
@@ -369,8 +369,8 @@ export class App {
     const side = h('aside.side',
       h('div.panel-title.edit-head.parts-head', 'PARTS', h('div.title-actions',
         action('NEW', 'New empty part', () => this.newPart()),
-        action('COPY', 'Duplicate this part', () => this.copyPart()),
-        action('NAME', 'Rename this part', () => this.renamePart(this.editPart().id)),
+        action('CPY', 'Copy this part', () => this.copyPart()),
+        action('NME', 'Rename this part', () => this.renamePart(this.editPart().id)),
         action('CLR', 'Clear all steps of this part', () => this.clearPart()),
         action('DEL', 'Delete this part', () => this.deletePart()))),
       this.partGrid,
