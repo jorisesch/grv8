@@ -636,7 +636,7 @@ export const ALBUMS = [
   { name: 'CLIFF EDGE', about: 'MELODIC HOUSE & TECHNO · B2B ABOVE THE FJORD', songs: ['cliff-line', 'high-pulpit', 'fjord-glass', 'midnight-sun'] },
   { name: 'ST BARTHS', about: 'BEACH CLUB AT SUNSET', songs: ['salt-linen', 'sundowner', 'palm-shadow'] },
   { name: 'BASS & BREAKS', about: 'DRUM & BASS, GARAGE, DUBSTEP', songs: ['night-bus', 'afterburn', 'overpass', 'low-tide', 'kite-string', 'low-orbit'] },
-  { name: 'UMBRA', about: 'DARK MELODIC TECHNO · UMBRA II', songs: UMBRA_SONGS.map(song => song.id) },
+  { name: 'UMBRA', about: 'DARK MELODIC TECHNO · PENUMBRA', songs: UMBRA_SONGS.map(song => song.id) },
   { name: 'INFINITY', about: 'GENERATED SETS · FRESH EPISODES IN DJ MODE', songs: ['umbra', 'infinity'] },
 ];
 
