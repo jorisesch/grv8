@@ -1,5 +1,6 @@
 // Saved GRV-8 sessions. Each lane references sparse 16-step bars. Expand
 // each occurrence independently so edits never leak across sections.
+import blindfold from './blindfold.json' with { type: 'json' };
 import afterglow from './umbra/afterglow.json' with { type: 'json' };
 import wire from './umbra/wire.json' with { type: 'json' };
 import penumbra from './umbra/penumbra.json' with { type: 'json' };
@@ -20,7 +21,7 @@ function withFills(p, moves) {
   return p;
 }
 
-function session(id, style, { bars, ...data }, moves) {
+function session(id, style, { bars, ...data }, moves = []) {
   return { id, name: data.name, style: style + ' · ' + data.bpm, build() {
     const p = structuredClone(data);
     for (const part of p.parts) {
@@ -45,7 +46,8 @@ function blackIceMix() {
   return withFills(p, [['air', 2], ['pairs', 5]]);
 }
 
-export const UMBRA_SONGS = [
+export const SESSION_SONGS = [
+  session('blindfold', 'PROGRESSIVE TRANCE', blindfold),
   session('afterglow', 'GRANULAR TECHNO', afterglow, [['late', 6], ['answer', 2]]),
   session('wire', 'SYNC TECHNO', wire, [['hammer', 4], ['push', 5]]),
   session('penumbra', 'DEEP TECHNO', penumbra, [['swell', 4], ['trip', 0]]),

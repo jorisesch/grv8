@@ -64,7 +64,7 @@ test('every song is in exactly one album', async () => {
 test('Umbra album tracks are editable standalone projects alongside the endless channel', async () => {
   const { songAlbums } = await import('../src/model/songs.js');
   const album = songAlbums().find(a => a.name === 'UMBRA');
-  assert.equal(album.songs.length, 6);
+  assert.equal(album.songs.length, 5);
   for (const song of album.songs) {
     const p = song.build();
     assert.equal(p.name, song.name);
@@ -75,4 +75,13 @@ test('Umbra album tracks are editable standalone projects alongside the endless 
     assert.ok(!song.build().parts.some(part => part.tracks.flat().includes(hits[0])));
   }
   assert.ok(songFromSearch('?song=umbra').build().infinity);
+});
+
+test('Event Horizon and Blindfold open from their album and song links', async () => {
+  const { songAlbums } = await import('../src/model/songs.js');
+  for (const [album, id, title] of [['TRANCE', 'event-horizon', 'EVENT HORIZON'], ['MASKED BALL', 'blindfold', 'BLINDFOLD']]) {
+    const song = songFromSearch('?song=' + id);
+    assert.ok(songAlbums().find(a => a.name === album).songs.includes(song));
+    assert.equal(song.build().name, title);
+  }
 });
