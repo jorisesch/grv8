@@ -502,3 +502,9 @@ test('Songs saved with an UMBRA II kit open with its new name, PENUMBRA', () => 
     assert.equal(validateProject(p).kit.name, kit.name);
   }
 });
+
+test('the machine menu lists every built-in machine once', async () => {
+  const { MACHINE_GROUPS } = await import('../src/model/machines.js');
+  const listed = MACHINE_GROUPS.flatMap((g) => Object.keys(g.machines));
+  assert.deepEqual([...listed].sort(), Object.keys(MACHINES).filter((m) => !MACHINES[m].custom).sort());
+});

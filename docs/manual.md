@@ -117,6 +117,8 @@ the external synth. The code is in `web/src/midi/out.js`.
 
 **PRESET** next to the machine list has ready-made sounds for the selected track's machine, and saves your own. Kits and presets you save stay in the browser on that device.
 
+The machine list is in groups that fold (DRUMS, 808, SYNTHS, UMBRA, SAMPLES, FX) and opens at the group of the machine that is on.
+
 Machines: kick, clap, snare, hat, perc, tom, cymbal, sweep; the 808 drums BD8, SD8, CP8, HH8 (closed or open by its decay), CY8, CB8 (cowbell) and TM8 (toms and congas); bass, acid (303 style: tie two notes and the second slides, accents open the filter), FM bass, stab (supersaw), ssaw (a wide supersaw of eighteen saws), wave (scans a row of waveforms like a wavetable), vox (a talkbox-like voice: VOWL picks a vowel, TALK moves it during each note, and an LFO on VOWL makes it speak), pad and pluck. The sampler (SMPL) plays 15 built-in samples: shouts (HEY, HA, HUH), an orchestra hit, a brass stab, a choir, metal, anvil, hammer, glass, steam, boom, a gated snare, radio chatter and a chain. SMPL picks the sample, notes set its speed (C4 = as recorded, so ORCH and BRASS play riffs), STRT moves the start point, BACK plays it backwards and CUT stops each hit at the end of its step for hard chopped stutters; lock SMPL on single steps to chop between samples. The samples are synthesized in [`synthdefs/samples.scd`](../synthdefs/samples.scd) (re-render with `synthdefs/build-samples.sh`), none are taken from records. Sources are in [`synthdefs/groovebox.scd`](../synthdefs/groovebox.scd); kits and presets in [`web/src/model/presets.js`](../web/src/model/presets.js).
 
 ## Live code

@@ -51,7 +51,8 @@ export function pick(title, items) {
 /**
  * A list in groups that fold open and shut. groups: [{ label, detail, items: [{ label, detail, value }] }].
  * `open` is a Set of group labels shown open; it is changed in place, so the caller can keep it
- * and the dialog comes back the way it was left. Resolves to the picked value or null.
+ * and the dialog comes back the way it was left. An entry without items is picked itself:
+ * { label, detail, value }. Resolves to the picked value or null.
  */
 export function pickGrouped(title, groups, openSet = new Set()) {
   return new Promise((resolve) => {
@@ -59,6 +60,10 @@ export function pickGrouped(title, groups, openSet = new Set()) {
     const done = (v) => { d.close(); resolve(v); };
     const list = h('div.dialog-list');
     for (const g of groups) {
+      if (!g.items) {
+        list.append(h('button.dialog-group.single', { on: { click: () => done(g.value) } }, h('span.dialog-group-label', g.label), h('span.dialog-item-detail', g.detail ?? '')));
+        continue;
+      }
       const items = h('div.dialog-group-items', ...g.items.map((it) => h('button.dialog-item', { on: { click: () => done(it.value) } },
         h('span.dialog-item-label', it.label), h('span.dialog-item-detail', it.detail ?? ''))));
       const head = h('button.dialog-group', h('span.dialog-group-label', g.label), h('span.dialog-item-detail', g.detail ?? ''), h('span.dialog-group-count', String(g.items.length)));

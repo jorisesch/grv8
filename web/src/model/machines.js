@@ -403,6 +403,34 @@ export const MASTER_PARAMS = [
 ];
 
 export const MACHINE_ORDER = Object.keys(MACHINES);
+
+/** The machine list as the menu shows it: groups that fold, each machine with a few words on its sound where the name does not say it. */
+export const MACHINE_GROUPS = [
+  { label: 'DRUMS', detail: 'kick to cymbal', machines: {
+    kick: '', snare: 'snare', clap: '', hat: '', tom: '', cym: 'cymbal', perc: 'percussion',
+  } },
+  { label: '808', detail: 'the 808 circuits', machines: {
+    bd8: 'kick', sd8: 'snare', cp8: 'clap', hh8: 'hi-hat', tm8: 'tom, conga', cy8: 'cymbal', cb8: 'cowbell',
+  } },
+  { label: 'SYNTHS', detail: 'bass, leads, chords', machines: {
+    bass: '', acid: '303 line', fm: 'FM bass', ssaw: 'wide supersaw', stab: 'chord stab', wave: 'wavetable', pluck: 'pluck', pad: '', vox: 'talking voice',
+  } },
+  { label: 'UMBRA', detail: 'umbra, penumbra', machines: {
+    umbra: 'five saws, sub', umbrahs: 'stacked saws', umbrava: 'pulse, saw, sub', umbrawt: 'harmonic frames', umbragr: 'FM grains',
+    u2hs: 'penumbra saws', u2va: 'penumbra bass', u2wt: 'penumbra frames', u2gr: 'penumbra grains', u2pls: 'penumbra sync',
+  } },
+  { label: 'SAMPLES, FX', detail: 'sampler, sweep', machines: { smp: '15 samples', sweep: 'noise sweep' } },
+];
+
+/** The groups above as entries for the menu; machines a song brings along get a group of their own. */
+export function machineGroups() {
+  const entry = (id, about) => ({ id, label: MACHINES[id].label, about });
+  const own = MACHINE_ORDER.filter((id) => MACHINES[id].custom);
+  return [
+    ...MACHINE_GROUPS.map((g) => ({ label: g.label, detail: g.detail, machines: Object.entries(g.machines).map(([id, about]) => entry(id, about)) })),
+    ...(own.length ? [{ label: '★ OWN', detail: 'from this song', machines: own.map((id) => entry(id, MACHINES[id].pitched ? 'plays notes' : 'drum')) }] : []),
+  ];
+}
 export const SYNTHDEF_NAMES = [...new Set(Object.values(MACHINES).map((m) => m.def)), 'gb_master', 'gb_lfo'];
 
 export function paramToUnit(spec, v) {
