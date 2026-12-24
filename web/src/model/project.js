@@ -3,7 +3,7 @@
 
 import { FX_PARAMS, MACHINES, MASTER_PARAMS, MIX_PARAMS } from './machines.js';
 import { makeLfo } from './lfo.js';
-import { parsePart } from './notation.js';
+import { parsePart, trackSlug } from './notation.js';
 import { registerProjectSynths } from './synthdef.js';
 import { applyMoves } from './drum-moves.js';
 import { SONG_MOVES } from './song-moves.js';
@@ -58,12 +58,54 @@ export function addTrack(project, machine) {
   return project.tracks.length - 1;
 }
 
+/** Append a silent, independent copy without renumbering any existing tracks. */
+export function copyTrack(project, index) {
+  const dest = project.tracks.length;
+  const source = project.tracks[index];
+  if (!source || dest >= MAX_TRACKS) return -1;
+
+  // Notation ignores punctuation and also accepts track numbers.
+  const taken = new Set(project.tracks.map(trackSlug));
+  const copy = structuredClone(source);
+  const base = /[a-z]/i.test(source.name.slice(0, 6)) ? source.name : 'TRACK';
+  for (let n = 2; ; n++) {
+    copy.name = base.slice(0, 8 - String(n).length) + n;
+    if (!taken.has(trackSlug(copy))) break;
+  }
+  copy.mute = true;
+  copy.solo = false;
+  project.tracks.push(copy);
+  for (const part of project.parts) {
+    part.tracks.push(structuredClone(part.tracks[index]));
+    part.lens?.push(trackLen(part, index));
+    if (part.home?.[index]) part.home[dest] = structuredClone(part.home[index]);
+  }
+  for (const scene of project.scenes ?? []) {
+    scene?.mutes.push(true);
+    scene?.solos?.push(false);
+  }
+  const baseSounds = project.kit?.base;
+  if (baseSounds?.[index]) baseSounds[dest] = structuredClone(baseSounds[index]);
+  return dest;
+}
+
 /** Removes a track and its steps from every part. */
 export function removeTrack(project, index) {
   if (project.tracks.length <= MIN_TRACKS || !project.tracks[index]) return false;
   project.tracks.splice(index, 1);
-  // originals of evolving tracks are kept by track number: forget them rather than shift them
-  for (const part of project.parts) { part.tracks.splice(index, 1); part.lens?.splice(index, 1); delete part.home; }
+  project.kit?.base?.splice(index, 1);
+  for (const part of project.parts) {
+    part.tracks.splice(index, 1);
+    part.lens?.splice(index, 1);
+    if (part.home) {
+      // Evolving tracks keep their original patterns by track number.
+      for (let i = index; i < project.tracks.length; i++) {
+        if (part.home[i + 1]) part.home[i] = part.home[i + 1];
+        else delete part.home[i];
+      }
+      delete part.home[project.tracks.length];
+    }
+  }
   for (const scene of project.scenes ?? []) { scene?.mutes.splice(index, 1); scene?.solos?.splice(index, 1); }
   return true;
 }

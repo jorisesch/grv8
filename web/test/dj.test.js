@@ -93,11 +93,10 @@ test('the sequencer mixes at the end of the chain and hands over to the next son
   const next = build('skyline');
   let handedOver = null;
   seq.dj = {
-    on: () => true,
     next: () => JSON.parse(JSON.stringify(next)),
     handover: (b, plan) => { handedOver = plan; for (const k of Object.keys(store.project)) delete store.project[k]; Object.assign(store.project, b); },
   };
-  seq.setSongMode(true, store.project.song.length - 2);
+  seq.setPlayMode('dj', store.project.song.length - 2);
   seq.play();
   let mixSeen = false;
   for (let guard = 0; guard < 20000 && !handedOver; guard++) {

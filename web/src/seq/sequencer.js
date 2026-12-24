@@ -73,7 +73,7 @@ export class Sequencer extends EventTarget {
     this.partId = store.project.parts[0]?.id;
     this.queued = null;
     this.queuedSong = null; // song chain entry the queued part starts, when one was picked
-    this.songMode = false;
+    this.playMode = 'part';
     this.songIndex = 0;
     this.songRepeat = 0;
     this.fillHeld = false;
@@ -85,7 +85,7 @@ export class Sequencer extends EventTarget {
     this.rec = null;       // { track, values, until }: knob moves being recorded
     this.genHistory = new GenHistory(); // earlier versions of tracks that evolve (G)
     this.tied = [];        // per track: { note, until } of the last note, for slides
-    // DJ mode (see model/dj.js): { on(), next() -> project, started(plan), handover(project, plan) }
+    // DJ mode (see model/dj.js): { next() -> project, started(plan), handover(project, plan) }
     this.dj = null;
     this.mix = null;       // while a song mixes into the next: { plan, b, step, tied }
     this.midiOut = null;   // tracks that play on an external synth (see midi/out.js)
@@ -147,15 +147,36 @@ export class Sequencer extends EventTarget {
     this.emit('queue', { partId: this.queued });
   }
 
-  setSongMode(on, index = this.songIndex) {
-    this.songMode = on;
-    this.songIndex = index;
-    this.songRepeat = 0;
-    if (on && this.project.song.length && !this.playing) {
-      this.partId = this.project.song[Math.min(index, this.project.song.length - 1)].part;
-      this.emit('part', { partId: this.partId });
+  get songMode() { return this.playMode !== 'part'; }
+
+  setPlayMode(mode, index) {
+    const song = this.project.song;
+    if (!['dj', 'song', 'part'].includes(mode)) throw new RangeError('Unknown play mode');
+    if (!song.length) mode = 'part';
+    if (mode === this.playMode && index == null) return;
+    if (mode !== 'dj') this.cancelMix();
+    const wasChain = this.songMode;
+    this.playMode = mode;
+    // Drop a pending chain jump, but keep a part explicitly cued from the grid.
+    if (mode === 'part' && this.queuedSong != null) {
+      this.queued = this.queuedSong = null;
+      this.emit('queue', { partId: null });
     }
-    this.emit('song', { on, index: this.songIndex, repeat: this.songRepeat });
+    // Switching between DJ and SONG must preserve the current pass through a repeated part.
+    if (index != null || !wasChain || !this.songMode) {
+      this.songIndex = Math.max(0, Math.min(index ?? this.songIndex, song.length - 1));
+      this.songRepeat = 0;
+      if (this.songMode) {
+        if (index == null && song[this.songIndex]?.part !== this.partId) {
+          this.songIndex = Math.max(0, song.findIndex(e => e.part === this.partId));
+        }
+        if (!this.playing) {
+          this.partId = song[this.songIndex].part;
+          this.emit('part', { partId: this.partId });
+        }
+      }
+    }
+    this.emit('song', { on: this.songMode, index: this.songIndex, repeat: this.songRepeat });
   }
 
   tick() {
@@ -209,7 +230,7 @@ export class Sequencer extends EventTarget {
       this.partId = song[this.songIndex].part;
       // DJ mode: reaching the last entry of the chain (or coming round to the top) starts the mix
       const last = song.length - 1;
-      if (this.dj?.on() && !this.mix && ((this.songIndex === last && prevIdx !== last) || (prevIdx === last && this.songIndex === 0))) this.startMix();
+      if (this.playMode === 'dj' && this.dj && !this.mix && ((this.songIndex === last && prevIdx !== last) || (prevIdx === last && this.songIndex === 0))) this.startMix();
     }
     this.emit('queue', { partId: this.queued });
     const at = this.nextTime;
@@ -285,7 +306,6 @@ export class Sequencer extends EventTarget {
     this.mix = null;
     this.dj.handover(b, plan); // replaces the project in place, so this.project is B from here on
     const song = this.project.song;
-    this.songMode = true;
     this.songIndex = song.length ? Math.min(plan.bNext, song.length - 1) : 0;
     this.songRepeat = 0;
     this.partId = song.length ? song[this.songIndex].part : this.project.parts[0].id;

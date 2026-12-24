@@ -120,9 +120,8 @@ a.small { display: inline-flex; align-items: center; text-decoration: none; }
   font-size: 9px; font-weight: 800; letter-spacing: 0.2em; color: var(--dim); margin: 2px 2px 8px;
 }
 .title-actions { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
-.parts-head .title-actions { flex: 1; }
-html:not(.phone) .parts-head .title-actions { flex-wrap: nowrap; }
-html:not(.phone) .parts-head .title-actions .mini { flex: 1 1 auto; padding-left: 0; padding-right: 0; }
+.edit-head .title-actions { flex: 1; max-width: 240px; flex-wrap: nowrap; }
+.edit-head .mini { flex: 1; padding: 4px 1px; letter-spacing: .04em; }
 
 /* tracks */
 .tracks { display: flex; flex-direction: column; }
@@ -256,6 +255,12 @@ button.machine {
 /* the chain sits on an even grid so the chips line up in columns */
 .song-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 4px; align-content: start; grid-auto-rows: max-content; min-height: 60px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 6px; }
 /* DJ mode: the next song, or the mix as it runs */
+.play-modes { display: flex; gap: 2px; background: #0005; border-radius: 4px; padding: 2px; }
+.play-modes .small { padding: 6px 8px; letter-spacing: .06em; box-shadow: none; }
+.play-modes .small.on { color: #141414; background: var(--accent); }
+.play-modes .small:disabled { opacity: .4; cursor: default; }
+html.phone .play-modes { flex: 1; }
+html.phone .play-modes .small { flex: 1; min-height: 36px; }
 .dj-line { font-size: 9px; font-weight: 800; letter-spacing: 0.1em; color: var(--faint); padding: 2px 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dj-line.mixing { color: var(--accent); }
 html.phone .dj-line { order: 9; }

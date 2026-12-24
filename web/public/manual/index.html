@@ -258,9 +258,9 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <h2>Songs and albums</h2>
   <div class="side-fig">
     <div>
-      <p class="intro"><span class="key">Songs</span> lists the built-in songs, grouped into albums by style or mood that fold open and shut. Loading one switches <b>SONG</b> mode on, so play runs the whole arrangement. Press <span class="key">Song</span> to loop just one part instead.</p>
+      <p class="intro"><span class="key">Songs</span> lists the built-in songs, grouped into albums by style or mood that fold open and shut. Choose a play mode above the arrangement. <b>DJ</b> mixes into the next song, <b>SONG</b> repeats the arrangement and <b>PART</b> repeats the selected part.</p>
       <p>Loading a song replaces what you had, and <b>Undo</b> brings yours back.</p>
-      <p>To write your own, press <span class="key">New</span>. <b>Empty</b> gives you one blank 16-step part on the eight starter sounds at 120 BPM; <b>Keep these sounds</b> keeps the open song's tracks and tempo and clears every note. Add parts with <span class="key">+New</span> and chain them with <span class="key">+Add</span>.</p>
+      <p>To write your own, press <span class="key">New</span>. <b>Empty</b> gives you one blank 16-step part on the eight starter sounds at 120 BPM; <b>Keep these sounds</b> keeps the open song's tracks and tempo and clears every note. Add parts with <span class="key">New</span> and chain them with <span class="key">+Add</span>.</p>
       <h3>Form</h3>
       <p><span class="key">Form</span> rearranges the song's parts into another shape: classic, short, big build, double drop, breakdown, journey or DJ tool. It picks parts by name (INTRO, VERSE, BUILD, DROP, BREAK, OUTRO and similar), so it works on your own songs too.</p>
     </div>
@@ -268,7 +268,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   </div>
 
   <h3>DJ and looping</h3>
-  <p><span class="key">DJ</span> (<kbd>J</kbd>) mixes library songs in album order and wraps to the first song. Select a generated channel to hear successive episodes of that channel. Turn DJ off to repeat the current song or episode, or turn SONG off to loop a part.</p>
+  <p><span class="key">DJ</span> (<kbd>J</kbd>) mixes library songs in album order and wraps to the first song. Select a generated channel to hear successive episodes of that channel. Choose SONG to repeat the current song or episode, or PART to loop a part.</p>
   <p>After an hour of playback without input, GRV-8 asks “Are you still there?” Choose Yes to keep listening or No to stop. Music continues while the question is open.</p>
   <div class="grid-cards">
     <div class="card"><h4>Bars 1–8 <span>BLEND</span></h4><p>The next song's hats fade in while the kick morphs into the next song's kick and the tempo glides across.</p></div>
@@ -304,7 +304,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p>Each track has an <span class="key">F</span> button. With F lit on some tracks, FILL changes only those tracks and the rest carry on. With no F lit, FILL changes every track.</p>
 
   <h3>Part buttons</h3>
-  <p><span class="key">+New</span>, <span class="key">Copy</span>, <span class="key">Name</span>, <span class="key">Clr</span> and <span class="key">Del</span> work on the part you are editing. <span class="key">Tools</span> works on the selected track in that part: euclidean rhythm, random pattern, shift left or right, reverse, thin out, clear, clear locks, and double the part length. All of it can be undone.</p>
+  <p><span class="key">NEW</span>, <span class="key">CPY</span>, <span class="key">NME</span>, <span class="key">CLR</span> and <span class="key">DEL</span> work on the part you are editing. <span class="key">Tools</span> below the step keys edits the selected track in that part. Double Part Length affects every track in the part. All of it can be undone.</p>
 </section>
 
 <!-- ============================================================ -->
@@ -322,7 +322,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
           <tr><td><span class="key">G</span></td><td>Let the track evolve (see <a href="#gen">Generative tracks</a>).</td></tr>
         </tbody>
       </table></div>
-      <p><span class="key">+</span> adds a track (up to 16), <span class="key">−</span> removes the selected one, <span class="key">Name</span> renames it. Number keys <kbd>1</kbd>–<kbd>0</kbd> select tracks.</p>
+      <p><span class="key">NEW</span> adds a track (up to 16). <span class="key">CPY</span> duplicates its sound, settings and steps across all parts. The copy starts muted, including in saved scenes. <span class="key">NME</span> renames the selected track and <span class="key">DEL</span> removes it from every part. Number keys <kbd>1</kbd>–<kbd>0</kbd> select tracks.</p>
     </div>
     <figure><a class="zoom" href="img/tracks.jpg"><img class="shot" src="img/tracks.jpg" width="204" height="493" alt="The track list: KICK, CLAP, C.HAT, O.HAT, SWEEP, BASS, STAB and PAD, each with M, S, F and G buttons, and the scene buttons below." loading="lazy"></a></figure>
   </div>
@@ -541,7 +541,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
       <tr><td>Knob page ▲ ▼</td><td>Previous or next page: TRIG NOTE SRC MIX FX LFO GEN MST HOT.</td></tr>
       <tr><td>Scene ▶</td><td>FILL: tap plays the fill to the end of the bar, hold keeps it going.</td></tr>
       <tr><td>Function</td><td>STUTTER loops the last sixteenth of the mix while held.</td></tr>
-      <tr><td>Play, Stop, Record, Loop</td><td>Play, stop, REC, SONG on or off.</td></tr>
+      <tr><td>Play, Stop, Record, Loop</td><td>Play, stop, REC, switch between SONG and PART.</td></tr>
       <tr><td>Undo</td><td>Undo. Shift + Undo: redo.</td></tr>
       <tr><td>Pitch wheel</td><td>Hot FILTER: down closes a low pass, up opens a high pass, letting go turns it off.</td></tr>
       <tr><td>Mod wheel</td><td>Hot RISE.</td></tr>

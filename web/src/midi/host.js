@@ -72,7 +72,7 @@ export class Host {
   stop() { this.app.stop(); }
   togglePlay() { this.app.togglePlay(); }
   toggleRec() { this.app.toggleRec(); }
-  toggleSong() { this.seq.setSongMode(!this.seq.songMode); }
+  toggleSong() { this.seq.setPlayMode(this.seq.songMode ? 'part' : 'song'); }
   undo() { this.app.store.undo(); }
   redo() { this.app.store.redo(); }
 

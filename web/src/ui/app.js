@@ -15,7 +15,7 @@ import {
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
-  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, TRACK_LENGTHS, addTrack, captureScene, clonePart, cloneStep, emptyProject, fillParts, lengthAt, lengthStop, makePart, recallScene, removeTrack, restoreTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
+  MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, TRACK_LENGTHS, addTrack, captureScene, clonePart, cloneStep, copyTrack, emptyProject, fillParts, lengthAt, lengthStop, makePart, recallScene, removeTrack, restoreTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
 import { SONGS, songAlbums } from '../model/songs.js';
 import { bindListening } from './listening.js';
@@ -85,9 +85,8 @@ export class App {
     this.bindSequencer();
     this.listening = bindListening(this.seq, () => this.stop());
     // DJ follows album order or continues the selected channel.
-    this.djOn = this.project.song.length > 0;
     this.bindDj();
-    if (this.djOn) this.seq.setSongMode(true, 0);
+    this.seq.setPlayMode('dj', 0);
     this.bindKeys();
     store.addEventListener('change', (e) => this.onChange(e.detail.what));
     this.renderAll();
@@ -301,11 +300,13 @@ export class App {
       this.bindScene(b, i);
       return b;
     });
+    const action = (label, title, click) => h('button.mini', { title, 'aria-label': `${label} — ${title}`, on: { click } }, label);
     const strip = h('aside.tracks',
-      h('div.panel-title', 'TRACKS', this.cpuTexts[1], h('div.title-actions',
-        h('button.mini', { on: { click: () => this.addTrack() }, title: `Add a track (up to ${MAX_TRACKS})` }, '+'),
-        h('button.mini', { on: { click: () => this.removeTrack() }, title: 'Remove the selected track' }, '−'),
-        h('button.mini', { on: { click: () => this.renameTrack() }, title: 'Rename the selected track' }, 'NAME'))),
+      h('div.panel-title.edit-head', 'TRACKS', this.cpuTexts[1], h('div.title-actions',
+        action('NEW', `New track (up to ${MAX_TRACKS})`, () => this.addTrack()),
+        action('CPY', 'Copy this track across all parts, initially muted', () => this.copyTrack()),
+        action('NME', 'Rename the selected track', () => this.renameTrack()),
+        action('DEL', 'Delete this track from all parts', () => this.removeTrack()))),
       this.trackList,
       h('div.scene-row', h('span.mini-label', 'SCENES'), ...this.sceneBtns, this.sceneClr = h('button.mini.scene-clr', {
         title: 'Empty a scene: press CLR, then the scene',
@@ -355,25 +356,28 @@ export class App {
     this.fillPick = h('button.mini', { title: 'Which fill part FILL plays; click for the next one. Hold for a new drum fill: it is added to the song, the others stay' }, 'NO FILL');
     this.bindFillPick();
     this.bindFill();
-    this.songToggle = h('button.small.toggle', { on: { click: () => this.seq.setSongMode(!this.seq.songMode) }, title: 'Play the chain' }, 'SONG');
     this.songList = h('div.song-list');
-    this.djToggle = h('button.small.toggle', { on: { click: () => this.toggleDj() }, title: 'DJ mode (J): mix songs in album order or continue the selected channel' }, 'DJ');
+    this.playModes = h('div.play-modes', { role: 'group', 'aria-label': 'Play mode' },
+      ...Object.entries({
+        dj: 'Mix songs in album order or continue the selected channel (J)',
+        song: 'Repeat the song arrangement',
+        part: 'Repeat the selected part',
+      }).map(([mode, title]) => h('button.small.toggle', {
+        title, dataset: { mode }, on: { click: () => this.seq.setPlayMode(mode) },
+      }, mode.toUpperCase())));
     this.djLine = h('div.dj-line', { hidden: true });
     const side = h('aside.side',
-      // no PARTS label: the part buttons below say what this is, and the actions then fit on one line
-      h('div.panel-title.parts-head',
-        h('div.title-actions',
-          h('button.mini', { on: { click: () => this.newPart() }, title: 'New empty part' }, '+NEW'),
-          h('button.mini', { on: { click: () => this.copyPart() }, title: 'Duplicate this part' }, 'COPY'),
-          h('button.mini', { on: { click: () => this.renamePart() }, title: 'Rename this part' }, 'NAME'),
-          h('button.mini', { on: { click: () => this.pickTool() }, title: 'Pattern tools for the selected track' }, 'TOOLS'),
-          h('button.mini', { on: { click: () => this.clearPart() }, title: 'Clear all steps of this part' }, 'CLR'),
-          h('button.mini', { on: { click: () => this.deletePart() }, title: 'Delete this part' }, 'DEL'))),
+      h('div.panel-title.edit-head.parts-head', 'PARTS', h('div.title-actions',
+        action('NEW', 'New empty part', () => this.newPart()),
+        action('CPY', 'Copy this part', () => this.copyPart()),
+        action('NME', 'Rename this part', () => this.renamePart(this.editPart().id)),
+        action('CLR', 'Clear all steps of this part', () => this.clearPart()),
+        action('DEL', 'Delete this part', () => this.deletePart()))),
       this.partGrid,
       h('div.fill-row', this.fillBtn, this.stutterBtn),
       h('div.fill-row', this.fillPick,
         h('button.mini', { on: { click: () => this.setFillPart() }, title: 'Mark or unmark the current part as a fill; a song can have several' }, 'FILL PART ±')),
-      h('div.panel-title', 'SONG', h('div.title-actions', this.djToggle, this.songToggle,
+      h('div.panel-title', this.playModes, h('div.title-actions',
         h('button.mini', { on: { click: () => this.pickForm() }, title: 'Rebuild the chain from a song form' }, 'FORM'),
         h('button.mini', { on: { click: () => this.addToSong() }, title: 'Append the current part to the chain' }, '+ADD'))),
       this.djLine,
@@ -406,7 +410,8 @@ export class App {
     this.screenWrap.addEventListener('wheel', touch, { capture: true, passive: true });
     encoders.addEventListener('pointerdown', () => { if (this.page !== 'hot') touch(); }, true);
     this.codeWrap.addEventListener('keydown', touch, true);
-    const steps = h('footer.steps', stepKeyRow, h('div.step-foot', this.stepHint, this.stepTools, this.stepPages));
+    const patternTools = action('TOOLS', 'Edit the selected track in this part', () => this.pickTool());
+    const steps = h('footer.steps', stepKeyRow, h('div.step-foot', patternTools, this.stepHint, this.stepTools, this.stepPages));
 
     // hot knobs: four big performance controls on the whole mix. They are not saved with the song.
     this.hot = Object.fromEntries(HOT.map((k) => [k.key, k.rest]));
@@ -461,8 +466,10 @@ export class App {
   midiOutChanged() { this.renderTracks(); this.renderKnobs(); }
 
   onChange(what) {
+    if (!this.project.song.length && this.seq.songMode) this.seq.setPlayMode('part', 0);
     this.keyCache = undefined;
     if (what === 'all') {
+      this.track = Math.min(this.track, this.project.tracks.length - 1);
       this.renderMachine();
       for (const syn of this.project.synths ?? []) this.store.engine?.addSynthDef(syn.name, b64.decode(syn.data)).catch(() => {});
       this.selSteps.clear();
@@ -544,7 +551,6 @@ export class App {
 
   renderTracks() {
     const tracks = this.project.tracks;
-    if (this.track >= tracks.length) this.track = tracks.length - 1;
     if (this.trackRows.length !== tracks.length) this.buildTrackRows();
     const anySolo = tracks.some((t) => t.solo);
     tracks.forEach((t, i) => {
@@ -793,11 +799,16 @@ export class App {
 
   renderSong() {
     const { seq } = this;
-    this.songToggle.classList.toggle('on', seq.songMode);
+    for (const button of this.playModes.children) {
+      const active = button.dataset.mode === seq.playMode;
+      button.classList.toggle('on', active);
+      button.setAttribute('aria-pressed', String(active));
+      button.disabled = !this.project.song.length && button.dataset.mode !== 'part';
+    }
     this.renderDj();
     const song = this.project.song;
     if (!song.length) {
-      this.songList.replaceChildren(h('div.empty', 'Add parts to build a song. Turn SONG on to play the chain.'));
+      this.songList.replaceChildren(h('div.empty', 'Add parts to build a song.'));
       return;
     }
     this.songList.replaceChildren(...song.map((entry, idx) => {
@@ -816,22 +827,12 @@ export class App {
   // ------------------------------------------------------------------ DJ mode
 
   toggleDj() {
-    this.djOn = !this.djOn;
-    if (this.djOn) {
-      if (!this.seq.songMode) this.seq.setSongMode(true);
-      const next = nextDjSong(this.project);
-      this.say(next ? `DJ ON: NEXT ${next.name}` : 'DJ ON: LOOPING THIS SONG', false, 4000);
-    } else {
-      this.seq.cancelMix();
-      this.say('DJ OFF');
-    }
-    this.renderSong();
+    this.seq.setPlayMode(this.seq.playMode === 'dj' ? 'song' : 'dj');
   }
 
   /** What the sequencer asks DJ mode for: the next song, and the handover when the mix is over. */
   bindDj() {
     this.seq.dj = {
-      on: () => !!this.djOn,
       next: () => {
         this.djNext = nextDjSong(this.project);
         const b = this.djNext?.build();
@@ -859,10 +860,8 @@ export class App {
 
   /** The DJ line under SONG: the next song, or how far the mix is. */
   renderDj() {
-    if (!this.djToggle) return;
-    this.djToggle.classList.toggle('on', !!this.djOn);
-    this.djLine.hidden = !this.djOn;
-    if (!this.djOn) return;
+    this.djLine.hidden = this.seq.playMode !== 'dj';
+    if (this.djLine.hidden) return;
     const mix = this.seq.mix;
     if (mix) {
       const bar = Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1);
@@ -969,7 +968,8 @@ export class App {
       this.say(`${engine.label} ENGINE READY`);
       if (wasPlaying) this.play();
     } catch (e) {
-      this.say(`ENGINE ERROR: ${e.message}`.toUpperCase(), true, 6000);
+      console.error(e);
+      this.say(`ENGINE ERROR: ${e.message} · TAP PLAY TO RETRY`.toUpperCase(), true, 6000);
     }
     this.booting = false;
   }
@@ -979,6 +979,10 @@ export class App {
   play() {
     if (!this.powered) { this.powerOn().then(() => this.play()); return; }
     unlockAudio();
+    if (this.store.engine?.status === 'error' && !this.booting) {
+      this.startEngine().then(() => { if (this.store.engine?.ready) this.play(); });
+      return;
+    }
     this.store.engine?.resume?.();
     // A sampler song may have been selected while a synth-only boot was finishing.
     const engine = this.store.engine;
@@ -1035,15 +1039,7 @@ export class App {
       this.selSteps.clear(); this.renderParts(); this.renderSteps(); this.renderKnobs(); this.codeView.syncFromPart(true);
     });
     seq.addEventListener('queue', () => { this.renderParts(); this.renderSong(); });
-    seq.addEventListener('song', () => {
-      // DJ mixes at the end of the chain, so it needs SONG: turning SONG off turns DJ off too.
-      if (this.djOn && !seq.songMode) {
-        this.djOn = false;
-        seq.cancelMix();
-        this.say('DJ OFF (LOOPING ONE PART)');
-      }
-      this.renderSong();
-    });
+    seq.addEventListener('song', () => this.renderSong());
     seq.addEventListener('transport', () => { this.renderEngine(); this.renderSong(); this.renderSteps(); });
   }
 
@@ -1161,6 +1157,15 @@ export class App {
     let index = -1;
     this.store.edit('all', (p) => { index = addTrack(p, machine); });
     if (index >= 0) { this.selectTrack(index, true); this.say(`TRACK ${index + 1}: ${this.project.tracks[index].name}`); }
+  }
+
+  copyTrack() {
+    if (this.project.tracks.length >= MAX_TRACKS) { this.say(`${MAX_TRACKS} TRACKS AT MOST`, true); return; }
+    let index;
+    this.store.edit('all', (p) => { index = copyTrack(p, this.track); });
+    this.selectTrack(index);
+    this.trackRows[index].row.scrollIntoView({ block: 'nearest' });
+    this.say(`COPIED TO ${this.curTrack().name} · MUTED`);
   }
 
   removeTrack() {
@@ -1742,7 +1747,7 @@ export class App {
   }
 
   jumpSong(idx) {
-    if (!this.seq.songMode) this.seq.setSongMode(true, idx);
+    if (!this.seq.songMode) this.seq.setPlayMode('song', idx);
     else if (!this.seq.playing) { this.seq.songIndex = idx; this.seq.songRepeat = 0; }
     this.cuePart(this.project.song[idx].part, idx); // while playing, the jump happens when the part ends
     this.renderSong();
@@ -1767,7 +1772,7 @@ export class App {
     const chain = buildForm(this.project, id);
     this.store.edit('song', (p) => { p.song = chain; });
     if (this.seq.songMode) { this.seq.songIndex = 0; this.seq.songRepeat = 0; }
-    else if (!this.seq.playing) this.seq.setSongMode(true, 0);
+    else if (!this.seq.playing) this.seq.setPlayMode('song', 0);
     this.renderSong();
     this.say(`FORM: ${FORMS.find((f) => f.id === id).name} · ${chainBars(this.project, chain)} BARS (UNDO TO GO BACK)`, false, 3000);
   }
@@ -1775,7 +1780,8 @@ export class App {
   /** Pattern tools for the selected track in the current part. */
   async pickTool() {
     const t = this.curTrack();
-    const tool = await pick(`TOOLS · ${t.name}`, [
+    const part = this.editPart();
+    const tool = await pick(`TOOLS · ${t.name} · ${part.name}`, [
       { label: 'EUCLID', detail: 'spread a number of hits evenly over each bar', value: 'euclid' },
       { label: 'RANDOM', detail: 'a new pattern from the notes this track uses', value: 'random' },
       { label: 'SHIFT LEFT', detail: 'one step earlier', value: 'left' },
@@ -1784,10 +1790,9 @@ export class App {
       { label: 'THIN', detail: 'drop every other hit', value: 'thin' },
       { label: 'CLEAR TRACK', detail: 'remove this track\'s steps in this part', value: 'clear' },
       { label: 'CLEAR LOCKS', detail: 'remove locked and recorded knob values from this track in this part', value: 'unlock' },
-      { label: 'DOUBLE LENGTH', detail: 'repeat the whole part to twice its length', value: 'double' },
+      { label: 'DOUBLE PART LENGTH', detail: 'repeat the whole part to twice its length', value: 'double' },
     ]);
-    if (!tool) return;
-    const part = this.editPart();
+    if (!tool || !this.project.parts.includes(part) || t !== this.curTrack()) return;
     // the tools work on the track's own steps, which can be fewer than the part's
     const steps = part.tracks[this.track].slice(0, trackLen(part, this.track));
     let next = null;
@@ -1912,8 +1917,7 @@ export class App {
     this.store.replace(emptyProject(choice === 'keep' ? this.project : null));
     this.seq.partId = this.project.parts[0].id;
     // nothing to chain yet: loop the one part, DJ off
-    this.djOn = false;
-    this.seq.setSongMode(false, 0);
+    this.seq.setPlayMode('part', 0);
     this.track = 0;
     this.seq.fillIndex = 0;
     this.selSteps.clear();
@@ -1932,7 +1936,7 @@ export class App {
     this.store.replace(song.build());
     this.seq.partId = this.project.parts[0].id;
     // A picked song starts in song mode, so PLAY runs the whole arrangement.
-    this.seq.setSongMode(this.project.song.length > 0, 0);
+    this.seq.setPlayMode(this.seq.playMode === 'dj' ? 'dj' : 'song', 0);
     this.track = 0;
     this.seq.fillIndex = 0;
     this.renderAll();

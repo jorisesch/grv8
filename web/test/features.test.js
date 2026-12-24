@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MACHINES, FX_PARAMS } from '../src/model/machines.js';
 import { applyLfos, lfoValue, LFO_WAVES } from '../src/model/lfo.js';
-import { addTrack, captureScene, demoProject, recallScene, removeTrack, sceneIsOn, toggleFill, validateProject, MAX_TRACKS } from '../src/model/project.js';
-import { KITS, PRESETS, applyKit, kitFromProject, roleOfTrack } from '../src/model/presets.js';
+import { addTrack, captureScene, copyTrack, demoProject, recallScene, removeTrack, sceneIsOn, toggleFill, validateProject, MAX_TRACKS } from '../src/model/project.js';
+import { KITS, PRESETS, restoreOriginalKit, applyKit, kitFromProject, roleOfTrack } from '../src/model/presets.js';
 import { voiceMessages } from '../src/seq/sequencer.js';
 import { SONGS, songFromSearch } from '../src/model/songs.js';
 
@@ -507,4 +507,50 @@ test('the machine menu lists every built-in machine once', async () => {
   const { MACHINE_GROUPS } = await import('../src/model/machines.js');
   const listed = MACHINE_GROUPS.flatMap((g) => Object.keys(g.machines));
   assert.deepEqual([...listed].sort(), Object.keys(MACHINES).filter((m) => !MACHINES[m].custom).sort());
+});
+
+test('copying a track preserves every pattern, independent lengths, locks and original sounds', () => {
+  const p = demoProject();
+  p.tracks[0].name = 'LONGKICK';
+  p.tracks[1].name = 'LONGKIC2';
+  p.tracks[0].solo = true;
+  p.tracks[0].midi = { ch: 7 };
+  p.scenes[0] = captureScene(p);
+  const part = p.parts[0];
+  part.lens = p.tracks.map((_, i) => i ? part.length : 4);
+  part.tracks[0][0] = { notes: [36], locks: { amp: 0.4 } };
+  part.home = { 0: structuredClone(part.tracks[0]) };
+  const original = structuredClone(p.tracks[0].params);
+  applyKit(p, KITS[0]);
+  const i = copyTrack(p, 0);
+  const copy = p.tracks[i];
+  assert.equal(i, 8);
+  assert.equal(copy.name, 'LONGKIC3');
+  assert.ok(copy.mute && !copy.solo);
+  assert.ok(sceneIsOn(p, p.scenes[0]));
+  assert.equal(part.lens[i], 4);
+  for (const a of p.parts) assert.deepEqual(a.tracks[i], a.tracks[0]);
+  assert.deepEqual(part.home[i], part.home[0]);
+  assert.notEqual(part.home[i], part.home[0]);
+  assert.notEqual(copy.lfos[0], p.tracks[0].lfos[0]);
+  assert.notEqual(copy.mix, p.tracks[0].mix);
+  copy.midi.ch = 8;
+  assert.equal(p.tracks[0].midi.ch, 7);
+  part.tracks[i][0].locks.amp = 1;
+  assert.equal(part.tracks[0][0].locks.amp, 0.4);
+  assert.ok(removeTrack(p, 0));
+  assert.ok(part.home[i - 1]);
+  restoreOriginalKit(p);
+  assert.deepEqual(copy.params, original);
+});
+
+test('copying respects the track limit and legacy mute-only scenes', () => {
+  const p = demoProject();
+  p.scenes[1] = { mutes: p.tracks.map(() => false) };
+  assert.equal(copyTrack(p, -1), -1);
+  while (p.tracks.length < MAX_TRACKS) assert.ok(copyTrack(p, 0) >= 0);
+  assert.equal(p.scenes[1].mutes.length, MAX_TRACKS);
+  assert.equal(copyTrack(p, 0), -1);
+  assert.equal(p.tracks.length, MAX_TRACKS);
+  assert.equal(new Set(p.tracks.map(t => t.name)).size, MAX_TRACKS);
 });

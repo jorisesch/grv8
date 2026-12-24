@@ -35,7 +35,7 @@ function playback() {
 // Call from a touchend/click handler. Safe to call on every tap.
 export function unlockAudio() {
   playback();
-  if (!ctx) {
+  if (!ctx || ctx.state === 'closed') {
     const AC = window.AudioContext || window.webkitAudioContext;
     ctx = new AC({ latencyHint: 'interactive', sampleRate: 48000 });
   }
@@ -46,9 +46,22 @@ export function unlockAudio() {
 export const audioContext = () => ctx;
 export const audioRunning = () => ctx?.state === 'running';
 
+// SuperSonic retires the worklet but does not close a context supplied by the host.
+export function releaseAudio() {
+  const old = ctx;
+  ctx = null;
+  silence?.pause();
+  if (!old) return;
+  old.onstatechange = null;
+  if (old.state !== 'closed') old.close().catch(() => {});
+}
+
 // Keep trying on every tap until the context runs (and again if iOS
 // interrupts it, e.g. after a call or switching apps).
 export function installUnlock(onChange) {
+  window.addEventListener('pagehide', (event) => {
+    if (!event.persisted) releaseAudio();
+  });
   const tap = () => { unlockAudio(); ctx.onstatechange ??= () => onChange?.(ctx.state); };
   for (const ev of ['touchend', 'click', 'keydown']) window.addEventListener(ev, tap, { capture: true, passive: true });
 }

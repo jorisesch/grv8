@@ -1,8 +1,9 @@
 import test from 'node:test';
+import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { songFromSearch } from '../src/model/songs.js';
-import { usesSamples } from '../src/engine/samples.js';
-import { WasmEngine } from '../src/engine/wasm.js';
+import { parseWav, usesSamples } from '../src/engine/samples.js';
+import { SAMPLE_POOL_BYTES, WasmEngine } from '../src/engine/wasm.js';
 import { SAW_BUF, SAW_TABLES, sawTableMessages } from '../src/engine/engine.js';
 import { SAMPLE_BUF } from '../src/engine/samples.js';
 import { b64 } from '../src/model/synthdef.js';
@@ -52,4 +53,55 @@ test('the supersaw tables stay clear of other buffers and below 20 kHz', () => {
     const highest = 55 * 2 ** (i / 2);
     assert.ok(harmonics * highest <= 20000 && (harmonics + 1) * highest > 20000);
   }
+});
+
+test('the whole sample bank fits the fixed WASM pool at 48 kHz with room for allocation overhead', () => {
+  const dir = new URL('../public/samples/', import.meta.url);
+  const samples = readdirSync(dir).filter(name => name.endsWith('.wav'));
+  assert.ok(samples.length);
+  let bytes = 0;
+  for (const name of samples) {
+    const { data, rate } = parseWav(readFileSync(new URL(name, dir)));
+    bytes += Math.ceil(data.length * 48000 / rate) * Float32Array.BYTES_PER_ELEMENT;
+  }
+  assert.ok(bytes < SAMPLE_POOL_BYTES * 0.9, `sample bank needs ${bytes} bytes before overhead`);
+});
+
+test('memory pressure during reload retires the failed engine before one automatic retry', async () => {
+  const engine = new WasmEngine();
+  const events = [];
+  engine.startSonic = async () => {
+    assert.equal(engine.sonic, null);
+    events.push('boot');
+    engine.sonic = { async shutdown() { events.push('retire'); } };
+    if (events.length === 1) throw new RangeError('Out of memory');
+  };
+  await engine.boot({}, () => false);
+  assert.equal(engine.ready, true);
+  assert.deepEqual(events, ['boot', 'retire', 'boot']);
+  await engine.shutdown();
+  assert.equal(engine.sonic, null);
+});
+
+test('persistent memory failure stops retrying, and Play can start a clean engine', async () => {
+  const engine = new WasmEngine();
+  let attempts = 0;
+  engine.startSonic = async () => {
+    attempts++;
+    if (attempts <= 2) throw new RangeError('WebAssembly.Memory: Out of memory');
+  };
+  await assert.rejects(engine.boot({}, () => false), /Out of memory/);
+  assert.equal(engine.status, 'error');
+  assert.equal(attempts, 2);
+  await engine.boot({}, () => false);
+  assert.ok(engine.ready);
+});
+
+test('unrelated engine errors are reported immediately', async () => {
+  const engine = new WasmEngine();
+  let attempts = 0;
+  engine.startSonic = async () => { attempts++; throw new Error('bad bank'); };
+  await assert.rejects(engine.boot({}, () => false), /bad bank/);
+  assert.equal(attempts, 1);
+  assert.equal(engine.error, 'bad bank');
 });
