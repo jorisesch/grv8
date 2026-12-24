@@ -281,15 +281,15 @@ export const KITS = [
     ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('umbra', 'OBSIDIAN'), lead: k('umbra', 'CORONA', { revSend: 0.22, dlySend: 0.24 }),
     pad: k('umbra', 'PENUMBRA', { revSend: 0.42, dlySend: 0.09 }) } },
-  { id: 'umbra-ii', name: 'UMBRA II', detail: 'wide saws, opal pad', sounds: {
+  { id: 'umbra-ii', name: 'PENUMBRA', detail: 'wide saws, opal pad', sounds: {
     ...drums909,
     bass: k('u2va', 'GRAPHITE'), lead: k('u2hs', 'ZENITH', { revSend: 0.2, dlySend: 0.21 }),
     pad: k('u2wt', 'OPAL', { revSend: 0.36, dlySend: 0.08 }) } },
-  { id: 'umbra-ii-grain', name: 'UMBRA II GRAIN', detail: 'octave grains, PWM bass', sounds: {
+  { id: 'umbra-ii-grain', name: 'PENUMBRA GRAIN', detail: 'octave grains, PWM bass', sounds: {
     ...drums909,
     bass: k('u2va', 'COIL'), lead: k('u2hs', 'BLUE HOUR', { revSend: 0.2, dlySend: 0.21 }),
     pad: k('u2gr', 'AFTERGLOW', { revSend: 0.36, dlySend: 0.08 }) } },
-  { id: 'umbra-ii-sync', name: 'UMBRA II SYNC', detail: 'sync lead, glass pad', sounds: {
+  { id: 'umbra-ii-sync', name: 'PENUMBRA SYNC', detail: 'sync lead, glass pad', sounds: {
     ...drums909,
     bass: k('u2va', 'SLATE'), lead: k('u2pls', 'RAZOR', { revSend: 0.2, dlySend: 0.21 }),
     pad: k('u2wt', 'PRISM', { kitGain: 10 ** (-2 / 20), revSend: 0.36, dlySend: 0.08 }) } },

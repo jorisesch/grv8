@@ -60,9 +60,9 @@ var umbraFX = { |sig, motion, drive|
 	sig + ((wet - sig) * motion * 0.32);
 };
 
-// UMBRA II. Each oscillator callback builds a separate graph at compile time.
+// PENUMBRA. Each oscillator callback builds a separate graph at compile time.
 // Each side has its own filter envelope. Motion blends in two offset delay taps.
-var umbraII = { |name, source, level, parallel=false, sweepDepth=4, chorusMix=0.29|
+var penumbra = { |name, source, level, parallel=false, sweepDepth=4, chorusMix=0.29|
 	defs.add(SynthDef(name, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.2, dlySend=0.2, keyAmt=0,
 		freq=220, sus=0.2, shape=0.5, spread=0.4, cutoff=1000, res=0.3, drive=0.35, motion=0.45, attack=0.005, release=0.3|
 		var env = EnvGen.ar(Env([0,1,1,0], [attack,sus,release], [1,0,-4]), doneAction: 2);
@@ -388,7 +388,7 @@ defs.add(SynthDef(\gb_umbragr, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0
 
 // Each side has four detuned saws. Offset each by a fraction of its own
 // period for independent starts without changing pitch. Keep a mono core.
-umbraII.(\gb_u2hs, { |f,x,w,e,d|
+penumbra.(\gb_u2hs, { |f,x,w,e,d|
 	var count = x * 4;
 	var pairs = Mix.fill(4, { |i|
 		var det = [[0.002,-0.0024],[-0.0057,0.0051],[0.0107,-0.0119],[-0.018,0.017]][i];
@@ -404,7 +404,7 @@ umbraII.(\gb_u2hs, { |f,x,w,e,d|
 }, 1.27, true, 6, 0.15);
 
 // Bass. Keep the fundamental in the centre and put width in the harmonics.
-umbraII.(\gb_u2va, { |f,x,w,e,d|
+penumbra.(\gb_u2va, { |f,x,w,e,d|
 	var pwm = 0.43 + (SinOsc.kr(0.43) * x * 0.31);
 	var body = (Saw.ar(f) * 0.43) + (SinOsc.ar(f) * 0.27);
 	var edge = Pulse.ar(f * (2 + ([-0.009,0.009] * w)), pwm);
@@ -412,7 +412,7 @@ umbraII.(\gb_u2va, { |f,x,w,e,d|
 }, 1.23);
 
 // Move through harmonic groups with a slowly shifting formant.
-umbraII.(\gb_u2wt, { |f,x,w,e,d|
+penumbra.(\gb_u2wt, { |f,x,w,e,d|
 	var index = (x + (d*w*0.39) + (e*0.18)).clip(0,1);
 	var h = SinOsc.ar(f * [1,2,3,4,5,7,9,11]);
 	var frames = [h[0], h[0] + (h[1]*0.58), h[0] + (h[2]*0.65) + (h[4]*0.31),
@@ -421,7 +421,7 @@ umbraII.(\gb_u2wt, { |f,x,w,e,d|
 }, 0.42, true);
 
 // A quiet tone anchors a cloud of drifting grains with occasional octaves.
-umbraII.(\gb_u2gr, { |f,x,w,e,d|
+penumbra.(\gb_u2gr, { |f,x,w,e,d|
 	var dur = 0.065 + (x*0.21);
 	var trig = Impulse.ar(5/dur);
 	var pitch = f * (1 + (TRand.ar(-0.023,0.023,trig)*w)) * (1 + (TRand.ar(0,1,trig) < (w*0.31)));
@@ -430,7 +430,7 @@ umbraII.(\gb_u2gr, { |f,x,w,e,d|
 }, 0.76, true);
 
 // Hard sync sweep layered with pulse width modulation.
-umbraII.(\gb_u2pls, { |f,x,w,e,d|
+penumbra.(\gb_u2pls, { |f,x,w,e,d|
 	var sync = SyncSaw.ar(f, f * (1.01 + (x*2) + (e*w*3)));
 	var pulse = Pulse.ar(f, 0.48 + (d*w*0.32));
 	LeakDC.ar((sync*0.27) + (pulse*0.24))
