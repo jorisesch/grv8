@@ -968,7 +968,8 @@ export class App {
       this.say(`${engine.label} ENGINE READY`);
       if (wasPlaying) this.play();
     } catch (e) {
-      this.say(`ENGINE ERROR: ${e.message}`.toUpperCase(), true, 6000);
+      console.error(e);
+      this.say(`ENGINE ERROR: ${e.message} · TAP PLAY TO RETRY`.toUpperCase(), true, 6000);
     }
     this.booting = false;
   }
@@ -978,6 +979,10 @@ export class App {
   play() {
     if (!this.powered) { this.powerOn().then(() => this.play()); return; }
     unlockAudio();
+    if (this.store.engine?.status === 'error' && !this.booting) {
+      this.startEngine().then(() => { if (this.store.engine?.ready) this.play(); });
+      return;
+    }
     this.store.engine?.resume?.();
     // A sampler song may have been selected while a synth-only boot was finishing.
     const engine = this.store.engine;
