@@ -435,7 +435,7 @@ html:not(.phone) .hot-row { display: none; }
 .knob.hot .knob-value { grid-column: 3; grid-row: 1; justify-self: end; font-size: 11px; height: auto; color: var(--dim); }
 .knob.hot.on .knob-value { color: var(--text); }
 .knob.hot .knob-note { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 740px) {
   .hot-row { grid-template-columns: repeat(2, 1fr); gap: 8px; }
 }
 
@@ -453,7 +453,7 @@ html:not(.phone) .hot-row { display: none; }
 /* iPad and the Mac "Designed for iPad" window: the screen and its knobs on the left, parts, fills and the
    song on the right, so switching parts never needs a scroll. Tracks sit in a compact strip above both,
    and the top bar keeps to one line. */
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 741px) and (max-width: 1100px) {
   html:not(.phone) .topbar { flex-wrap: nowrap; gap: 10px; padding-bottom: 8px; }
   html:not(.phone) .device { gap: 10px; padding-top: 8px; }
   html:not(.phone) .brand { gap: 8px; flex: 0 1 auto; }
@@ -489,7 +489,7 @@ html:not(.phone) .hot-row { display: none; }
 /* Everything fits one window whatever the length of the song: a long list of tracks, parts or song chips
    scrolls in its own panel and never pushes the step keys off the bottom. The iPad app cannot scroll the
    page, so what does not fit there cannot be reached; a very short window scrolls inside the device. */
-@media (min-width: 761px) {
+@media (min-width: 741px) {
   html:not(.phone) .device {
     height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto;
     padding-bottom: max(16px, env(safe-area-inset-bottom));
@@ -510,20 +510,26 @@ html:not(.phone) .hot-row { display: none; }
   html:not(.phone) .part-grid.many .part-len { font-size: 0; }
   html:not(.phone) .part-grid.many .part.is-fill .part-len::before { content: 'F'; font-size: 9px; }
 }
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 741px) and (max-width: 1100px) {
   html:not(.phone) .body { grid-template-rows: auto minmax(0, 1fr); }
   html:not(.phone) .display { flex: 0 1 auto; min-height: 150px; max-height: 380px; }
 }
-/* A tablet held upright: the step keys sit right under the top bar, within reach and never below the fold,
-   and are a little taller for fingers. The height left under the panels goes to the screen. */
-@media (max-width: 1100px) and (orientation: portrait) {
-  html:not(.phone) .topbar { order: -2; }
-  html:not(.phone) .steps { order: -1; padding-top: 0; border-top: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  html:not(.phone) .step { aspect-ratio: auto; height: 48px; }
-}
-@media (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) {
+/* A tablet held upright: the step keys follow right under the panels instead of sitting at the bottom of the
+   page, and are taller for fingers. The lists stop growing early, so a long song does not push the keys down. */
+@media (min-width: 741px) and (max-width: 1100px) and (orientation: portrait) {
+  html:not(.phone) .body { flex: 0 1 auto; }
+  html:not(.phone) .part-grid { max-height: 236px; }
+  html:not(.phone) .song-list { max-height: 150px; }
+  html:not(.phone) .step { aspect-ratio: auto; height: 60px; }
+  /* the screen fills its column down to the keys */
   html:not(.phone) .centre > * { flex: none; }
-  html:not(.phone) .display { flex: 1 1 0; aspect-ratio: auto; max-height: 46vw; }
+  html:not(.phone) .display { flex: 1 0 auto; max-height: 46vw; }
+}
+/* iPad mini upright: the narrowest tablet, so the top bar and the page keys tighten to stay on one line */
+@media (min-width: 741px) and (max-width: 767px) {
+  html:not(.phone) .topbar { gap: 7px; }
+  html:not(.phone) .logo { white-space: nowrap; letter-spacing: 0.1em; }
+  html:not(.phone) .controls-row .page { padding: 6px 5px 6px 11px; letter-spacing: 0.06em; }
 }
 /* spare height goes to the screen, the knobs and the track rows */
 @media (min-width: 1101px) {
