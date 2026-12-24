@@ -265,7 +265,8 @@ export class App {
     // top bar
     this.engineLed = h('span.led');
     this.engineText = h('span.engine-status', 'OFF');
-    this.cpuText = h('span.cpu', '');
+    // the readout sits in the top bar, or beside the TRACKS title where that bar has no room (iPad portrait)
+    this.cpuTexts = [h('span.cpu', ''), h('span.cpu.cpu-tracks', '')];
     // the play triangle breathes green until the song first plays, so the way in is obvious (see beckon in styles.css)
     this.playBtn = h('button.transport.play.beckon', { title: 'Play (space)', on: { click: () => this.togglePlay() } }, h('i.icon-play'));
     this.stopBtn = h('button.transport.stop', { title: 'Stop', on: { click: () => this.stop() } }, h('i.icon-stop'));
@@ -288,7 +289,7 @@ export class App {
 
     const top = h('header.topbar',
       h('div.brand', h('span.logo', 'GRV-8'), this.nameEl),
-      h('div.engine', { title: 'Sound engine: SuperCollider (scsynth) running in this page' }, this.engineLed, this.engineText, this.cpuText),
+      h('div.engine', { title: 'Sound engine: SuperCollider (scsynth) running in this page' }, this.engineLed, this.engineText, this.cpuTexts[0]),
       this.menu,
       h('div.transport-group', this.stopBtn, this.playBtn, this.bpmEl));
 
@@ -301,7 +302,7 @@ export class App {
       return b;
     });
     const strip = h('aside.tracks',
-      h('div.panel-title', 'TRACKS', h('div.title-actions',
+      h('div.panel-title', 'TRACKS', this.cpuTexts[1], h('div.title-actions',
         h('button.mini', { on: { click: () => this.addTrack() }, title: `Add a track (up to ${MAX_TRACKS})` }, '+'),
         h('button.mini', { on: { click: () => this.removeTrack() }, title: 'Remove the selected track' }, '−'),
         h('button.mini', { on: { click: () => this.renameTrack() }, title: 'Rename the selected track' }, 'NAME'))),
@@ -894,9 +895,10 @@ export class App {
 
   pollStats() {
     const e = this.store.engine;
-    if (!e?.ready) { this.cpuText.textContent = ''; return; }
+    const show = (text) => { for (const el of this.cpuTexts) el.textContent = text; };
+    if (!e?.ready) { show(''); return; }
     e.send('/status');
-    if (e.stats) this.cpuText.textContent = `CPU ${e.stats.cpu.toFixed(0)}%  ${e.stats.synths}V`;
+    if (e.stats) show(`CPU ${e.stats.cpu.toFixed(0)}%  ${e.stats.synths}V`);
   }
 
   // ------------------------------------------------------------------ engine + transport
