@@ -23,6 +23,7 @@ export const SONG_MOVES = {
   SUNLIT: { build: 'subtract', fills: [['air', 2], ['bursts', 3]] },
 
   // TRANCE
+  ROOFTOPS: { build: 'snareSwell', fills: [['kickRamp', 5], ['sway', 0]] },
   'AURORA LINE': { build: 'kickRamp', fills: [['climb', 4], ['answer', 5]] },
   'STROBE GARDEN': { build: 'threes', fills: [['swell', 6], ['pairs', 7]] },
   'NORTHERN LIGHT': { build: 'drive', fills: [['kickRamp', 1], ['doubles', 2]] },

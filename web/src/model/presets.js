@@ -114,6 +114,13 @@ export const PRESETS = {
     ['SUNDIAL', { shape: 0.95, spread: 0.54, cutoff: 870, res: 0.46, drive: 0.31, motion: 0.28, attack: 0.002, release: 0.19 }],
     ['CIRRUS', { shape: 1, spread: 0.47, cutoff: 1100, res: 0.14, drive: 0.16, motion: 0.48, attack: 0.23, release: 1.65 }],
   ],
+  ssaw: [
+    ['GATEWAY', { detune: 0.6, layer: 0.42, cutoff: 7500, res: 0.1, envAmt: 0.08, fdecay: 0.9, attack: 0.004, release: 0.35 }],
+    ['ANTHEM', { detune: 0.72, layer: 0, cutoff: 11000, res: 0.1, envAmt: 0, fdecay: 0.9, attack: 0.012, release: 0.55 }],
+    ['SUNRISE PLUCK', { detune: 0.55, layer: 0.5, cutoff: 540, res: 0.2, envAmt: 0.52, fdecay: 0.28, attack: 0.001, release: 0.35 }],
+    ['HORIZON', { detune: 0.5, layer: -0.4, cutoff: 3600, res: 0.12, envAmt: 0.1, fdecay: 3, attack: 0.5, release: 2.2 }],
+    ['OCTAVES', { detune: 0.5, layer: 0.95, cutoff: 8500, res: 0.1, envAmt: 0.05, fdecay: 0.4, attack: 0.002, release: 0.25 }],
+  ],
   u2va: [
     ['GRAPHITE', { shape: 0.46, spread: 0.21, cutoff: 372, res: 0.34, drive: 0.48, motion: 0.05, attack: 0.002, release: 0.085 }],
     ['COIL', { shape: 0.71, spread: 0.36, cutoff: 290, res: 0.59, drive: 0.64, motion: 0.08, attack: 0.003, release: 0.13 }],
@@ -216,7 +223,7 @@ export const PRESETS = {
 // settings (roleOfTrack), so a kit fits any song whatever order its tracks are in.
 const k = (machine, preset, mix = {}) => ({ machine, params: Object.fromEntries([PRESETS[machine].find((x) => x[0] === preset)].map((x) => Object.entries(x[1])).flat()), mix });
 
-const umbraDrums = {
+const drums909 = {
     kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
 };
@@ -239,6 +246,10 @@ export const KITS = [
     kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', 'BIG ROOM'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'CLAVE'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('bass', 'ROLLING'), lead: k('stab', 'SUPERSAW'), pad: k('pad', 'BRIGHT') } },
+  { id: 'supersaw', name: 'SUPERSAW', detail: 'eighteen-saw lead and pad, rolling bass, 909 drums', sounds: {
+    ...drums909,
+    bass: k('bass', 'ROLLING'), lead: k('ssaw', 'GATEWAY', { revSend: 0.34, dlySend: 0.26 }),
+    pad: k('ssaw', 'HORIZON', { revSend: 0.45, dlySend: 0.1 }) } },
   { id: 'techno', name: 'TECHNO', detail: 'rumbling kick and bass, dub chord, ride', sounds: {
     kick: k('kick', 'TECHNO RUMBLE'), snare: k('snare', 'RIMMY'), clap: k('clap', 'TIGHT'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'SIZZLE'), perc: k('perc', 'RIM'), tom: k('tom', 'LOW'), cym: k('cym', 'RIDE'),
@@ -271,15 +282,15 @@ export const KITS = [
     bass: k('umbra', 'OBSIDIAN'), lead: k('umbra', 'CORONA', { revSend: 0.22, dlySend: 0.24 }),
     pad: k('umbra', 'PENUMBRA', { revSend: 0.42, dlySend: 0.09 }) } },
   { id: 'umbra-ii', name: 'UMBRA II', detail: 'wide saws, opal pad', sounds: {
-    ...umbraDrums,
+    ...drums909,
     bass: k('u2va', 'GRAPHITE'), lead: k('u2hs', 'ZENITH', { revSend: 0.2, dlySend: 0.21 }),
     pad: k('u2wt', 'OPAL', { revSend: 0.36, dlySend: 0.08 }) } },
   { id: 'umbra-ii-grain', name: 'UMBRA II GRAIN', detail: 'octave grains, PWM bass', sounds: {
-    ...umbraDrums,
+    ...drums909,
     bass: k('u2va', 'COIL'), lead: k('u2hs', 'BLUE HOUR', { revSend: 0.2, dlySend: 0.21 }),
     pad: k('u2gr', 'AFTERGLOW', { revSend: 0.36, dlySend: 0.08 }) } },
   { id: 'umbra-ii-sync', name: 'UMBRA II SYNC', detail: 'sync lead, glass pad', sounds: {
-    ...umbraDrums,
+    ...drums909,
     bass: k('u2va', 'SLATE'), lead: k('u2pls', 'RAZOR', { revSend: 0.2, dlySend: 0.21 }),
     pad: k('u2wt', 'PRISM', { kitGain: 10 ** (-2 / 20), revSend: 0.36, dlySend: 0.08 }) } },
 ];
@@ -294,7 +305,7 @@ export function roleOfTrack(track) {
   if (m === 'hat' || MACHINES[m]?.role === 'hat') return (track.params.decay ?? 0) > 0.12 ? 'ohat' : 'hat';
   if (m === 'stab' || m === 'pluck' || m === 'vox') return 'lead';
   if (m === 'umbra' && track.params.sub > 0.25) return 'bass';
-  if (m === 'wave' || m === 'umbra') return (track.params.attack ?? 0) > 0.2 ? 'pad' : 'lead';
+  if (m === 'wave' || m === 'umbra' || m === 'ssaw') return (track.params.attack ?? 0) > 0.2 ? 'pad' : 'lead';
   if (m === 'acid' || m === 'fm') return 'bass';
   if (m === 'sweep') return 'fx';
   return MACHINES[m]?.role ?? m; // kick, snare, clap, perc, tom, cym, bass, pad

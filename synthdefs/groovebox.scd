@@ -436,6 +436,41 @@ umbraII.(\gb_u2pls, { |f,x,w,e,d|
 	LeakDC.ar((sync*0.27) + (pulse*0.24))
 }, 0.90);
 
+// Supersaw, for big trance chords and leads: two stacks of nine detuned saws, eighteen in all.
+// The size comes from the panning: of each stack, four saws are only on the left, four only on
+// the right and one is in the middle. The saws are read from tables (buffers 180-195, filled by
+// setupGraph in web/src/engine/engine.js), which is cheap and lets every one start at its own
+// point in the wave, so chords don't click or sweep at the front.
+// layer places the second stack: an octave up (above 0), an octave down (below 0), or in unison (0).
+defs.add(SynthDef(\gb_ssaw, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.3, dlySend=0.25, keyAmt=0,
+	freq=220, sus=0.2, detune=0.6, layer=0.42, cutoff=7500, res=0.1, envAmt=0.08, fdecay=0.9, attack=0.004, release=0.35|
+	var env = EnvGen.ar(Env([0, 1, 1, 0], [attack, sus, release], [0, 0, -4]), doneAction: 2);
+	var fenv = EnvGen.kr(Env([0, 1, 0.12], [0.001, fdecay], -4));
+	var hit = 1 + (EnvGen.ar(Env.perc(0.0005, 0.035, 1, -5)) * 0.5);
+	var width = (detune.squared * 0.75) + (detune * 0.05); // semitones to the outermost saw
+	var offsets = [-1, -0.78, -0.53, -0.26, 0, 0.25, 0.51, 0.8, 1];
+	var stack = { |f|
+		// Two tables per octave, each with as many harmonics as fit below 20 kHz at its highest note
+		var table = 180 + ((f / 55).max(0.01).log2 * 2).ceil.clip(0, 15);
+		var saws = offsets.collect({ |x| Osc.ar(table, f * (x * width).midiratio, Rand(0, 2pi)) });
+		[saws[0] + saws[2] + saws[5] + saws[7], saws[1] + saws[3] + saws[6] + saws[8]] + (saws[4] * 0.7)
+	};
+	var unison = layer.abs < 0.05;
+	var ratio = Select.kr(unison, [Select.kr(layer > 0, [0.5, 2]), 0.09.midiratio]);
+	var sig = stack.(freq) + (stack.(freq * ratio) * Select.kr(unison, [layer.abs, 0.85]));
+	var cf = (cutoff * (2 ** (envAmt * fenv * 8)) * ((freq / 261.6) ** 0.3)).clip(40, 18000);
+	var rq = 1 - (res * 0.93);
+	// Two filters in a row for a steep slope, then a high pass that follows the note and leaves
+	// room for the bass
+	sig = RLPF.ar(RLPF.ar(sig * 0.25, cf, rq), (cf * 1.15).clip(40, 19000), 0.75);
+	sig = HPF.ar(sig, (130 * ((freq / 261.6) ** 0.6)).clip(20, 2000));
+	sig = BHiShelf.ar((sig * 0.8).tanh, 5200, 1, 2) * env * hit;
+	sig = fx.(Balance2.ar(sig[0], sig[1], pan)) * amp;
+	Out.ar(out, sig);
+	Out.ar(rev, sig * revSend);
+	Out.ar(dly, sig * dlySend);
+}));
+
 // Supersaw-ish stab / lead.
 defs.add(SynthDef(\gb_stab, { |out=16, rev=20, dly=22, key=24, amp=0.4, pan=0, revSend=0.25, dlySend=0.2, keyAmt=0,
 	freq=440, sus=0.15, detune=0.25, cutoff=3000, res=0.2, envAmt=0.4, fdecay=0.2, attack=0.003, release=0.15|

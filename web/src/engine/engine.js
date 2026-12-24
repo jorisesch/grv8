@@ -17,6 +17,19 @@ export const LFO_BUS = 64;
 export const LFO_SLOTS = 32; // 16 tracks x 2
 export const lfoBus = (track, n) => LFO_BUS + track * 2 + n;
 
+// The saw waves of gb_ssaw: 16 tables, two per octave from 55 Hz up. Table i has as many harmonics
+// as stay below 20 kHz at 55 * 2^(i/2) Hz, the highest note it plays.
+export const SAW_BUF = 180;
+export const SAW_TABLES = 16;
+export function sawTableMessages() {
+  return Array.from({ length: SAW_TABLES }, (_, i) => {
+    const count = Math.floor(20000 / (55 * 2 ** (i / 2)));
+    // 7 = normalize + wavetable format + clear first
+    const fill = encodeMessage('/b_gen', [SAW_BUF + i, 'sine1', 7, ...Array.from({ length: count }, (_, n) => f(1 / (n + 1)))]);
+    return [encodeMessage('/b_alloc', [SAW_BUF + i, 4096, 1]), fill];
+  }).flat();
+}
+
 let defCache = null;
 /** Fetches the compiled SynthDefs once (synthdefs.json, packed from public/synthdefs/ at build). */
 export async function fetchSynthDefs() {
@@ -63,6 +76,7 @@ export class BaseEngine extends EventTarget {
     this.sendRaw(encodeMessage('/g_freeAll', [0]));
     // gb_master's stereo stutter history, reserved below the sample bank.
     this.sendRaw(encodeMessage('/b_alloc', [199, 32768, 2]));
+    for (const message of sawTableMessages()) this.sendRaw(message);
     await this.sync();
     this.sendRaw(encodeMessage('/g_new', [GROUP_VOICES, 0, 0]));
     this.sendRaw(encodeMessage('/g_new', [GROUP_FX, 3, GROUP_VOICES]));
