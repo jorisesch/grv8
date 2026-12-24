@@ -1210,10 +1210,10 @@ export class App {
     const on = activeKit(this.project);
     const mark = (name) => (name === on ? '● ' : '');
     const choice = await pick('KITS', [
-      { label: `${on ? '' : '● '}ORIGINAL`, detail: on ? 'back to this song\'s own sounds' : 'this song\'s own sounds (playing now)', value: { original: true } },
+      { label: `${on ? '' : '● '}ORIGINAL`, detail: 'the song\'s own sounds', value: { original: true } },
       ...KITS.map((kit) => ({ label: `${mark(kit.name)}${kit.name}`, detail: kit.detail, value: { kit } })),
       ...mine.map((kit) => ({ label: `${mark(kit.name)}★ ${kit.name}`, detail: 'saved here', value: { kit } })),
-      { label: 'SAVE AS KIT…', detail: 'keep this song\'s sounds as a kit in this browser', value: { save: true } },
+      { label: 'SAVE AS KIT…', detail: 'kept in this browser', value: { save: true } },
       ...(mine.length ? [{ label: 'DELETE A SAVED KIT…', detail: '', value: { del: true } }] : []),
     ]);
     if (!choice) return;

@@ -230,53 +230,53 @@ const drums909 = {
 
 export const KITS = [
   // Every drum is a model of the TR-808 circuit (the BD8..TM8 machines).
-  { id: '808', name: '808', detail: 'drums modelled on the 808 circuits: ringing kick, two-square cowbell, six-square hats; sub bass', sounds: {
+  { id: '808', name: '808', detail: '808 circuit drums, sub bass', sounds: {
     kick: k('bd8', 'LONG'), snare: k('sd8', 'SNARE'), clap: k('cp8', 'CLAP'), hat: k('hh8', 'CLOSED'),
     ohat: k('hh8', 'OPEN'), perc: k('cb8', 'COWBELL'), tom: k('tm8', 'LOW TOM'), cym: k('cy8', 'CYMBAL'),
     bass: k('bass', 'SUB'), lead: k('pluck', 'SOFT ARP'), pad: k('pad', 'WARM') } },
-  { id: '909', name: '909', detail: 'punchy kick, snappy clap and snare, bright hats', sounds: {
+  { id: '909', name: '909', detail: 'punchy kick, bright hats', sounds: {
     kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('bass', 'PLUCK BASS'), lead: k('stab', 'RAVE STAB'), pad: k('pad', 'BRIGHT') } },
-  { id: 'acid', name: 'ACID', detail: 'hard kick, 303 line with slides, rave stabs', sounds: {
+  { id: 'acid', name: 'ACID', detail: 'hard kick, 303 line', sounds: {
     kick: k('kick', 'HARD'), snare: k('snare', '909 SNARE'), clap: k('clap', 'TIGHT'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'SIZZLE'), perc: k('perc', 'ZAP'), tom: k('tom', 'LOW'), cym: k('cym', 'SPLASH'),
     bass: k('acid', '303 SAW'), lead: k('stab', 'HOOVER'), pad: k('pad', 'DARK') } },
-  { id: 'trance', name: 'TRANCE', detail: 'rolling bass, supersaw lead, wide pad', sounds: {
+  { id: 'trance', name: 'TRANCE', detail: 'rolling bass, wide pad', sounds: {
     kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', 'BIG ROOM'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'CLAVE'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('bass', 'ROLLING'), lead: k('stab', 'SUPERSAW'), pad: k('pad', 'BRIGHT') } },
-  { id: 'supersaw', name: 'SUPERSAW', detail: 'eighteen-saw lead and pad, rolling bass, 909 drums', sounds: {
+  { id: 'supersaw', name: 'SUPERSAW', detail: 'eighteen-saw lead and pad', sounds: {
     ...drums909,
     bass: k('bass', 'ROLLING'), lead: k('ssaw', 'GATEWAY', { revSend: 0.34, dlySend: 0.26 }),
     pad: k('ssaw', 'HORIZON', { revSend: 0.45, dlySend: 0.1 }) } },
-  { id: 'techno', name: 'TECHNO', detail: 'rumbling kick and bass, dub chord, ride', sounds: {
+  { id: 'techno', name: 'TECHNO', detail: 'rumbling kick, dub chord', sounds: {
     kick: k('kick', 'TECHNO RUMBLE'), snare: k('snare', 'RIMMY'), clap: k('clap', 'TIGHT'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'SIZZLE'), perc: k('perc', 'RIM'), tom: k('tom', 'LOW'), cym: k('cym', 'RIDE'),
     bass: k('bass', 'RUMBLE'), lead: k('stab', 'DUB CHORD'), pad: k('pad', 'DARK') } },
-  { id: 'garage', name: 'GARAGE', detail: 'round kick, cracking snare, shaker, FM donk bass, keys', sounds: {
+  { id: 'garage', name: 'GARAGE', detail: 'shaker, FM donk bass', sounds: {
     kick: k('kick', 'HOUSE ROUND'), snare: k('snare', 'DNB CRACK'), clap: k('clap', 'TIGHT'), hat: k('hat', 'SHAKER'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'CONGA'), tom: k('tom', 'HIGH'), cym: k('cym', 'RIDE'),
     bass: k('fm', 'DONK'), lead: k('stab', 'KEYS'), pad: k('pad', 'WARM') } },
-  { id: 'synthwave', name: 'SYNTHWAVE', detail: 'gated snare, big toms, square bass, singing lead', sounds: {
+  { id: 'synthwave', name: 'SYNTHWAVE', detail: 'gated snare, square bass', sounds: {
     kick: k('kick', 'HOUSE ROUND'), snare: k('snare', 'GATED', { revSend: 0.45 }), clap: k('clap', 'BIG ROOM'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'COWBELL'), tom: k('tom', 'LOW', { revSend: 0.4 }), cym: k('cym', 'CRASH'),
     bass: k('bass', 'SQUARE'), lead: k('stab', 'SOFT LEAD'), pad: k('pad', 'STRINGS') } },
-  { id: 'digital', name: 'DIGITAL', detail: 'FM and wave-scanning sounds: growl bass, glass lead, sweeping pad', sounds: {
+  { id: 'digital', name: 'DIGITAL', detail: 'FM growl, glass lead', sounds: {
     kick: k('kick', 'TIGHT DNB'), snare: k('snare', 'DNB CRACK'), clap: k('clap', 'TIGHT'), hat: k('hat', '808 TICK'),
     ohat: k('hat', 'SIZZLE'), perc: k('perc', 'ZAP'), tom: k('tom', 'HIGH'), cym: k('cym', 'BELL'),
     bass: k('fm', 'GROWL'), lead: k('wave', 'GLASS'), pad: k('wave', 'SWEEP PAD') } },
-  { id: 'umbra', name: 'UMBRA', detail: 'analogue bass, nine saws and scanning wavetables over 909 drums', sounds: {
+  { id: 'umbra', name: 'UMBRA', detail: 'nine saws, wavetable pad', sounds: {
     kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('umbrava', 'CARBON'), lead: k('umbrahs', 'SOLAR FLARE', { revSend: 0.22, dlySend: 0.24 }),
     pad: k('umbrawt', 'NACRE', { revSend: 0.42, dlySend: 0.09 }) } },
-  { id: 'umbra-gr', name: 'UMBRA GRAIN', detail: 'pulsing bass, soft saws and clouds of FM grains over 909 drums', sounds: {
+  { id: 'umbra-gr', name: 'UMBRA GRAIN', detail: 'soft saws, FM grains', sounds: {
     kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('umbrava', 'MAGNET'), lead: k('umbrahs', 'HALO', { revSend: 0.22, dlySend: 0.24 }),
     pad: k('umbragr', 'STARDUST', { revSend: 0.42, dlySend: 0.09 }) } },
-  { id: 'umbra-dark', name: 'UMBRA DARK', detail: 'driven sub bass, wide unison saws and drifting pads over 909 drums', sounds: {
+  { id: 'umbra-dark', name: 'UMBRA DARK', detail: 'driven sub, drifting pad', sounds: {
     kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('umbra', 'OBSIDIAN'), lead: k('umbra', 'CORONA', { revSend: 0.22, dlySend: 0.24 }),
