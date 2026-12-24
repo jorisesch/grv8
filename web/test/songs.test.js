@@ -60,3 +60,19 @@ test('every song is in exactly one album', async () => {
   assert.equal(albums.length, ALBUMS.length);
   assert.equal(albums.reduce((n, a) => n + a.songs.length, 0), SONGS.length);
 });
+
+test('Umbra album tracks are editable standalone projects alongside the endless channel', async () => {
+  const { songAlbums } = await import('../src/model/songs.js');
+  const album = songAlbums().find(a => a.name === 'UMBRA');
+  assert.equal(album.songs.length, 6);
+  for (const song of album.songs) {
+    const p = song.build();
+    assert.equal(p.name, song.name);
+    assert.ok(!p.infinity);
+    assert.ok(p.tracks.some(t => t.machine.startsWith('u2')));
+    const hits = p.parts.flatMap(part => part.tracks.flat()).filter(Boolean);
+    assert.equal(new Set(hits).size, hits.length, song.name);
+    assert.ok(!song.build().parts.some(part => part.tracks.flat().includes(hits[0])));
+  }
+  assert.ok(songFromSearch('?song=umbra').build().infinity);
+});

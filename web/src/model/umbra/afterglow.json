@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "name": "AFTERGLOW",
+  "synths": [],
+  "bpm": 122,
+  "swing": 0,
+  "tracks": [
+    {"name":"KICK","machine":"kick","pitched":false,"baseNote":48,"params":{"tune":50,"sweep":5,"pdecay":0.05,"decay":0.4,"click":0.6,"drive":0.35},"mix":{"amp":0.9,"pan":0,"revSend":0,"dlySend":0,"transpose":0,"fxDist":0,"fxCrush":0,"fxLpf":20000,"fxHpf":20},"lfos":[{"dest":null,"wave":0,"rate":16,"depth":0.5},{"dest":null,"wave":0,"rate":16,"depth":0.5}],"mute":false},
+    {"name":"CLAP","machine":"clap","pitched":false,"baseNote":48,"params":{"tone":1200,"decay":0.25,"spread":0.012,"snap":0.5},"mix":{"amp":0.55,"pan":0,"revSend":0.2,"dlySend":0,"transpose":0,"fxDist":0,"fxCrush":0,"fxLpf":20000,"fxHpf":20},"lfos":[{"dest":null,"wave":0,"rate":16,"depth":0.5},{"dest":null,"wave":0,"rate":16,"depth":0.5}],"mute":false},
+    {"name":"C.HAT","machine":"hat","pitched":false,"baseNote":48,"params":{"tone":8000,"decay":0.04,"metal":0.5},"mix":{"amp":0.27,"pan":0.15,"revSend":0,"dlySend":0,"transpose":0,"fxDist":0,"fxCrush":0,"fxLpf":20000,"fxHpf":20},"lfos":[{"dest":null,"wave":0,"rate":16,"depth":0.5},{"dest":null,"wave":0,"rate":16,"depth":0.5}],"mute":false},
+    {"name":"O.HAT","machine":"hat","pitched":false,"baseNote":48,"params":{"tone":9000,"decay":0.3,"metal":0.6},"mix":{"amp":0.24,"pan":-0.15,"revSend":0,"dlySend":0,"transpose":0,"fxDist":0,"fxCrush":0,"fxLpf":20000,"fxHpf":20},"lfos":[{"dest":null,"wave":0,"rate":16,"depth":0.5},{"dest":null,"wave":0,"rate":16,"depth":0.5}],"mute":false},
+    {"name":"SWEEP","machine":"sweep","pitched":false,"baseNote":48,"params":{"lo":300,"hi":9000,"res":0.3,"dir":1},"mix":{"amp":0.25,"pan":0,"revSend":0.4,"dlySend":0.15,"transpose":0,"fxDist":0,"fxCrush":0,"fxLpf":20000,"fxHpf":20},"lfos":[{"dest":null,"wave":0,"rate":16,"depth":0.5},{"dest":null,"wave":0,"rate":16,"depth":0.5}],"mute":false},
+    {"name":"BASS","machine":"u2va","pitched":true,"baseNote":33,"params":{"shape":0.71,"spread":0.36,"cutoff":290,"res":0.59,"drive":0.64,"motion":0.08,"attack":0.003,"release":0.13},"mix":{"amp":0.6,"pan":0,"revSend":0,"dlySend":0,"transpose":0,"fxDist":0,"fxCrush":0,"fxLpf":20000,"fxHpf":20},"lfos":[{"dest":null,"wave":0,"rate":16,"depth":0.5},{"dest":null,"wave":0,"rate":16,"depth":0.5}],"mute":false},
+    {"name":"STAB","machine":"u2hs","pitched":true,"baseNote":57,"params":{"shape":0.74,"spread":0.43,"cutoff":760,"res":0.37,"drive":0.28,"motion":0.67,"attack":0.025,"release":0.49},"mix":{"amp":0.32,"pan":0,"revSend":0.2,"dlySend":0.21,"transpose":0,"fxDist":0,"fxCrush":0,"fxLpf":20000,"fxHpf":20},"lfos":[{"dest":null,"wave":0,"rate":16,"depth":0.5},{"dest":null,"wave":0,"rate":16,"depth":0.5}],"mute":false},
+    {"name":"PAD","machine":"u2gr","pitched":true,"baseNote":57,"params":{"shape":0.72,"spread":0.62,"cutoff":2150,"res":0.17,"drive":0.29,"motion":0.71,"attack":0.26,"release":1.95},"mix":{"amp":0.37,"pan":0,"revSend":0.36,"dlySend":0.08,"transpose":0,"fxDist":0,"fxCrush":0,"fxLpf":20000,"fxHpf":20},"lfos":[{"dest":null,"wave":0,"rate":16,"depth":0.5},{"dest":null,"wave":0,"rate":16,"depth":0.5}],"mute":false}
+  ],
+  "parts": [
+    {"id":"intro","name":"INTRO","color":"#ff4f2e","length":64,"tracks":[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[1,2,3,4]]},
+    {"id":"groove","name":"GROOVE","color":"#ffb02e","length":64,"tracks":[[5,5,5,5],[6,6,6,6],[7,7,7,7],[0,0,0,0],[0,0,0,0],[8,9,10,11],[0,0,12,13],[1,2,3,4]]},
+    {"id":"drop","name":"DROP","color":"#e8e8e8","length":64,"tracks":[[5,5,5,5],[6,6,6,6],[7,7,7,7],[14,14,14,14],[0,0,0,0],[8,9,10,11],[15,16,17,18],[1,2,3,4]]},
+    {"id":"peak","name":"PEAK","color":"#38d9a9","length":64,"tracks":[[5,5,5,5],[6,6,6,6],[7,7,7,7],[0,0,0,0],[0,0,0,0],[8,9,10,11],[15,16,17,18],[1,2,3,4]]},
+    {"id":"break","name":"BREAK","color":"#4dabf7","length":64,"tracks":[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[15,16,17,18],[1,2,3,4]]},
+    {"id":"dub","name":"DUB","color":"#b197fc","length":64,"tracks":[[5,5,5,5],[6,6,6,6],[7,7,7,7],[14,14,14,14],[0,0,0,0],[8,9,10,11],[0,0,0,0],[0,0,0,0]]},
+    {"id":"outro","name":"OUTRO","color":"#f783ac","length":64,"tracks":[[5,5,5,5],[0,0,0,0],[7,7,7,7],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]},
+    {"id":"fill","name":"FILL","color":"#8ce99a","length":16,"tracks":[[5],[6],[7],[14],[0],[0],[0],[0]]}
+  ],
+  "fills": ["fill"],
+  "scenes": [null,null,null,null],
+  "song": [{"part":"intro","repeat":2},{"part":"groove","repeat":4},{"part":"drop","repeat":4},{"part":"dub","repeat":2},{"part":"break","repeat":2},{"part":"groove","repeat":4},{"part":"drop","repeat":4},{"part":"peak","repeat":4},{"part":"outro","repeat":2}],
+  "master": {"volume":0.8,"duck":0.6,"duckRelease":0.18,"revSize":0.7,"revDamp":0.5,"dlyFb":0.45,"lpf":20000,"hpf":20},
+  "fillPart": "fill",
+  "bars": [
+    {},
+    {"0":{"notes":[57,60,62,65],"len":15,"vel":0.93}},
+    {"0":{"notes":[53,57,60,62],"len":15,"vel":0.93}},
+    {"0":{"notes":[53,57,60,67],"len":15,"vel":0.93}},
+    {"0":{"notes":[55,60,62,64],"len":15,"vel":0.93}},
+    {"0":{"vel":1,"len":1},"4":{"vel":0.8,"len":1},"8":{"vel":1,"len":1},"12":{"vel":0.8,"len":1}},
+    {"4":{"vel":1,"len":1},"12":{"vel":1,"len":1}},
+    {"0":{"vel":0.8,"len":1},"1":{"vel":0.45,"len":1},"2":{"vel":0.8,"len":1},"3":{"vel":0.45,"len":1},"4":{"vel":0.8,"len":1},"5":{"vel":0.45,"len":1},"6":{"vel":0.8,"len":1},"7":{"vel":0.45,"len":1},"8":{"vel":0.8,"len":1},"9":{"vel":0.45,"len":1},"10":{"vel":0.8,"len":1},"11":{"vel":0.45,"len":1},"12":{"vel":0.8,"len":1},"13":{"vel":0.45,"len":1},"14":{"vel":0.8,"len":1},"15":{"vel":1,"len":1}},
+    {"0":{"notes":[38],"len":2,"vel":0.66},"3":{"notes":[38],"len":1,"vel":0.83},"6":{"notes":[50],"len":1,"vel":0.83},"8":{"notes":[38],"len":1,"vel":0.66},"10":{"notes":[38],"len":1,"vel":0.83},"14":{"notes":[50],"len":1,"vel":0.83}},
+    {"0":{"notes":[34],"len":2,"vel":0.66},"3":{"notes":[34],"len":1,"vel":0.83},"6":{"notes":[46],"len":1,"vel":0.83},"8":{"notes":[34],"len":1,"vel":0.66},"10":{"notes":[34],"len":1,"vel":0.83},"14":{"notes":[46],"len":1,"vel":0.83}},
+    {"0":{"notes":[29],"len":2,"vel":0.66},"3":{"notes":[29],"len":1,"vel":0.83},"6":{"notes":[41],"len":1,"vel":0.83},"8":{"notes":[29],"len":1,"vel":0.66},"10":{"notes":[29],"len":1,"vel":0.83},"14":{"notes":[41],"len":1,"vel":0.83}},
+    {"0":{"notes":[36],"len":2,"vel":0.66},"3":{"notes":[36],"len":1,"vel":0.83},"6":{"notes":[48],"len":1,"vel":0.83},"8":{"notes":[36],"len":1,"vel":0.66},"10":{"notes":[36],"len":1,"vel":0.83},"14":{"notes":[48],"len":1,"vel":0.83}},
+    {"2":{"notes":[57],"len":1,"vel":0.72,"locks":{"cutoff":1180}},"5":{"notes":[79],"len":1,"vel":0.72,"locks":{"cutoff":1888.0}},"14":{"notes":[60],"len":2,"vel":0.72,"locks":{"cutoff":1180}}},
+    {"2":{"notes":[60],"len":1,"vel":0.72,"locks":{"cutoff":1285}},"5":{"notes":[76],"len":1,"vel":0.72,"locks":{"cutoff":2056.0}},"14":{"notes":[62],"len":2,"vel":0.72,"locks":{"cutoff":1285}}},
+    {"2":{"vel":0.8,"len":1},"6":{"vel":0.8,"len":1},"10":{"vel":0.8,"len":1},"14":{"vel":0.8,"len":1}},
+    {"2":{"notes":[60],"len":1,"vel":0.72,"locks":{"cutoff":1390}},"5":{"notes":[77],"len":1,"vel":0.72,"locks":{"cutoff":2224.0}},"7":{"notes":[62],"len":1,"vel":0.44,"locks":{"cutoff":1390}},"11":{"notes":[57],"len":1,"vel":0.72,"locks":{"cutoff":1390}},"14":{"notes":[62],"len":2,"vel":0.72,"locks":{"cutoff":1390}}},
+    {"2":{"notes":[57],"len":1,"vel":0.72,"locks":{"cutoff":1495}},"5":{"notes":[74],"len":1,"vel":0.72,"locks":{"cutoff":2392.0}},"7":{"notes":[60],"len":1,"vel":0.44,"locks":{"cutoff":1495}},"11":{"notes":[53],"len":1,"vel":0.72,"locks":{"cutoff":1495}},"14":{"notes":[60],"len":2,"vel":0.72,"locks":{"cutoff":1495}}},
+    {"2":{"notes":[57],"len":1,"vel":0.72,"locks":{"cutoff":1600}},"5":{"notes":[79],"len":1,"vel":0.72,"locks":{"cutoff":2560.0}},"7":{"notes":[60],"len":1,"vel":0.44,"locks":{"cutoff":1600}},"11":{"notes":[53],"len":1,"vel":0.72,"locks":{"cutoff":1600}},"14":{"notes":[60],"len":2,"vel":0.72,"locks":{"cutoff":1600}}},
+    {"2":{"notes":[60],"len":1,"vel":0.72,"locks":{"cutoff":1705}},"5":{"notes":[76],"len":1,"vel":0.72,"locks":{"cutoff":2728.0}},"7":{"notes":[62],"len":1,"vel":0.44,"locks":{"cutoff":1705}},"11":{"notes":[55],"len":1,"vel":0.72,"locks":{"cutoff":1705}},"14":{"notes":[62],"len":2,"vel":0.72,"locks":{"cutoff":1705}}}
+  ]
+}

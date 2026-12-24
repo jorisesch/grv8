@@ -13,6 +13,7 @@ import { IBIZA_SONGS } from './songs-ibiza.js';
 import { BEACH_SONGS } from './songs-beach.js';
 import { STEEL_SONGS } from './songs-steel.js';
 import { CLIFF_SONGS } from './songs-cliff.js';
+import { UMBRA_SONGS } from './songs-umbra.js';
 import { SUPERSAW_SONGS } from './songs-supersaw.js';
 import { INFINITY_NAME, UMBRA_NAME, buildInfinity, buildUmbra } from './songs-infinity.js';
 
@@ -592,6 +593,7 @@ export const SONGS = [
   ...STEEL_SONGS,
   ...CLIFF_SONGS,
   ...SUPERSAW_SONGS,
+  ...UMBRA_SONGS,
   // written afresh every time it plays; DJ mode keeps the selected channel playing (songs-infinity.js)
   { id: 'umbra', name: UMBRA_NAME, style: 'DARK MELODIC TECHNO · UMBRA II', build: () => buildUmbra() },
   { id: 'infinity', name: INFINITY_NAME, style: 'ENDLESS · MIXED STYLES', build: () => buildInfinity() },
@@ -634,6 +636,7 @@ export const ALBUMS = [
   { name: 'CLIFF EDGE', about: 'MELODIC HOUSE & TECHNO · B2B ABOVE THE FJORD', songs: ['cliff-line', 'high-pulpit', 'fjord-glass', 'midnight-sun'] },
   { name: 'ST BARTHS', about: 'BEACH CLUB AT SUNSET', songs: ['salt-linen', 'sundowner', 'palm-shadow'] },
   { name: 'BASS & BREAKS', about: 'DRUM & BASS, GARAGE, DUBSTEP', songs: ['night-bus', 'afterburn', 'overpass', 'low-tide', 'kite-string', 'low-orbit'] },
+  { name: 'UMBRA', about: 'DARK MELODIC TECHNO · UMBRA II', songs: UMBRA_SONGS.map(song => song.id) },
   { name: 'INFINITY', about: 'GENERATED SETS · FRESH EPISODES IN DJ MODE', songs: ['umbra', 'infinity'] },
 ];
 
