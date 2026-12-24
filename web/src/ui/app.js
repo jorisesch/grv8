@@ -7,7 +7,7 @@ import { Screen } from './screen.js';
 import { CodeView } from './code.js';
 import { SynthView } from './synth.js';
 import {
-  FX_PARAMS, MACHINES, MACHINE_ORDER, MIX_PARAMS, MASTER_PARAMS, formatParam, paramToUnit, trackParamSpecs, unitToParam,
+  FX_PARAMS, MACHINES, MIX_PARAMS, MASTER_PARAMS, formatParam, machineGroups, paramToUnit, trackParamSpecs, unitToParam,
 } from '../model/machines.js';
 import { LFO_RATES, LFO_WAVES, lfoSlots, rateLabel } from '../model/lfo.js';
 import {
@@ -80,7 +80,7 @@ export class App {
     this.midi = new Midi(this);
     this.seq.midiOut = this.midi.out;
     this.build();
-    this.refreshMachines();
+    this.renderMachine();
     this.bindSequencer();
     this.listening = bindListening(this.seq, () => this.stop());
     // Regular songs loop in place. DJ mixes only within a generated channel.
@@ -321,7 +321,7 @@ export class App {
       on: { click: () => this.setView(v) },
       title: { grid: 'Step grid (tab)', code: 'Live-code the part (tab)', synth: 'Write SynthDefs in SuperCollider' }[v],
     }, v === 'synth' ? 'SC' : v.toUpperCase())]));
-    this.machineSel = h('select.machine', { title: 'Machine (sound engine) for this track', on: { change: (e) => (e.target.value === 'midi' ? this.pickMidiOut() : this.setMachine(e.target.value)) } });
+    this.machineBtn = h('button.machine', { title: 'Machine (sound engine) for this track', on: { click: () => this.pickMachine() } });
     this.knobs = Array.from({ length: 8 }, (_, i) => new Knob({
       onInput: (u) => this.knobInput(i, u),
       onReset: () => this.knobReset(i),
@@ -340,7 +340,7 @@ export class App {
       h('div.display', this.screenWrap, this.codeWrap, this.synthWrap),
       h('div.controls-row',
         h('div.pages', ...PAGES.map((pg) => this.pageBtns[pg])),
-        h('div.machine-wrap', h('span.mini-label', 'MACHINE'), this.machineSel,
+        h('div.machine-wrap', h('span.mini-label', 'MACHINE'), this.machineBtn,
           this.presetBtn = h('button.mini', { on: { click: () => (this.curTrack().midi ? this.pickMidiOut() : this.pickPreset()) } }), this.recBtn),
         h('div.pages', ...['grid', 'code', 'synth'].map((v) => this.viewBtns[v]))),
       encoders);
@@ -441,18 +441,10 @@ export class App {
 
   // ------------------------------------------------------------------ rendering
 
-  /** Rebuilds the machine list (after SynthDefs are compiled or a project is loaded). */
-  refreshMachines() {
-    this.machineSel.replaceChildren(...MACHINE_ORDER.map((m) => h('option', { value: m }, MACHINES[m].custom ? `★ ${MACHINES[m].label}` : MACHINES[m].label)),
-      this.midiOption = h('option', { value: 'midi' }));
-    this.renderMachine();
-  }
-
-  /** The machine menu for the selected track. A track on MIDI out shows its channel there. */
+  /** The machine button for the selected track. A track on MIDI out shows its channel there. */
   renderMachine() {
     const t = this.curTrack();
-    this.midiOption.textContent = t.midi ? `MIDI CH ${t.midi.ch}` : 'MIDI OUT…';
-    this.machineSel.value = t.midi ? 'midi' : t.machine;
+    this.machineBtn.textContent = t.midi ? `MIDI CH ${t.midi.ch}` : MACHINES[t.machine].label;
     this.presetBtn.textContent = t.midi ? 'MIDI' : 'PRESET';
     this.presetBtn.title = t.midi ? 'Channel, output and timing of the external synth' : 'Sound presets for this machine';
   }
@@ -469,7 +461,7 @@ export class App {
   onChange(what) {
     this.keyCache = undefined;
     if (what === 'all') {
-      this.refreshMachines();
+      this.renderMachine();
       for (const syn of this.project.synths ?? []) this.store.engine?.addSynthDef(syn.name, b64.decode(syn.data)).catch(() => {});
       this.selSteps.clear();
       this.seq.genHistory.clear();
@@ -1148,9 +1140,29 @@ export class App {
     this.say(`SCENE ${i + 1} SAVED: ${this.sceneText(this.project.scenes[i])}. TAP ${i + 1} TO GET IT BACK`, false, 2600);
   }
 
+  /** The machines as groups for a dialog, with a dot at machine `on`. */
+  machineItems(on) {
+    return machineGroups().map((g) => ({
+      label: g.label, detail: g.detail, items: g.machines.map((m) => ({ label: `${m.id === on ? '● ' : ''}${m.label}`, detail: m.about, value: m.id })),
+    }));
+  }
+
+  /** The machine list for the selected track, open at the group of the machine it plays. */
+  async pickMachine() {
+    const t = this.curTrack();
+    const on = t.midi ? null : t.machine;
+    const home = machineGroups().find((g) => g.machines.some((m) => m.id === t.machine));
+    const choice = await pickGrouped(`MACHINE · ${t.name}`, [
+      ...this.machineItems(on),
+      { label: `${t.midi ? '● ' : ''}MIDI OUT…`, detail: t.midi ? `channel ${t.midi.ch}` : 'an external synth', value: 'midi' },
+    ], new Set(home ? [home.label] : []));
+    if (choice === 'midi') this.pickMidiOut();
+    else if (choice && choice !== on) this.setMachine(choice); // the same machine again would reset its sound
+  }
+
   async addTrack() {
     if (this.project.tracks.length >= MAX_TRACKS) { this.say(`${MAX_TRACKS} TRACKS AT MOST`, true); return; }
-    const machine = await pick('NEW TRACK', MACHINE_ORDER.map((m) => ({ label: MACHINES[m].label, detail: MACHINES[m].pitched ? 'plays notes' : MACHINES[m].kind, value: m })));
+    const machine = await pickGrouped('NEW TRACK', this.machineItems());
     if (!machine) return;
     let index = -1;
     this.store.edit('all', (p) => { index = addTrack(p, machine); });
@@ -1254,7 +1266,6 @@ export class App {
   async pickMidiOut() {
     const { out } = this.midi;
     const t = this.curTrack();
-    this.renderMachine(); // the menu shows what is on until a channel is picked
     if (!await this.midi.start()) { this.say('NO MIDI HERE: USE CHROME, OR THE MAC OR IPAD APP', true, 4000); return; }
     if (!out.port && out.ports.length === 1) { out.choose(out.ports[0]); this.midiOutChanged(); }
     const users = (ch) => this.project.tracks.filter((x) => x.midi?.ch === ch).map((x) => x.name).join(', ');
