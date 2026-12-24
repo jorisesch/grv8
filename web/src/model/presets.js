@@ -83,7 +83,7 @@ export const PRESETS = {
   umbra: [
     ['OBSIDIAN', { detune: 0.14, cutoff: 245, res: 0.42, envAmt: 0.63, drive: 0.71, sub: 0.48, attack: 0.002, release: 0.085 }],
     ['CORONA', { detune: 0.62, cutoff: 1450, res: 0.28, envAmt: 0.52, drive: 0.36, sub: 0, attack: 0.008, release: 0.32 }],
-    ['PENUMBRA', { detune: 0.47, cutoff: 970, res: 0.19, envAmt: 0.17, drive: 0.21, sub: 0, attack: 0.48, release: 2.3 }],
+    ['GLEAM', { detune: 0.47, cutoff: 970, res: 0.19, envAmt: 0.17, drive: 0.21, sub: 0, attack: 0.48, release: 2.3 }],
     ['ICE PICK', { detune: 0.31, cutoff: 510, res: 0.63, envAmt: 0.98, drive: 0.24, sub: 0, attack: 0.002, release: 0.12 }],
   ],
   umbrahs: [
@@ -280,7 +280,7 @@ export const KITS = [
     kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('umbra', 'OBSIDIAN'), lead: k('umbra', 'CORONA', { revSend: 0.22, dlySend: 0.24 }),
-    pad: k('umbra', 'PENUMBRA', { revSend: 0.42, dlySend: 0.09 }) } },
+    pad: k('umbra', 'GLEAM', { revSend: 0.42, dlySend: 0.09 }) } },
   { id: 'umbra-ii', name: 'PENUMBRA', detail: 'wide saws, opal pad', sounds: {
     ...drums909,
     bass: k('u2va', 'GRAPHITE'), lead: k('u2hs', 'ZENITH', { revSend: 0.2, dlySend: 0.21 }),
