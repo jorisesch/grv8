@@ -2,18 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sequencer } from '../src/seq/sequencer.js';
 import { SONGS } from '../src/model/songs.js';
-import { MIX_BARS, SWAP_BAR, djOrder, mixBpm, mixGain, nextSongId, planMix, shapeTrack } from '../src/model/dj.js';
+import { MIX_BARS, SWAP_BAR, djOrder, mixBpm, mixGain, nextDjSong, nextSongId, planMix, shapeTrack } from '../src/model/dj.js';
 
 globalThis.Worker ??= class { terminate() {} };
 
 const build = (id) => SONGS.find((s) => s.id === id).build();
 
-test('DJ order runs every song once, album by album, and wraps round', () => {
+test('DJ order runs every regular song once, album by album, and wraps round', () => {
   const order = djOrder();
-  assert.equal(order.length, SONGS.length);
-  assert.equal(new Set(order).size, SONGS.length);
+  assert.deepEqual(new Set(order), new Set(SONGS.filter(s => !s.channel).map(s => s.id)));
+  assert.equal(new Set(order).size, order.length);
   assert.equal(nextSongId(order[order.length - 1]), order[0]);
   assert.equal(nextSongId('not-a-song'), order[0]);
+});
+
+test('DJ advances through albums without getting trapped in a channel', () => {
+  assert.equal(nextDjSong(build('first-light')).id, 'skyline');
+  assert.equal(nextDjSong(build('afterglow')).id, 'wire');
+  assert.equal(nextDjSong(build(djOrder().at(-1))).id, 'first-light');
+  assert.equal(nextDjSong({ name: 'MY SESSION' }), null);
+  for (const id of ['umbra', 'infinity']) {
+    const p = build(id);
+    const next = nextDjSong(p).build();
+    assert.equal(next.name, p.name);
+    assert.equal(next.infinity.episode, p.infinity.episode + 1);
+  }
 });
 
 test('every song can mix into the next: a kick on both sides, a part to loop and one to carry on from', () => {

@@ -12,7 +12,8 @@
 // Everything here is pure: the sequencer asks it how loud each track is and how it sounds.
 
 import { MACHINES } from './machines.js';
-import { songAlbums } from './songs.js';
+import { infinityContinues, infinityNext } from './songs-infinity.js';
+import { SONGS, songAlbums } from './songs.js';
 
 export const MIX_BARS = 16;
 export const CUT_BARS = 4;
@@ -22,13 +23,27 @@ export const MAX_GLIDE = 20;
 
 /** Built-in song ids in the order DJ mode plays them: album by album, as the SONGS list shows. */
 export function djOrder() {
-  return songAlbums().flatMap((a) => a.songs.map((s) => s.id));
+  return songAlbums().flatMap((a) => a.songs.filter(s => !s.channel).map((s) => s.id));
 }
 
 /** The song after `id` in DJ order (the first one when id is unknown), wrapping round. */
 export function nextSongId(id, order = djOrder()) {
   const i = order.indexOf(id);
   return order[(i + 1) % order.length];
+}
+
+/** Channels are opt-in. Unlisted projects keep looping while being edited. */
+export function nextDjSong(project) {
+  if (infinityContinues(project)) {
+    return {
+      name: `${project.name} ${project.infinity.episode + 2}`,
+      build: () => infinityNext(project),
+    };
+  }
+  const current = SONGS.find(s => !s.channel && s.name === project.name);
+  if (!current) return null;
+  const id = nextSongId(current.id);
+  return SONGS.find(s => s.id === id);
 }
 
 /** A track's job in a mix: kick and bass hand over, drums and music fade. */

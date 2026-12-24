@@ -595,8 +595,8 @@ export const SONGS = [
   ...SUPERSAW_SONGS,
   ...UMBRA_SONGS,
   // written afresh every time it plays; DJ mode keeps the selected channel playing (songs-infinity.js)
-  { id: 'umbra', name: UMBRA_NAME, style: 'DARK MELODIC TECHNO · PENUMBRA', build: () => buildUmbra() },
-  { id: 'infinity', name: INFINITY_NAME, style: 'ENDLESS · MIXED STYLES', build: () => buildInfinity() },
+  { id: 'umbra', name: UMBRA_NAME, channel: true, style: 'DARK MELODIC TECHNO · PENUMBRA', build: () => buildUmbra() },
+  { id: 'infinity', name: INFINITY_NAME, channel: true, style: 'ENDLESS · MIXED STYLES', build: () => buildInfinity() },
 ];
 
 /** A song link accepts a library title or its stable id, e.g. high%20pulpit or high-pulpit. */
