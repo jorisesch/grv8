@@ -492,3 +492,13 @@ test('Sync pad trim follows the kit without stacking or changing the fader', () 
     assert.ok(Math.abs(gain() / level - (id === 'umbra-ii-sync' ? 10 ** (-2 / 20) : 1)) < 1e-6);
   }
 });
+
+test('Songs saved with an UMBRA II kit open with its new name, PENUMBRA', () => {
+  for (const id of ['umbra-ii', 'umbra-ii-grain', 'umbra-ii-sync']) {
+    const kit = KITS.find((k) => k.id === id);
+    const p = songFromSearch('?song=first-light').build();
+    applyKit(p, kit);
+    p.kit.name = kit.name.replace('PENUMBRA', 'UMBRA II');
+    assert.equal(validateProject(p).kit.name, kit.name);
+  }
+});

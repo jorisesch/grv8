@@ -83,7 +83,7 @@ export const PRESETS = {
   umbra: [
     ['OBSIDIAN', { detune: 0.14, cutoff: 245, res: 0.42, envAmt: 0.63, drive: 0.71, sub: 0.48, attack: 0.002, release: 0.085 }],
     ['CORONA', { detune: 0.62, cutoff: 1450, res: 0.28, envAmt: 0.52, drive: 0.36, sub: 0, attack: 0.008, release: 0.32 }],
-    ['PENUMBRA', { detune: 0.47, cutoff: 970, res: 0.19, envAmt: 0.17, drive: 0.21, sub: 0, attack: 0.48, release: 2.3 }],
+    ['GLOAM', { detune: 0.47, cutoff: 970, res: 0.19, envAmt: 0.17, drive: 0.21, sub: 0, attack: 0.48, release: 2.3 }],
     ['ICE PICK', { detune: 0.31, cutoff: 510, res: 0.63, envAmt: 0.98, drive: 0.24, sub: 0, attack: 0.002, release: 0.12 }],
   ],
   umbrahs: [
@@ -280,16 +280,16 @@ export const KITS = [
     kick: k('kick', '909 PUNCH'), snare: k('snare', '909 SNARE'), clap: k('clap', '909 CLAP'), hat: k('hat', 'CLOSED'),
     ohat: k('hat', 'OPEN'), perc: k('perc', 'RIM'), tom: k('tom', 'MID'), cym: k('cym', 'CRASH'),
     bass: k('umbra', 'OBSIDIAN'), lead: k('umbra', 'CORONA', { revSend: 0.22, dlySend: 0.24 }),
-    pad: k('umbra', 'PENUMBRA', { revSend: 0.42, dlySend: 0.09 }) } },
-  { id: 'umbra-ii', name: 'UMBRA II', detail: 'wide saws, opal pad', sounds: {
+    pad: k('umbra', 'GLOAM', { revSend: 0.42, dlySend: 0.09 }) } },
+  { id: 'umbra-ii', name: 'PENUMBRA', detail: 'wide saws, opal pad', sounds: {
     ...drums909,
     bass: k('u2va', 'GRAPHITE'), lead: k('u2hs', 'ZENITH', { revSend: 0.2, dlySend: 0.21 }),
     pad: k('u2wt', 'OPAL', { revSend: 0.36, dlySend: 0.08 }) } },
-  { id: 'umbra-ii-grain', name: 'UMBRA II GRAIN', detail: 'octave grains, PWM bass', sounds: {
+  { id: 'umbra-ii-grain', name: 'PENUMBRA GRAIN', detail: 'octave grains, PWM bass', sounds: {
     ...drums909,
     bass: k('u2va', 'COIL'), lead: k('u2hs', 'BLUE HOUR', { revSend: 0.2, dlySend: 0.21 }),
     pad: k('u2gr', 'AFTERGLOW', { revSend: 0.36, dlySend: 0.08 }) } },
-  { id: 'umbra-ii-sync', name: 'UMBRA II SYNC', detail: 'sync lead, glass pad', sounds: {
+  { id: 'umbra-ii-sync', name: 'PENUMBRA SYNC', detail: 'sync lead, glass pad', sounds: {
     ...drums909,
     bass: k('u2va', 'SLATE'), lead: k('u2pls', 'RAZOR', { revSend: 0.2, dlySend: 0.21 }),
     pad: k('u2wt', 'PRISM', { kitGain: 10 ** (-2 / 20), revSend: 0.36, dlySend: 0.08 }) } },

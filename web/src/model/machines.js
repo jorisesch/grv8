@@ -5,7 +5,7 @@
 
 const p = (key, label, min, max, def, curve = 'lin', unit = '') => ({ key, label, min, max, def, curve, unit });
 
-function umbraII(id, label, role, shape, spread) {
+function penumbra(id, label, role, shape, spread) {
   return {
     def: 'gb_' + id, label, role, kind: 'synth', pitched: true,
     params: [
@@ -156,11 +156,11 @@ export const MACHINES = {
       p('release', 'REL', 0.01, 5, 1.87, 'exp', 's'),
     ],
   },
-  u2hs: umbraII('u2hs', 'HS2', 'lead', 'DENS', 'DTUN'),
-  u2va: umbraII('u2va', 'VA2', 'bass', 'PWM', 'DTUN'),
-  u2wt: umbraII('u2wt', 'WT2', 'pad', 'POS', 'SCAN'),
-  u2gr: umbraII('u2gr', 'GR2', 'pad', 'SIZE', 'SPRD'),
-  u2pls: umbraII('u2pls', 'PLS2', 'lead', 'SYNC', 'ENV'),
+  u2hs: penumbra('u2hs', 'HS2', 'lead', 'DENS', 'DTUN'),
+  u2va: penumbra('u2va', 'VA2', 'bass', 'PWM', 'DTUN'),
+  u2wt: penumbra('u2wt', 'WT2', 'pad', 'POS', 'SCAN'),
+  u2gr: penumbra('u2gr', 'GR2', 'pad', 'SIZE', 'SPRD'),
+  u2pls: penumbra('u2pls', 'PLS2', 'lead', 'SYNC', 'ENV'),
   // layer places the second stack of saws: octave down, unison (0) or octave up.
   ssaw: {
     def: 'gb_ssaw', label: 'SSAW', kind: 'synth', pitched: true, role: 'lead',

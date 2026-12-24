@@ -312,6 +312,8 @@ export function validateProject(p) {
   p.song ??= [];
   p.master = { ...Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])), ...(p.master ?? {}) };
   p.swing ??= 0;
+  // The PENUMBRA kits were called UMBRA II; songs saved then carry the old name.
+  if (/^UMBRA II( GRAIN| SYNC)?$/.test(p.kit?.name)) p.kit.name = p.kit.name.replace('UMBRA II', 'PENUMBRA');
   // Older projects: no insert effects, LFOs, scenes or list of fills yet.
   for (const t of p.tracks) {
     t.mix = { ...mixDefaults(), ...t.mix };

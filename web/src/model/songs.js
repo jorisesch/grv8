@@ -595,7 +595,7 @@ export const SONGS = [
   ...SUPERSAW_SONGS,
   ...UMBRA_SONGS,
   // written afresh every time it plays; DJ mode keeps the selected channel playing (songs-infinity.js)
-  { id: 'umbra', name: UMBRA_NAME, style: 'DARK MELODIC TECHNO · UMBRA II', build: () => buildUmbra() },
+  { id: 'umbra', name: UMBRA_NAME, style: 'DARK MELODIC TECHNO · PENUMBRA', build: () => buildUmbra() },
   { id: 'infinity', name: INFINITY_NAME, style: 'ENDLESS · MIXED STYLES', build: () => buildInfinity() },
 ];
 
