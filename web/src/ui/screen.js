@@ -43,7 +43,7 @@ export class Screen {
     this.drag = null;
     this.dragCount = 0;
     this.bindLane();
-    this.bars = null;   // the bar under a drag on SRC, MIX, FX, MST and HOT
+    this.bars = null;   // the bar under a drag on SOUND, MIX, FX, MST and HOT
     this.bindBars();
     const loop = () => { this.draw(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
@@ -62,7 +62,7 @@ export class Screen {
   }
 
   /** Top and height of the upright bars; the line under them is for what is selected. */
-  get barBox() { return [38, this.H - 38 - 24]; }
+  get barBox() { return [12, this.H - 12 - 24]; }
 
   /** The height beyond the least the screen can be; every page gives it to its bars or its pattern. */
   get spare() { return this.H - MIN_H; }
@@ -85,28 +85,6 @@ export class Screen {
     const p = app.store.project;
     const track = p.tracks[app.track];
     const part = app.editPart();
-    const seq = app.seq;
-
-    // what this is; the steps leave it to the line over the screen and take the room
-    if (app.page === 'mst' || app.page === 'levels') {
-      this.text(p.name, 10, 18, { weight: 700 });
-      this.text(app.page === 'mst' ? 'MASTER: THE WHOLE SONG' : 'LEVELS: THE SAME IN EVERY PART', W - 10, 18, { color: DIM, align: 'right' });
-      c.fillStyle = FAINT;
-      c.fillRect(10, 26, W - 20, 1);
-    } else if (app.page !== 'trig') {
-      this.text(`T${app.track + 1}`, 10, 18, { color: ACCENT, weight: 700 });
-      const nx = app.track >= 9 ? 42 : 34;
-      this.text(`${track.name}`, nx, 18, { weight: 700 });
-      const mlabel = app.machineLabel(track);
-      if (mlabel !== track.name) this.text(mlabel, nx + track.name.length * 7 + 10, 18, { color: DIM });
-      const reach = { lfo: ': THIS TRACK ONLY', mix: ': THIS TRACK, IN EVERY PART' }[app.page] ?? '';
-      this.text(app.page.toUpperCase() + reach, W / 2, 18, { color: DIM, align: 'center' });
-      const songTxt = seq.songMode && p.song.length ? `  ${seq.songIndex + 1}.${seq.songRepeat + 1}` : '';
-      this.text(`${part?.name ?? '--'}${songTxt}`, W - 76, 18, { align: 'right', weight: 700 });
-      this.text(`${p.bpm.toFixed(1)}`, W - 10, 18, { align: 'right', color: seq.playing ? ACCENT : FG });
-      c.fillStyle = FAINT;
-      c.fillRect(10, 26, W - 20, 1);
-    }
 
     if (['src', 'fx'].includes(app.page) && app.midi.out.plays(track)) this.drawOutside(track);
     else if (app.page === 'trig') this.drawNotes(track, part);
@@ -123,7 +101,7 @@ export class Screen {
     if (app.selSteps.size) {
       const list = [...app.selSteps].sort((a, b) => a - b).map((s) => s + 1).join(' ');
       const pageOk = ['src', 'fx', 'mix'].includes(app.page);
-      this.text(`STEP ${list} SELECTED: ${app.page === 'trig' ? 'THE KNOBS CHANGE IT' : pageOk ? 'KNOBS CHANGE THIS STEP ONLY' : 'OPEN SRC OR FX TO LOCK KNOBS TO IT'}`, 10, this.H - 7, { color: ACCENT, weight: 700 });
+      this.text(`STEP ${list} SELECTED: ${app.page === 'trig' ? 'THE KNOBS CHANGE IT' : pageOk ? 'KNOBS CHANGE THIS STEP ONLY' : 'OPEN SOUND OR FX TO LOCK KNOBS TO IT'}`, 10, this.H - 7, { color: ACCENT, weight: 700 });
       this.text('TAP IT AGAIN WHEN DONE', W - 10, this.H - 7, { color: DIM, align: 'right' });
     }
   }
@@ -202,7 +180,7 @@ export class Screen {
         if (rh >= 7 || root) this.text(noteName(n).toUpperCase(), x0 - 6, top + rh / 2 + size * 0.36, { size, align: 'right', weight: 700, color: root ? ACCENT : DIM });
       });
       label = lane.scale === SCALES.length - 1 ? 'ALL 12 NOTES' : `${ROOTS[lane.root + 1]} ${SCALES[lane.scale][0]}`;
-    } else this.text('VEL', x0 - 6, y + 9, { size: 9, align: 'right', weight: 700, color: DIM });
+    }
     for (let i = 0; i <= 16; i++) { c.fillStyle = i % 4 ? '#1a1a1a' : '#343434'; c.fillRect(x0 + i * cw, y, 1, h); }
     if (playing >= first && playing < first + 16) { c.fillStyle = 'rgba(255,79,46,0.18)'; c.fillRect(x0 + (playing - first) * cw, y, cw, h); }
     const away = [];
@@ -328,7 +306,7 @@ export class Screen {
 
   /**
    * Which on-screen bar a pointer is over, or null. Every bar stands for the knob right below it:
-   * upright ones on SRC, MIX, FX, LEVELS and HOT, flat ones on MST.
+   * upright ones on SOUND, MIX, FX, LEVELS and HOT, flat ones on MST.
    * Returns where the bar sits so a drag can read a value.
    */
   barHit(e) {
@@ -558,7 +536,7 @@ export class Screen {
     if (n < 8) this.drawScope((n * W) / 8 + 10, this.barBox[0], ((8 - n) * W) / 8 - 20, this.barBox[1]);
   }
 
-  /** SRC and FX of a track that plays on an external synth: there is nothing to turn here. */
+  /** SOUND and FX of a track that plays on an external synth: there is nothing to turn here. */
   drawOutside(track) {
     const y = 90 + this.spare / 2;
     this.text(`PLAYS ON ${this.app.midi.out.port.name.toUpperCase()}, CHANNEL ${track.midi.ch}`, W / 2, y, { align: 'center', weight: 700 });
@@ -604,13 +582,13 @@ export class Screen {
     (track.lfos ?? []).forEach((lfo, n) => {
       const x = (n * W) / 2 + 10; // over its own four knobs
       const w = W / 2 - 20;
-      const y = 50;
-      const hgt = 84 + this.spare;
+      const y = 28;
+      const hgt = 106 + this.spare;
       const dest = specs.find((s) => s.key === lfo.dest);
       const depth = lfo.depth ?? 0;
       const live = dest && depth !== 0;
-      this.text(`LFO ${n + 1}`, x, 36, { size: 10, weight: 700, color: live ? ACCENT : DIM });
-      this.text(dest ? `MOVES ${dest.label}` : 'OFF', x + 44, 36, { size: 10, weight: 700, color: dest ? FG : DIM });
+      this.text(`LFO ${n + 1}`, x, 18, { size: 10, weight: 700, color: live ? ACCENT : DIM });
+      this.text(dest ? `MOVES ${dest.label}` : 'OFF', x + 44, 18, { size: 10, weight: 700, color: dest ? FG : DIM });
       c.strokeStyle = FAINT;
       c.strokeRect(x + 0.5, y + 0.5, w, hgt);
       if (!dest) {
@@ -645,7 +623,7 @@ export class Screen {
         const now = at(lfoValue(lfo, pos % span, app.track + n));
         c.fillStyle = 'rgba(255,79,46,0.35)'; c.fillRect(x + ph * w, y + 1, 1, hgt - 2);
         c.fillStyle = ACCENT; c.beginPath(); c.arc(x + ph * w, py(now), 3.5, 0, Math.PI * 2); c.fill();
-        this.text(`NOW ${formatParam(dest, real(now))}`, x + w, 36, { size: 10, color: ACCENT, align: 'right', weight: 700 });
+        this.text(`NOW ${formatParam(dest, real(now))}`, x + w, 18, { size: 10, color: ACCENT, align: 'right', weight: 700 });
       }
       // a step that locks this control ignores the LFO: say so, or it looks broken
       const lockedSteps = (app.editPart()?.tracks[app.track] ?? []).filter((st) => st?.locks && lfo.dest in st.locks).length;
@@ -671,12 +649,12 @@ export class Screen {
     const on = !!track.gen?.on;
     const pct = Math.round(g.amount * 100);
     this.text(on ? (pct ? `GEN IS ON: CHANGES ${pct}% EVERY TIME IT LOOPS. LOCK KEEPS THE ONE YOU HEAR` : 'GEN IS ON BUT EVOLVE IS 0%: TURN EVOLVE UP')
-      : 'LOCKED: THE PATTERN STAYS AS IT IS. GEN ON LETS IT CHANGE BY ITSELF', 12, 40, { size: 10, weight: 700, color: on ? (pct ? FG : ACCENT) : DIM });
+      : 'LOCKED: THE PATTERN STAYS AS IT IS. GEN ON LETS IT CHANGE BY ITSELF', 12, 18, { size: 10, weight: 700, color: on ? (pct ? FG : ACCENT) : DIM });
 
     const x0 = 12;
-    const y0 = 48;
+    const y0 = 28;
     const gw = W - 24;
-    const gh = 70 + this.spare;
+    const gh = 90 + this.spare;
     const cw = gw / tl;
     c.strokeStyle = FAINT;
     c.strokeRect(x0 + 0.5, y0 + 0.5, gw, gh);
@@ -707,13 +685,13 @@ export class Screen {
 
     if (!steps.some(Boolean)) this.text('EMPTY: TURN HITS OR DICE TO MAKE A PATTERN', x0 + gw / 2, y0 + gh / 2 + 4, { size: 10, color: DIM, align: 'center', weight: 700 });
     const count = steps.slice(0, Math.min(16, tl)).filter(Boolean).length;
-    let line = `${count} HITS IN ${Math.min(16, tl)} STEPS`;
+    let line = `${count} ${count === 1 ? 'HIT' : 'HITS'} IN ${Math.min(16, tl)} STEPS`;
     if (track.pitched) {
       line += `   NOTES: ${g.seed ? `DICE ${g.seed}` : 'YOUR OWN'}, SCALE ${app.rootName()} ${SCALES[g.scale][0]}`;
     } else if (g.seed) line += `   ACCENTS: DICE ${g.seed}`;
     this.text(line, 12, y0 + gh + 16, { size: 10, weight: 700 });
     const hints = [
-      'HITS, ROT: SPREAD THAT MANY HITS EVENLY OVER THE BAR, THEN TURN THE BAR (EUCLIDEAN)',
+      'HITS, ROTATE: SPREAD THAT MANY HITS EVENLY OVER THE BAR, THEN TURN THE BAR (EUCLIDEAN)',
       track.pitched ? 'DICE: A NEW PHRASE FOR EVERY NUMBER, FROM RANGE, SCALE AND ROOT. OFF = YOUR NOTES'
         : 'DICE: NEW ACCENTS AND GHOST HITS FOR EVERY NUMBER. OFF = AS YOU SET THEM',
       'EVOLVE: HOW MUCH IT CHANGES EVERY LOOP WHILE GEN IS ON',
@@ -725,7 +703,7 @@ export class Screen {
     const c = this.ctx;
     const bw = W / 8;
     const y = this.H - 16;
-    this.drawSpectrum(10, 34, W - 20, y - 50);
+    this.drawSpectrum(10, 10, W - 20, y - 26);
     MASTER_PARAMS.forEach((spec, i) => {
       c.fillStyle = '#141414';
       c.fillRect(i * bw + 10, y, bw - 20, 8);

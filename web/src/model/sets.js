@@ -7,7 +7,7 @@
 
 import { storage } from '../storage.js';
 import { ownKitOf, wearOwnKit } from './presets.js';
-import { toggleFill } from './project.js';
+import { toggleFill, trackLen } from './project.js';
 import { SONGS, songSets } from './songs.js';
 
 const SETS_KEY = 'grv8.sets.v1';
@@ -106,6 +106,7 @@ export function keepSong(project, name) {
   if (!name || isBuiltInName(name)) return null;
   const copy = structuredClone(project);
   copy.name = name;
+  delete copy.draft;
   delete copy.ownKit; // whatever it plays now is what the copy comes with
   if (!copy.song.length) {
     const fills = new Set([copy.fillPart, ...(copy.fills ?? [])]);
@@ -169,6 +170,30 @@ export function savePartOf(project, partId) {
   if (fill !== !!base.fills?.includes(id)) toggleFill(base, id);
   return { song: saveSong({ ...base, name: project.name }), whole: false };
 }
+
+/** After SAVE of one part: is something else of the song still unsaved (its order, tempo, other parts, master)? */
+export function moreToSave(project) {
+  const base = songOf(project)?.build();
+  if (!base) return true;
+  // part ids can differ from one build to the next, names cannot
+  const shape = (p) => {
+    const name = (id) => p.parts.find((x) => x.id === id)?.name;
+    return JSON.stringify([
+      p.bpm, p.swing ?? 0, Object.entries(p.master ?? {}).sort(), p.song.map((e) => [name(e.part), e.repeat]), (p.fills ?? []).map(name).sort(),
+      p.parts.map((x) => [x.name, x.length, x.tracks.map((row, i) => [trackLen(x, i), row.slice(0, trackLen(x, i))])]),
+    ]);
+  };
+  return shape(base) !== shape(project);
+}
+
+/** A song started from nothing and never saved is kept when another one takes its place. Returns it, or null when there is nothing to keep. */
+export function keepDraft(project) {
+  if (!project.draft || songOf(project) || !project.parts.some((p) => p.tracks.some((row) => row.some(Boolean)))) return null;
+  return keepSong(project, keepName(project));
+}
+
+/** A name for a song that has none yet: NEW SONG, NEW SONG 2 and so on. */
+export const freeSongName = (name) => freeName(name, allSongs().map((s) => s.name));
 
 /** Puts a built-in song back the way it came. */
 export function resetSong(id) {

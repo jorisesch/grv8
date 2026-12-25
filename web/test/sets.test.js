@@ -214,3 +214,32 @@ test('KEEP KIT on an endless song stays in the open episode', async () => {
   keepKit(p);
   assert.equal(sets.saveSongKit(p), 'project');
 });
+
+test('after SAVE of a part, the app knows whether more of the song is unsaved', () => {
+  const p = sets.findSong('rooftops').build();
+  assert.equal(sets.moreToSave(p), false);
+  p.parts[0].tracks[0][1] = { vel: 0.8, prob: 1, len: 1, retrig: 1 };
+  assert.equal(sets.moreToSave(p), true);
+  sets.savePartOf(p, p.parts[0].id);
+  assert.equal(sets.moreToSave(p), false);
+  p.song.push({ part: p.parts[0].id, repeat: 1 });
+  sets.savePartOf(p, p.parts[0].id);
+  assert.equal(sets.moreToSave(p), true, 'the order is not part of the part');
+  sets.saveSong(p);
+  assert.equal(sets.moreToSave(p), false);
+});
+
+test('a second new song does not take the name of the first', () => {
+  const name = sets.freeSongName('NEW SONG');
+  sets.keepSong({ ...sets.findSong('rooftops').build(), name }, name);
+  assert.notEqual(sets.freeSongName('NEW SONG'), name);
+});
+
+test('a new song that was never saved is kept when another takes its place', () => {
+  const p = { ...sets.findSong('rooftops').build(), name: 'SCRATCH', draft: true };
+  const kept = sets.keepDraft(p);
+  assert.equal(kept.name, 'SCRATCH');
+  assert.equal(kept.build().draft, undefined);
+  assert.equal(sets.keepDraft(p), null, 'once it is among the songs SAVE decides');
+  assert.equal(sets.keepDraft({ ...emptyProject(), draft: true }), null, 'nothing written, nothing kept');
+});

@@ -87,7 +87,7 @@ export class Host {
   stutterUp() { this.app.stutterOff('midi'); }
   cycleFill() { this.app.cycleFill(); }
 
-  /** Steps through the pages (STEPS, SRC, ... HOT) by `d`. */
+  /** Steps through the pages (STEPS, SOUND, ... HOT) by `d`. */
   movePage(d) {
     const i = PAGE_ORDER.indexOf(this.app.page);
     this.app.setPage(PAGE_ORDER[(i + d + PAGE_ORDER.length) % PAGE_ORDER.length]);

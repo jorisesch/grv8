@@ -424,7 +424,7 @@ export class Modes {
         i + 1, s.song.name, s.song.changed ? `CHANGED BY YOU · ${s.song.style}` : s.song.style, 'var(--faint)',
         h('button.row-x.edit', { title: `Take ${s.song.name} out of the set`, 'aria-label': `Take ${s.song.name} out of the set`, on: { click: () => app.removeSetSlot(s.k) } }, '×'),
         h('span.grip.edit', { title: 'Drag to move' }, '≡')))
-      : [h('div.empty', 'No songs in this set yet. Press + SONG.')]));
+      : [h('div.empty', 'No songs in this set yet. Press + ADD SONG.')]));
     const next = app.nextUp()?.place;
     const { mix } = seq;
     slots.forEach((s, i) => {
@@ -623,10 +623,14 @@ export class Modes {
     // a repeated part is one part: say where else a change will be heard (a phone changes nothing)
     const places = project.song.flatMap((e, i) => (e.part === app.editPart()?.id ? [i + 1] : []));
     const shared = places.length > 1 && !app.phone ? `. IT IS NUMBER ${places.slice(0, -1).join(', ')} AND ${places.at(-1)} OF THE SONG: A CHANGE IS IN ${places.length > 2 ? 'ALL' : 'BOTH'}` : '';
+    // the pages whose reach is easy to get wrong say so
+    const reach = mode === 'track' && !app.selSteps.size ? { mix: 'THE SAME IN EVERY PART OF THE SONG', src: 'THE SAME IN EVERY PART OF THE SONG', fx: 'THE SAME IN EVERY PART OF THE SONG', lfo: 'MOVES THIS TRACK ONLY, IN EVERY PART' }[app.page]
+      : mode === 'song' ? { levels: 'HOW LOUD EACH TRACK IS, THE SAME IN EVERY PART', mst: 'THE WHOLE SONG GOES THROUGH THESE' }[app.page] : null;
     this.status.textContent = show ? msg.text
       : seq.mix ? `${songName(seq.mix.b)} IS MIXING IN`
         : seq.mixSoon ? `${next} MIXES IN WHEN ${part} ENDS`
           : seq.playing && seq.queued ? `${name(seq.queued)} COMES NEXT, WHEN ${part} ENDS`
+            : reach ? reach
             : mode === 'set' ? `${songName(project)}${next ? `, THEN ${next}. ${seq.playing ? 'TAP A SONG TO PLAY IT NEXT' : 'TAP A SONG TO OPEN IT'}` : ' PLAYS ROUND AND ROUND'}`
               : mode === 'song' ? (project.song.length ? `THE SONG GOES ROUND IN THIS ORDER${seq.playing ? `, NOW IN ${part}` : app.phone ? '' : '. HOLD A PART TO REPEAT OR COPY IT'}` : `${part} GOES ROUND UNTIL THERE IS AN ORDER`)
                 : `${loop}${shared || (mode === 'part' ? app.phone ? '' : '. TAP A TRACK TO OPEN IT' : '')}`;

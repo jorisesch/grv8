@@ -308,6 +308,9 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .knob.step-mode .knob-track { stroke: color-mix(in srgb, var(--accent) 35%, #2b2b2f); stroke-dasharray: 2 4; }
 .knob-value { height: 17px; font: 700 13px/17px var(--mono); letter-spacing: 0; color: var(--text); }
 .dial.locked .knob-value { color: var(--accent); }
+/* the longest names (RESONANCE) in full on an upright tablet */
+@media (max-width: 960px) { html:not(.phone) .knob-value { font-size: 12px; } }
+@media (max-width: 790px) { html:not(.phone) .knob-label, html:not(.phone) .knob-value { font-size: 10.4px; } }
 .dial.disabled { opacity: 0.35; }
 .knob.disabled { opacity: 0.25; cursor: default; }
 
@@ -375,12 +378,14 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
    Each has one RGB backlight and nothing else, as a hardware key would: off = past the length,
    red = part of it, white = the sixteen on the screen, pulsing on the beat = playing now. */
 .sections { grid-area: sections; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.section { height: 48px; padding: 0 4px; border: 1px solid #0009; border-radius: 3px; font: 700 14px var(--mono); color: var(--dim); background: linear-gradient(180deg, var(--key-hi), var(--key)); box-shadow: 0 3px 0 #0a0a0a; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.section { height: 32px; padding: 0 4px; border: 1px solid #0009; border-radius: 3px; font: 700 13px var(--mono); color: var(--dim); background: linear-gradient(180deg, var(--key-hi), var(--key)); box-shadow: 0 2px 0 #0a0a0a; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.section { position: relative; }
+.section::after { content: ''; position: absolute; inset: -5px -4px; } /* slim to see, easy to hit */
 .section:active { transform: translateY(2px); box-shadow: 0 1px 0 #0a0a0a; }
-.section.lit { background: #b5341d; color: #fff; }
-.section.on { background: #ececec; color: #141414; }
+.section.lit { background: #4a1f16; color: #e2a797; }
+.section.on { background: #8e8e92; color: #0c0c0c; }
 .section.playing { animation: pulse var(--beat, 0.5s) ease-out infinite; }
-@keyframes pulse { from { filter: brightness(1.15); } to { filter: brightness(0.5); } }
+@keyframes pulse { from { filter: brightness(1.35); } to { filter: brightness(0.75); } }
 @media (prefers-reduced-motion: reduce) { .section.playing { animation: none; filter: brightness(0.7); } }
 
 @keyframes blink { 50% { opacity: 0.35; } }

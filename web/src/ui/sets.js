@@ -71,7 +71,7 @@ export function addSongs(app, current, add) {
       show();
       return btn;
     };
-    const list = h('div.dialog-list', ...allSongs().map(row));
+    const list = h('div.dialog-list', ...allSongs().sort((a, b) => !!b.own - !!a.own).map(row));
     d = open([
       h('div.dialog-title', `ADD SONGS TO ${current().name}`),
       list,

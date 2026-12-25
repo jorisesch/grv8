@@ -18,7 +18,7 @@ import {
   MAX_TRACKS, MIN_TRACKS, PART_COLORS, addTrack, clonePart, cloneStep, copyTrack, emptyProject, endTrack, fillParts, makePart, reachStep, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
 import {
-  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, resetSet, resetSong, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf,
+  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, resetSet, resetSong, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, moreToSave,
 } from '../model/sets.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
@@ -44,6 +44,7 @@ const MODE_KEY = 'grv8.mode.v1';
 const MAX_PARTS = 64; // four banks of the sixteen keys
 const HOT_TRAVEL = 180; // pixels of drag from end to end: hot knobs are for playing, so they stay quick
 const PAGES = ['trig', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
+const PAGE_NAMES = { trig: 'STEPS', src: 'SOUND' };
 
 const hz = (f) => (f >= 1000 ? `${(f / 1000).toFixed(1)}k` : `${Math.round(f)}`);
 const pct = (u) => (u < 0.005 ? 'OFF' : `${Math.round(u * 100)}%`);
@@ -165,12 +166,17 @@ export class App {
     if (mode === this.mode && !SONG_PAGES.includes(this.page)) return;
     this.codeView.leave();
     if (SONG_PAGES.includes(this.page)) this.page = this.pageBack;
+    const steps = (m) => m === 'part' || m === 'track'; // between these two the part on the screen stays, also when it is still to come
+    if (!steps(mode) || !steps(this.mode)) this.ahead = null;
     this.mode = mode;
     storage.set(MODE_KEY, mode);
     this.modes.release();
-    this.ahead = null;
     this.clearSelection();
     this.syncPlayMode();
+    // a part added while the song plays is the one to write now, not the one playing
+    const { fresh } = this;
+    this.fresh = null;
+    if (fresh && (mode === 'part' || mode === 'track') && this.project.parts.some((p) => p.id === fresh)) this.openPart(fresh);
     this.modes.renderMode();
     this.showEntry();
     this.renderKnobs();
@@ -295,7 +301,7 @@ export class App {
       const pageOk = ['src', 'fx', 'mix'].includes(this.page);
       const glide = MACHINES[this.curTrack().machine]?.glide && this.page === 'trig';
       const away = this.seq.playing && part.id !== this.seq.partId ? ` IN ${part.name} (NOT PLAYING NOW)` : '';
-      text = `${name}${away} SELECTED: ${glide ? 'LEN 2 OR MORE SLIDES INTO THE NEXT NOTE, VEL 100 IS AN ACCENT' : this.page === 'trig' ? 'THE KNOBS CHANGE ITS NOTE, VELOCITY, LENGTH AND CHANCE' : pageOk ? 'KNOBS NOW CHANGE THIS STEP ONLY' : 'OPEN SRC OR FX, KNOBS THEN CHANGE THIS STEP ONLY'}. ${locks ? `OWN VALUES: ${locks}` : 'NO OWN VALUES YET'}. TAP IT AGAIN (OR ESC) WHEN DONE`;
+      text = `${name}${away} SELECTED: ${glide ? 'LENGTH 2 OR MORE SLIDES INTO THE NEXT NOTE, VELOCITY 100 IS AN ACCENT' : this.page === 'trig' ? 'THE KNOBS CHANGE ITS NOTE, VELOCITY, LENGTH AND CHANCE' : pageOk ? 'KNOBS NOW CHANGE THIS STEP ONLY' : 'OPEN SOUND OR FX, KNOBS THEN CHANGE THIS STEP ONLY'}. ${locks ? `OWN VALUES: ${locks}` : 'NO OWN VALUES YET'}. TAP IT AGAIN (OR ESC) WHEN DONE`;
       hot = true;
     } else if (this.hoverStep != null && steps[this.hoverStep]?.locks) {
       text = `STEP ${this.hoverStep + 1} HAS ITS OWN ${this.lockText(steps[this.hoverStep])}. HOLD IT TO CHANGE`;
@@ -348,8 +354,8 @@ export class App {
     this.pageBtns = Object.fromEntries(PAGES.map((pg) => [pg, h('button.page', {
       on: { click: () => { if (this.shown !== 'track') this.setMode('track'); this.setPage(pg); } }, // from any mode: this page of the open track
       title: { trig: 'Sixteen steps of this track, large: tap to add or remove, drag to change (Q)', src: 'The sound (W)', mix: 'Level, pan, sends (E)', fx: 'Insert effects for this track (R)', lfo: 'Two LFOs for this track (T)', gen: 'Generate: Euclidean rhythm, dice, scale, and how much it changes by itself (U)', hot: 'Hot knobs on the whole mix: filter, echo, wash, rise (I). Lit while one is turned up.' }[pg],
-    }, pg === 'trig' ? 'STEPS' : pg.toUpperCase())]));
-    this.recBtn = h('button.head-key.rec', { on: { click: () => this.toggleRec() }, title: 'Record knob moves: while playing, SRC, MIX and FX knobs are written into the steps as they pass' }, 'REC');
+    }, PAGE_NAMES[pg] ?? pg.toUpperCase())]));
+    this.recBtn = h('button.head-key.rec', { on: { click: () => this.toggleRec() }, title: 'Record knob moves: while playing, SOUND, MIX and FX knobs are written into the steps as they pass' }, 'REC');
     this.machineBtn = h('button.machine', { title: 'What makes the sound of this track', on: { click: () => this.pickMachine() } });
     this.knobs = Array.from({ length: 8 }, (_, i) => new Knob({
       onInput: (u) => this.knobInput(i, u),
@@ -557,7 +563,7 @@ export class App {
     if (this.page === 'gen') {
       return [
         { spec: { key: 'hits', label: 'HITS', min: 0, max: 16, def: 4 }, scope: 'gen' },
-        { spec: { key: 'rot', label: 'ROT', min: 0, max: 15, def: 0 }, scope: 'gen' },
+        { spec: { key: 'rot', label: 'ROTATE', min: 0, max: 15, def: 0 }, scope: 'gen' },
         { spec: { key: 'seed', label: 'DICE', min: 0, max: 99, def: 0 }, scope: 'gen' },
         { spec: { key: 'range', label: 'RANGE', min: 1, max: 24, def: 12 }, scope: 'gen' },
         { spec: { key: 'scale', label: 'SCALE', min: 0, max: SCALES.length - 1, def: 0 }, scope: 'gen' },
@@ -576,10 +582,10 @@ export class App {
     }
     return [
       { spec: { key: 'note', label: 'NOTE', min: 0, max: 127, def: 48 }, scope: 'step' },
-      { spec: { key: 'vel', label: 'VEL', min: 0.05, max: 1, def: 0.8 }, scope: 'step' },
-      { spec: { key: 'len', label: 'LEN', min: 1, max: 32, def: 1 }, scope: 'step' },
-      { spec: { key: 'prob', label: 'PROB', min: 0, max: 1, def: 1 }, scope: 'step' },
-      { spec: { key: 'retrig', label: 'RTRG', min: 0, max: RETRIGS.length - 1, def: 0 }, scope: 'step' },
+      { spec: { key: 'vel', label: 'VELOCITY', min: 0.05, max: 1, def: 0.8 }, scope: 'step' },
+      { spec: { key: 'len', label: 'LENGTH', min: 1, max: 32, def: 1 }, scope: 'step' },
+      { spec: { key: 'prob', label: 'CHANCE', min: 0, max: 1, def: 1 }, scope: 'step' },
+      { spec: { key: 'retrig', label: 'RETRIG', min: 0, max: RETRIGS.length - 1, def: 0 }, scope: 'step' },
     ];
   }
 
@@ -882,7 +888,14 @@ export class App {
     this.say(`${slot.song.name} TAKEN OUT OF THE SET`, false, 2600);
   }
 
-  addSongsToSet() { return addSongs(this, () => this.setAt().set, (song) => this.editSetSlots((slots) => slots.push(makeSlot(song)))); }
+  addSongsToSet() {
+    return addSongs(this, () => this.setAt().set, (song) => {
+      this.editSetSlots((slots) => slots.push(makeSlot(song)));
+      // the open song joined the set: the set goes on from there
+      const at = this.setAt();
+      if (at.gone && song.name === this.project.name) this.showSet(at.set);
+    });
+  }
 
   /** Puts another set on the screen. What plays carries on, and the set comes after it from its first song. */
   showSet(set) {
@@ -896,26 +909,38 @@ export class App {
   // ------------------------------------------------------------------ save and undo
 
   /** SAVE keeps what the mode is about: the set, the song, or the part; in TRACK the part the track sits in. */
-  save() {
+  async save() {
     const mode = this.shown;
     if (mode === 'set') {
       const set = this.setAt()?.set;
       if (!set?.unsaved) { this.say(`NOTHING NEW TO SAVE IN ${set?.name ?? 'THE SET'}`); return; }
       if (!saveSlots(set.id, set.slots)) { this.say(NO_ROOM, true, 4000); return; }
       this.setUndo = [];
-      this.say(`SET ${set.name} SAVED`, false, 2600);
+      this.say(`${set.name} SAVED`, false, 2600);
       this.modes.render();
       return;
     }
+    if (!songOf(this.project) && !await this.nameNewSong()) return;
     const part = this.editPart();
     const { song, whole } = mode === 'song' ? { song: saveSong(this.project), whole: true }
       : savePartOf(this.project, part.id);
     if (!song) { this.say(NO_ROOM, true, 4000); return; }
     // the name of an endless song stays with the built-in one, so what was saved goes by its own
     if (whole && song.name !== this.project.name) this.renameSong(song.name);
-    this.say(whole ? `SONG ${song.name} SAVED: IT OPENS LIKE THIS FROM NOW ON`
-      : `PART ${part.name} SAVED IN ${song.name}, WITH THE SOUND OF ITS TRACKS`, false, 3000);
+    const rest = !whole && moreToSave(this.project);
+    this.say(whole ? `${song.name} SAVED: IT OPENS LIKE THIS FROM NOW ON`
+      : rest ? `ONLY ${part.name} IS SAVED. MORE OF ${song.name} CHANGED: SAVE IN SONG KEEPS IT ALL`
+        : `${part.name} SAVED IN ${song.name}, WITH THE SOUND OF ITS TRACKS`, false, rest ? 5000 : 3000);
     this.modes.render();
+  }
+
+  /** The first SAVE of a song asks what it is called, so that it never lands on top of another. */
+  async nameNewSong() {
+    const name = (await askText('NAME OF THE SONG', this.project.name))?.trim().toUpperCase().slice(0, 24);
+    if (!name) return false;
+    if (songOf({ name })) { this.say(`THERE IS A ${name} ALREADY: PICK ANOTHER NAME`, true, 4000); return false; }
+    if (name !== this.project.name) this.renameSong(name);
+    return true;
   }
 
   /** UNDO takes back the last change: to the set in SET, to the song in the other modes. */
@@ -956,6 +981,7 @@ export class App {
       handover: (b) => {
         this.setPlace(this.djNext.place);
         this.cue = null;
+        keepDraft(this.project);
         this.store.replace(b, false);
         this.store.forget(); // UNDO must not bring the last song back under this one
         this.track = 0;
@@ -1224,7 +1250,7 @@ export class App {
     this.recording = !this.recording;
     if (!this.recording) this.seq.rec = null;
     this.renderTracks();
-    this.say(this.recording ? 'REC ON: PLAY AND TURN SRC, MIX OR FX KNOBS' : 'REC OFF');
+    this.say(this.recording ? 'REC ON: PLAY AND TURN SOUND, MIX OR FX KNOBS' : 'REC OFF');
   }
 
   /** Sound presets for the selected track's machine: built in, plus the ones saved in this browser. */
@@ -1472,7 +1498,7 @@ export class App {
     this.renderKnobs();
   }
 
-  /** A GEN knob moved. HITS, ROT and DICE write a new pattern; the others shape it and the evolving. */
+  /** A GEN knob moved. HITS, ROTATE and DICE write a new pattern; the others shape it and the evolving. */
   genInput(spec, raw, group) {
     const ti = this.track;
     const part = this.editPart();
@@ -1636,7 +1662,8 @@ export class App {
     if (how === 'new') this.newPart();
     if (how === 'fill') this.newFill();
     if (how !== 'repeat' && how !== 'copy') return;
-    const part = await pick(`${how.toUpperCase()} WHICH PART?`, parts.filter((p) => how === 'copy' || !fills.includes(p.id)).map((p) => ({ label: p.name, detail: fills.includes(p.id) ? 'fill' : '', value: p })));
+    const from = parts.filter((p) => how === 'copy' || !fills.includes(p.id));
+    const part = from.length < 2 ? from[0] : await pick(`${how.toUpperCase()} WHICH PART?`, from.map((p) => ({ label: p.name, detail: fills.includes(p.id) ? 'fill' : '', value: p })));
     if (!part) return;
     if (how === 'copy') { this.copyPart(part, this.project.song.length); return; }
     this.addSlotAt(part.id);
@@ -1646,11 +1673,12 @@ export class App {
   newPart() {
     if (this.partsFull) return;
     const { tracks, parts } = this.project;
-    let n = parts.length + 1;
+    let n = 1;
     while (parts.some((p) => p.name === `PART ${n}`)) n++;
     const part = makePart(`PART ${n}`, tracks, '', 16, PART_COLORS[parts.length % PART_COLORS.length]);
     const at = this.project.song.length;
     this.putPart(part, at);
+    this.fresh = part.id;
     if (!this.seq.playing) this.jumpSong(at);
     this.say(`${part.name} IS NUMBER ${at + 1}, STILL EMPTY. PRESS PART TO WRITE IT`, false, 3500);
   }
@@ -1676,7 +1704,9 @@ export class App {
     const now = song[this.seq.songIndex]?.part === src.id ? this.seq.songIndex : song.findIndex((e) => e.part === src.id);
     const to = at ?? (now < 0 ? song.length : now + 1);
     this.putPart(copy, to);
+    this.fresh = copy.id;
     if (at == null) this.cuePart(copy.id, to);
+    else if (!this.seq.playing) this.jumpSong(to);
     this.say(`${copy.name} IS A COPY OF ${src.name}, NUMBER ${to + 1} OF THE SONG`, false, 3500);
   }
 
@@ -1782,13 +1812,13 @@ export class App {
     const now = parts.find((p) => p.id === this.seq.partId);
     const made = randomFill(tracks, kick < 0 ? null : now?.tracks[kick]);
     if (!made) { this.say('A NEW FILL NEEDS A KICK TRACK', true); return; }
-    let n = 2;
+    let n = parts.some((p) => p.name === 'FILL') ? 2 : 1; // some songs have a FILL without a number
     while (parts.some((p) => p.name === `FILL ${n}`)) n++;
     const part = makePart(`FILL ${n}`, tracks, made.text, 16, PART_COLORS[parts.length % PART_COLORS.length]);
     this.store.edit('parts', (p) => { p.parts.push(part); toggleFill(p, part.id); });
     this.seq.fillIndex = this.project.fills.indexOf(part.id);
     this.renderParts();
-    this.say(`NEW FILL: ${part.name}`);
+    this.say(`${part.name} IS A NEW DRUM FILL: ITS RED KEY PLAYS IT AT ONCE`, false, 3500);
   }
 
   bindFill() {
@@ -2088,7 +2118,9 @@ export class App {
   async importFile(file) {
     if (!file) return;
     try {
-      this.store.replace(JSON.parse(await file.text()));
+      const project = JSON.parse(await file.text());
+      keepDraft(this.project);
+      this.store.replace(project);
       this.seq.partId = this.project.parts[0].id;
       this.say(`LOADED ${this.project.name}`);
       this.renderAll();
@@ -2135,16 +2167,20 @@ export class App {
     this.seq.cancelMix();
     this.seq.stop();
     const fresh = emptyProject(choice === 'keep' ? this.project : null);
+    keepDraft(this.project);
+    fresh.draft = true; // until it is saved
+    fresh.name = freeSongName(fresh.name);
     fresh.song = [{ part: fresh.parts[0].id, repeat: 1 }];
     this.store.replace(fresh);
     this.seq.partId = this.project.parts[0].id;
+    this.page = 'trig';
     this.setMode('track'); // nothing to put in order yet: write the one part
     this.track = 0;
     this.seq.fillIndex = 0;
     this.selSteps.clear();
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say(`NEW SONG: TAP STEPS TO WRITE`, false, 4000);
+    this.say(`${fresh.name}: TAP STEPS TO WRITE. PART SHOWS ALL ITS TRACKS`, false, 4000);
   }
 
   /** Replaces the project with a song from the lists (undo brings the old one back). `place` is its slot in the set it was picked from. */
@@ -2160,6 +2196,7 @@ export class App {
     this.seq.stop();
     const project = song.build();
     this.cue = null;
+    const kept = keepDraft(this.project);
     this.store.replace(project);
     this.seq.partId = this.project.parts[0].id;
     // from the top, going round what the mode says
@@ -2168,7 +2205,7 @@ export class App {
     this.seq.fillIndex = 0;
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say(`${song.name} IS OPEN`);
+    this.say(kept ? `${song.name} IS OPEN. ${kept.name} IS KEPT AMONG YOUR SONGS` : `${song.name} IS OPEN`, false, kept ? 4000 : undefined);
     if (wasPlaying) this.play();
   }
 
