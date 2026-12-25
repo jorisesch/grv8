@@ -62,8 +62,9 @@ Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move t
 
 **PERFORM | EDIT** in the top bar (key **P**) switches between a page for playing a set and the one for writing it; the choice is remembered (`grv8.mode.v1`). A phone has no switch: its one layout is for playing. The code is in [`web/src/ui/perform.js`](../web/src/ui/perform.js).
 
-* The form runs, and from song to song, until a part pad is tapped: that part comes next and loops. The looping pad again, or a slot of the form, lets the form run on. If SONG was chosen under EDIT, the song repeats instead of moving on through the set.
-* **NEXT SONG** starts the DJ mix when the part that plays ends (`Sequencer.mixNext`), out of that part when it has a kick. A second tap takes it back. Stopped, it loads the next song.
+* The form runs, and from song to song. A part pad jumps to that part when the current one ends, onto its next slot in the form (`slotAhead`), and the form goes on from there. The pad that plays loops its part; tapped again it lets the form run on. If SONG was chosen under EDIT, the song repeats instead of moving on through the set.
+* **NOW** and **NEXT** show the song that plays and the one that comes next, each with its kit. NEXT follows the set until a song is picked for it (`App.cueSong`); a song from outside the set is a guest, and after it the set goes on where it was. The kit picked for NEXT is worn from the first bar of the mix. While the music plays, SET also picks the next song.
+* **MIX IN** starts the DJ mix when the part that plays ends (`Sequencer.mixNext`), out of that part when it has a kick. A second tap takes it back. Stopped, it reads LOAD and loads the next song.
 * Each fill has its own pad: hold it, or tap for a fill to the end of the bar. Track pads mute on the press; while a track is soloed they end the solo. Scenes work as under EDIT. The four hot controls are faders that move with the finger from where they are.
 
 ## MIDI controllers

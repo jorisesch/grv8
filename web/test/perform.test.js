@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sequencer } from '../src/seq/sequencer.js';
-import { planMix } from '../src/model/dj.js';
-import { findSong } from '../src/model/sets.js';
+import { nextDjSong, planMix } from '../src/model/dj.js';
+import { allSets, findSong } from '../src/model/sets.js';
 import { padColumns } from '../src/ui/perform.js';
+import { slotAhead } from '../src/model/project.js';
 
 globalThis.Worker ??= class { terminate() {} };
 
@@ -84,4 +85,20 @@ test('unqueue lets the part that plays carry on', () => {
 
 test('pads fill their rows', () => {
   assert.deepEqual([1, 2, 4, 6, 7, 8, 9, 12, 17].map(padColumns), [1, 2, 2, 3, 4, 4, 3, 4, 6]);
+});
+
+test('a jump to a part lands on its next slot, and wraps', () => {
+  const song = ['A', 'B', 'C', 'B', 'C'].map((part) => ({ part }));
+  assert.equal(slotAhead(song, 'B', 0), 1);
+  assert.equal(slotAhead(song, 'B', 2), 3);
+  assert.equal(slotAhead(song, 'B', 3), 1);
+  assert.equal(slotAhead(song, 'X', 0), -1);
+});
+
+test('after a guest song the set goes on where it was', () => {
+  const set = allSets().find((s) => s.name === 'FESTIVAL');
+  const guest = findSong('acid-rain');
+  assert.ok(guest && !set.slots.some((x) => x.song.id === guest.id));
+  const place = { set: set.id, k: '', i: 1, name: guest.name };
+  assert.equal(nextDjSong(guest.build(), place).id, set.slots[1].song.id);
 });

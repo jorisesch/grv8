@@ -25,7 +25,7 @@ export async function keepOpenSong(app) {
 }
 
 /** The SONGS list. Resolves to the id of the picked song or null. */
-export function pickFromSongs(app) {
+export function pickFromSongs(app, heading = 'SONGS', now = app.project.name) {
   return new Promise((resolve) => {
     let d;
     const done = (v) => { d.close(); resolve(v); };
@@ -33,9 +33,9 @@ export function pickFromSongs(app) {
     const title = h('div.dialog-title');
     const render = () => {
       const songs = allSongs();
-      title.textContent = `SONGS  ·  ${songs.length}`;
+      title.textContent = `${heading}  ·  ${songs.length}`;
       list.replaceChildren(...songs.map((s) => h('div.song-row',
-        h('button.dialog-item', { class: s.name === app.project.name ? 'now' : '', on: { click: () => done(s.id) } }, ...text(s.name, s.style)),
+        h('button.dialog-item', { class: s.name === now ? 'now' : '', on: { click: () => done(s.id) } }, ...text(s.name, s.style)),
         s.own && !app.phone ? h('button.row-x', { title: `Delete ${s.name}`, 'aria-label': `Delete ${s.name}`, on: { click: async () => {
           const yes = await pick(`DELETE ${s.name}? SETS THAT HAVE IT WILL SKIP IT`, [{ label: 'DELETE', detail: 'cannot be undone', value: true }]);
           if (yes) { deleteSong(s.id); render(); }

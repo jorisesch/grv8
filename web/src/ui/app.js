@@ -11,7 +11,7 @@ import {
 } from '../model/machines.js';
 import { LFO_RATES, LFO_WAVES, lfoSlots, rateLabel } from '../model/lfo.js';
 import {
-  KITS, PRESETS, activeKit, applyKit, restoreOriginalKit, deleteUserKit, deleteUserPreset, dropOwnKit, keepKit, kitFromProject, saveUserKit, saveUserPreset, userKits, userPresets,
+  KITS, PRESETS, activeKit, applyKit, kitName, restoreOriginalKit, deleteUserKit, deleteUserPreset, dropOwnKit, keepKit, kitFromProject, saveUserKit, saveUserPreset, userKits, userPresets,
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
@@ -84,6 +84,7 @@ export class App {
     this.message = null;
     this.powered = false;
     this.mode = storage.get(MODE_KEY) === 'perform' ? 'perform' : 'edit';
+    this.cue = {}; // picked in PERFORM for what comes next: { song, kit }
     this.midi = new Midi(this);
     this.seq.midiOut = this.midi.out;
     this.build();
@@ -476,7 +477,7 @@ export class App {
     const hotRow = h('section.hot-row', ...this.hotKnobs.map((k) => k.el));
 
     this.perform = new Perform(this, HOT);
-    pickers.replaceWith(this.perform.pickers);
+    pickers.replaceWith(this.perform.set.el);
 
     this.overlay = h('div.power', { on: { click: () => this.powerOn() } },
       h('div.power-inner', h('div.logo-big', 'GRV-8'),
@@ -518,6 +519,7 @@ export class App {
     if (!this.project.song.length && this.seq.songMode) this.seq.setPlayMode('part', 0);
     this.keyCache = undefined;
     if (what === 'all') {
+      this.cueSeen = null;
       this.track = Math.min(this.track, this.project.tracks.length - 1);
       this.renderMachine();
       for (const syn of this.project.synths ?? []) this.store.engine?.addSynthDef(syn.name, b64.decode(syn.data)).catch(() => {});
@@ -879,6 +881,76 @@ export class App {
 
   // ------------------------------------------------------------------ DJ mode
 
+  /** The song that comes next: the one picked in PERFORM, else what the set says. */
+  nextUp() { return this.cue.song ?? nextDjSong(this.project, this.place); }
+
+  /** Builds the next song, in the kit that was picked for it. */
+  buildNext(next) {
+    const b = next.build();
+    const { kit } = this.cue;
+    if (kit === 'original') restoreOriginalKit(b);
+    else if (kit) applyKit(b, kit);
+    return b;
+  }
+
+  /** The kit the next song comes in with. */
+  nextKitName() {
+    const { kit } = this.cue;
+    const next = this.nextUp();
+    if (kit?.name) return kit.name;
+    if (!next?.id) return 'ORIGINAL'; // a fresh episode is written when its turn comes
+    // built only to read its kit, so once per song
+    if (this.cueSeen?.id !== next.id || this.cueSeen.kit !== kit) this.cueSeen = { id: next.id, kit, name: kitName(this.buildNext(next)) };
+    return this.cueSeen.name;
+  }
+
+  /** Makes a song the next one. From outside the set that plays it is a guest: after it the set goes on where it was. */
+  cueSong(id, place = null) {
+    const song = findSong(id);
+    if (!song) return;
+    const at = locate(this.project, this.place);
+    if (!place && at) {
+      const i = at.set.slots.findIndex((x) => x.song.id === id);
+      place = i >= 0 ? placeOf(at.set, i) : { set: at.set.id, k: '', i: at.gone ? at.i : at.i + 1, name: song.name };
+    }
+    this.cue = { song: { ...song, place } };
+    // a next song was asked for, so the one that plays does not repeat
+    if (this.perform.chain === 'song') this.perform.chain = 'dj';
+    if (this.seq.playMode === 'song') this.seq.setPlayMode('dj');
+    this.say(`NEXT SONG: ${song.name}`);
+    this.renderDj();
+    this.perform.render();
+  }
+
+  async pickNextSong() {
+    const id = await pickFromSongs(this, 'NEXT SONG', this.nextUp()?.name);
+    if (id && !this.seq.mix) this.cueSong(id);
+  }
+
+  async pickNextKit() {
+    const next = this.nextUp();
+    if (!next) return;
+    const now = this.nextKitName();
+    const mark = (name) => (name === now ? '● ' : '');
+    const kit = await pick(`KIT FOR ${next.name}`, [
+      { label: `${mark('ORIGINAL')}ORIGINAL`, detail: 'the song\'s own sounds', value: 'original' },
+      ...[...KITS, ...userKits()].map((k) => ({ label: `${mark(k.name)}${k.user ? '★ ' : ''}${k.name}`, detail: k.user ? 'saved here' : k.detail, value: k })),
+    ]);
+    // the song may have moved on while the list was open
+    if (!kit || this.seq.mix || this.nextUp()?.name !== next.name) return;
+    this.cue = { ...this.cue, kit };
+    this.say(`${next.name} COMES IN WITH ${kit === 'original' ? 'ITS OWN SOUNDS' : `KIT ${kit.name}`}`, false, 2600);
+    this.perform.render();
+  }
+
+  /** Stopped: the next song becomes the one that is loaded, in its kit. */
+  loadNext() {
+    const next = this.nextUp();
+    if (!next) return;
+    if (!next.id) { this.say('PRESS PLAY FIRST', true); return; }
+    this.loadSong(next.id, next.place, () => this.buildNext(next));
+  }
+
   toggleDj() {
     this.seq.setPlayMode(this.seq.playMode === 'dj' ? 'song' : 'dj');
   }
@@ -887,8 +959,8 @@ export class App {
   bindDj() {
     this.seq.dj = {
       next: () => {
-        this.djNext = nextDjSong(this.project, this.place);
-        const b = this.djNext?.build();
+        this.djNext = this.nextUp();
+        const b = this.djNext && this.buildNext(this.djNext);
         // INFINITY's next episode is built from this one; the name says which episode it is
         if (b?.infinity) this.djNext = { ...this.djNext, name: infinityLabel(b.infinity) };
         return b;
@@ -900,13 +972,14 @@ export class App {
       },
       handover: (b) => {
         this.setPlace(this.djNext.place);
+        this.cue = {};
         this.store.replace(b, false);
         this.track = 0;
         this.selSteps.clear();
         this.stepPage = 0;
         this.renderAll();
         this.codeView.syncFromPart(true);
-        const next = nextDjSong(this.project, this.place);
+        const next = this.nextUp();
         this.say(`NOW PLAYING ${b.infinity ? infinityLabel(b.infinity) : b.name}  ·  ${next ? 'NEXT ' + next.name : 'LOOPING'}`, false, 4000);
       },
     };
@@ -922,7 +995,7 @@ export class App {
     } else {
       const p = this.project;
       const set = locate(p, this.place)?.set.name;
-      const next = this.seq.playMode === 'dj' && nextDjSong(p, this.place);
+      const next = this.seq.playMode === 'dj' && this.nextUp();
       // UMBRA and INFINITY are sets of one song with the same name: say it once
       this.djLine.textContent = `${set && set !== p.name ? `${set} › ` : ''}${p.name}${next ? ` · NEXT ${next.name}` : this.seq.playMode === 'dj' ? ' · LOOPS' : ''}`;
       this.djLine.classList.remove('mixing');
@@ -1995,6 +2068,11 @@ export class App {
       if (!picked) return;
       if (picked.set) {
         const set = findSet(picked.set);
+        // in PERFORM the music goes on: the song that is picked comes next
+        if (this.performing && this.seq.playing) {
+          if (!this.seq.mix) this.cueSong(set.slots[picked.i].song.id, placeOf(set, picked.i));
+          return;
+        }
         this.loadSong(set.slots[picked.i].song.id, placeOf(set, picked.i));
         return;
       }
@@ -2019,6 +2097,7 @@ export class App {
       { label: 'KEEP THESE SOUNDS', detail: `one empty part, ${this.project.name}'s tracks and tempo, no notes`, value: 'keep' },
     ]);
     if (!choice) return;
+    this.cue = {};
     this.seq.cancelMix();
     this.seq.stop();
     this.store.replace(emptyProject(choice === 'keep' ? this.project : null));
@@ -2034,7 +2113,7 @@ export class App {
   }
 
   /** Replaces the project with a song from the lists (undo brings the old one back). `place` is its slot in the set it was picked from. */
-  loadSong(id, place = null) {
+  loadSong(id, place = null, build = null) {
     const song = findSong(id);
     if (!song) return;
     // picked from SONGS: stay in the set that is playing when it has this song too
@@ -2046,7 +2125,9 @@ export class App {
     const mode = this.performing ? this.perform.chain : this.seq.playMode;
     this.pendingPlay = null;
     this.seq.stop();
-    this.store.replace(song.build());
+    const project = build ? build() : song.build();
+    this.cue = {};
+    this.store.replace(project);
     this.seq.partId = this.project.parts[0].id;
     // A picked song starts in song mode, so PLAY runs the whole arrangement. UMBRA and INFINITY
     // need DJ mode to play forever.

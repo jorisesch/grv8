@@ -606,7 +606,7 @@ html:not(.phone) .hot-row { display: none; }
 .mode-switch button { border: 0; border-radius: 3px; background: none; padding: 7px 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #a6a6ae; }
 .mode-switch button:hover { color: var(--text); }
 .mode-switch button.on { background: var(--accent); color: #141414; }
-html.phone .mode-switch, html.phone .perform, .device:not(.performing) > .perform, .device:not(.performing) .pf-picks { display: none; }
+html.phone .mode-switch, html.phone .perform, .device:not(.performing) > .perform, html.phone .pf-pick, .device:not(.performing) .pf-pick { display: none; }
 
 .device.performing > .body, .device.performing > .steps, .device.performing > .hot-row,
 .device.performing .menu, .device.performing .project-name, .device.performing .engine-status, .device.performing .cpu { display: none; }
@@ -622,18 +622,30 @@ html.phone .mode-switch, html.phone .perform, .device:not(.performing) > .perfor
 .perform { --soft: #a6a6ae; flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .perform small, .pf-pick small { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; color: #a6a6ae; }
 .perform button { min-width: 0; overflow: hidden; }
-.perform button span, .pf-pick b, .pf-next b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-pick, .pf-next, .pf-slot, .pf-pad, .pf-key {
+.perform button span, .pf-pick b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-pick, .pf-mixin, .pf-slot, .pf-pad, .pf-key {
   border: 1px solid #0008; border-radius: 3px; background: linear-gradient(180deg, var(--key-hi), var(--key)); box-shadow: 0 2px 0 #0009;
   font-weight: 800; letter-spacing: 0.05em; color: var(--text);
 }
-.pf-picks { display: flex; gap: 8px; min-width: 0; }
-.pf-pick { position: relative; width: 148px; min-width: 0; height: 48px; padding: 0 24px 0 12px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; text-align: left; }
+.pf-pick { position: relative; width: 190px; min-width: 0; height: 48px; padding: 0 24px 0 12px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; text-align: left; }
 .pf-pick b { font-size: 14px; }
 .pf-pick::after { content: ''; position: absolute; right: 10px; top: 50%; border: 5px solid transparent; border-top-color: #a6a6ae; }
 
-.pf-song { flex: none; display: flex; gap: 8px; }
-.pf-form { flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 3px 3px 5px; margin: -3px 0 -5px -3px; }
+/* the song that plays and the next one, in the same shape. The next one is what a DJ works on, so it is
+   larger and brighter. */
+.pf-decks { flex: none; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; }
+.pf-deck { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel); }
+.pf-deck.next { grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 1fr) 118px; border-color: var(--accent); background: #2a1b17; }
+.pf-deck-name { text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; color: #a6a6ae; }
+.pf-deck .pf-pick { width: auto; height: 52px; }
+.pf-deck:not(.next) .pf-pick b { color: #b9b9c0; }
+.pf-deck.next .pf-deck-name { color: var(--accent); }
+.pf-deck.next .pf-pick b { font-size: 18px; line-height: 21px; color: #fff; }
+.pf-pick:disabled { opacity: 1; }
+.pf-pick:disabled::after { display: none; }
+.pf-mixin { height: 52px; font-size: 15px; background: var(--accent); color: #141414; }
+.pf-deck.mixing .pf-mixin { background: none; color: var(--accent); border-color: var(--accent); opacity: 1; }
+.pf-form { flex: none; min-width: 0; display: flex; gap: 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 3px 3px 5px; margin: -3px 0 -5px -3px; }
 .pf-form::-webkit-scrollbar { display: none; }
 .pf-slot { flex: 1 0 104px; height: 60px; padding: 0 10px; border-left: 5px solid var(--part); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 2px 6px; text-align: left; font-size: 14px; }
 .pf-slot span { grid-column: 1 / -1; grid-row: 2; }
@@ -641,9 +653,6 @@ html.phone .mode-switch, html.phone .perform, .device:not(.performing) > .perfor
 .pf-slot.on, .pf-pad.on { background: color-mix(in srgb, var(--part) 30%, var(--key)); box-shadow: 0 0 0 2px var(--part); }
 .pf-slot.on small, .pf-pad.on small { color: #e6e6e8; }
 .pf-slot.next, .pf-pad.next { outline: 2px dashed var(--part); outline-offset: -2px; animation: blink 0.5s steps(1) infinite; }
-.pf-next { flex: none; width: 156px; height: 60px; padding: 0 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-.pf-next b { font-size: 14px; }
-.pf-next.on { box-shadow: 0 0 0 2px var(--accent); }
 .pf-status { flex: none; min-height: 18px; font: 700 12px/18px var(--mono); letter-spacing: 0.02em; color: #a6a6ae; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-status.news { color: #f0f0f0; }
 .pf-status.error { color: var(--accent); }
@@ -695,9 +704,9 @@ html.phone .mode-switch, html.phone .perform, .device:not(.performing) > .perfor
 }
 /* a tablet held upright: the pads take the width, fills and scenes go under them */
 @media (max-width: 960px) {
-  .device.performing .topbar { flex-wrap: wrap; }
-  .device.performing .pf-picks { order: 5; flex: 1 0 100%; }
-  .device.performing .pf-pick { flex: 1; }
+  .device.performing .topbar .pf-pick { flex: 0 1 190px; }
+  .pf-decks { grid-template-columns: minmax(0, 1fr); }
+  .pf-deck { grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 1fr) 118px; }
   .pf-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
   .pf-moves { grid-template-rows: none; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   .pf-mix { grid-template-columns: minmax(0, 1fr); gap: 10px; }

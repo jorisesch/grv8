@@ -378,3 +378,9 @@ export function validateProject(p) {
   });
   return p;
 }
+
+/** The slot of the form a jump to `partId` lands on: the first one after slot `from`, else the first of all; -1 when there is none. */
+export function slotAhead(song, partId, from = -1) {
+  const ahead = song.findIndex((e, i) => i > from && e.part === partId);
+  return ahead >= 0 ? ahead : song.findIndex((e) => e.part === partId);
+}

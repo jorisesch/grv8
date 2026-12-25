@@ -1,14 +1,14 @@
-// PERFORM: the page for playing a set, with nothing on it that changes the song. The form runs along
-// the top, a pad per part under it, then fills, stutter, mutes, scenes and the four hot controls.
+// PERFORM: the page for playing a set, with nothing on it that changes the song. On top the song that
+// plays and the one that comes next, each with its kit; then the form, a pad per part, fills, stutter,
+// mutes, scenes and the four hot controls.
 //
-// One rule for what plays: the form runs, and from song to song, until a pad is tapped; that part then
-// loops. A slot of the form, or the looping pad again, lets the form run on.
+// One rule for what plays: the form runs, and from song to song. A pad jumps to that part, and the form
+// goes on from there. Only a tap on the part that already plays loops it, and one more lets it go.
 
 import { h } from './dom.js';
-import { fillParts, sceneIsOn } from '../model/project.js';
-import { activeKit } from '../model/presets.js';
+import { fillParts, sceneIsOn, slotAhead } from '../model/project.js';
+import { kitName } from '../model/presets.js';
 import { locate } from '../model/sets.js';
-import { nextDjSong } from '../model/dj.js';
 import { infinityLabel } from '../model/songs-infinity.js';
 
 const DOUBLE_TAP = 350;
@@ -21,6 +21,8 @@ export function padColumns(n) {
   if (n <= 12) return 4;
   return n <= 15 ? 5 : 6;
 }
+
+const songName = (p) => (p.infinity ? infinityLabel(p.infinity) : p.name);
 
 export class Perform {
   constructor(app, hotSpecs) {
@@ -48,15 +50,24 @@ export class Perform {
       const value = h('b');
       return { value, el: h('button.pf-pick', { title, on: { click } }, h('small', label), value) };
     };
-    this.set = picker('SET', 'Pick a set, or a song in it to play from', () => app.pickSet());
-    this.song = picker('SONG', 'Every song, in one list', () => app.pickSong());
-    this.kit = picker('KIT', 'Swap every sound for a kit; the patterns stay', () => app.pickKit());
-    this.pickers = h('div.pf-picks', this.set.el, this.song.el, this.kit.el);
+    this.set = picker('SET', 'Pick a song from a set. While the music plays it comes next', () => app.pickSet());
+
+    // the two songs, in the same shape; the next one is the one to work on, so it is the one that stands out
+    const deck = (name, song, kit, ...more) => {
+      const label = h('span.pf-deck-name', name);
+      return { label, song, kit, el: h('div.pf-deck', { role: 'group', 'aria-label': `${name} song` }, label, song.el, kit.el, ...more) };
+    };
+    this.now = deck('NOW',
+      picker('SONG', 'Load another song in place of this one', () => app.pickSong()),
+      picker('KIT', 'Swap every sound of this song for a kit; the patterns stay', () => app.pickKit()));
+    this.mixIn = h('button.pf-mixin', { on: { click: () => this.nextSong() } });
+    this.next = deck('NEXT',
+      picker('SONG', 'Pick the song that comes next', () => app.pickNextSong()),
+      picker('KIT', 'Pick the kit the next song comes in with', () => app.pickNextKit()),
+      this.mixIn);
+    this.next.el.classList.add('next');
 
     this.form = h('div.pf-form', { role: 'group', 'aria-label': 'Form' });
-    this.nextName = h('b');
-    this.nextLabel = h('small');
-    this.next = h('button.pf-next', { on: { click: () => this.nextSong() } }, this.nextLabel, this.nextName);
     this.status = h('div.pf-status', { role: 'status' });
     this.pads = h('div.pf-pads', { role: 'group', 'aria-label': 'Parts' });
     this.fills = h('div.pf-fills', { role: 'group', 'aria-label': 'Fills' });
@@ -77,7 +88,8 @@ export class Perform {
     this.faders = hotSpecs.map((spec) => this.fader(spec));
 
     this.el = h('main.perform',
-      h('div.pf-song', this.form, this.next),
+      h('div.pf-decks', this.now.el, this.next.el),
+      this.form,
       this.status,
       h('div.pf-stage', this.pads, h('div.pf-moves', this.fills, this.stutter)),
       h('div.pf-mix', this.mutes, h('div.pf-scenes', ...this.scenes.map((s) => s.el))),
@@ -137,12 +149,18 @@ export class Perform {
 
   // ------------------------------------------------------------------ playing
 
-  /** A part pad: that part comes next and loops. The pad that loops already lets the form run on. */
+  /** A part pad: that part comes next and the song goes on from there. The pad that plays loops, or stops looping. */
   tapPart(id) {
-    const { seq, app } = this;
-    const name = this.project.parts.find((p) => p.id === id)?.name;
-    if (id === seq.partId && !seq.queued) {
-      if (this.looping && this.project.song.length) {
+    const { seq, app, project } = this;
+    const name = project.parts.find((p) => p.id === id)?.name;
+    if (id === seq.partId) {
+      if (seq.queued) {
+        // something else was coming up: stay here instead
+        seq.unqueue();
+        seq.refindSlot();
+        app.say(`STAYING IN ${name}`);
+        this.render();
+      } else if (this.looping && project.song.length) {
         seq.setPlayMode(this.chain);
         app.say(`${name} PLAYS TO ITS END, THEN THE SONG GOES ON`);
       } else {
@@ -151,8 +169,11 @@ export class Perform {
       }
       return;
     }
-    seq.setPlayMode('part');
-    if (id === seq.partId) { seq.unqueue(); app.say(`${name} LOOPS`); } else app.cuePart(id);
+    const slot = slotAhead(project.song, id, seq.songIndex);
+    if (slot >= 0) { this.tapSlot(slot); return; }
+    // a part the form does not use: played once on the way, or looped when there is no way on
+    if (this.looping || !seq.playing) seq.setPlayMode(seq.playing ? this.chain : 'part');
+    app.cuePart(id);
   }
 
   /** A slot of the form: the song goes on from there. */
@@ -164,16 +185,15 @@ export class Perform {
     this.render();
   }
 
-  /** NEXT SONG: mixes into it when this part ends, without waiting for the end of the song. */
+  /** MIX IN: starts the next song when this part ends, without waiting for the end of the song. */
   nextSong() {
     const { seq, app } = this;
     if (seq.mix) return;
     if (seq.mixSoon) { seq.mixNext(false); app.say('STAYING IN THIS SONG'); return; }
-    const next = nextDjSong(this.project, app.place);
+    const next = app.nextUp();
     if (!next) return;
     if (!seq.playing) {
-      if (next.id) app.loadSong(next.id, next.place);
-      else app.say('PRESS PLAY FIRST', true);
+      app.loadNext();
       return;
     }
     seq.unqueue();
@@ -227,8 +247,8 @@ export class Perform {
     if (!app.performing) return;
     const at = locate(project, app.place);
     this.set.value.textContent = at?.set.name ?? 'NONE';
-    this.song.value.textContent = project.infinity ? infinityLabel(project.infinity) : project.name;
-    this.kit.value.textContent = activeKit(project) ?? project.ownKit?.name ?? 'ORIGINAL';
+    this.now.song.value.textContent = songName(project);
+    this.now.kit.value.textContent = kitName(project);
     this.renderForm();
     this.renderPads();
     this.renderMutes();
@@ -273,7 +293,7 @@ export class Perform {
       this.pads.style.setProperty('--cols', cols);
       this.pads.classList.toggle('small', cols > 4);
       return parts.map((p) => h('button.pf-pad', {
-        style: { '--part': p.color }, title: 'This part comes next, and loops', on: { click: () => this.tapPart(p.id) },
+        style: { '--part': p.color }, title: 'This part comes next, and the song goes on from there. The part that plays: loop it, or let it go', on: { click: () => this.tapPart(p.id) },
       }, h('span', p.name), h('small')));
     });
     parts.forEach((p, i) => {
@@ -326,19 +346,18 @@ export class Perform {
   }
 
   renderNext() {
-    const { seq } = this;
-    if (seq.mix) {
-      const { b, plan, step } = seq.mix;
-      this.nextLabel.textContent = `MIXING IN ${Math.min(plan.bars, Math.floor(step / 16) + 1)}/${plan.bars}`;
-      this.nextName.textContent = b.infinity ? infinityLabel(b.infinity) : b.name;
-    } else {
-      const next = nextDjSong(this.project, this.app.place);
-      this.nextLabel.textContent = seq.mixSoon ? 'COMING UP' : 'NEXT SONG';
-      this.nextName.textContent = next ? `${next.name} ▸` : 'NONE';
-      this.next.disabled = !next;
-    }
-    this.next.classList.toggle('on', !!seq.mix || seq.mixSoon);
-    this.next.title = seq.mixSoon ? 'Tap again to stay in this song' : 'Mix into the next song of the set when this part ends';
+    const { app, seq, next } = this;
+    const { mix } = seq;
+    const up = mix ? null : app.nextUp();
+    next.song.value.textContent = mix ? songName(mix.b) : up?.name ?? 'PICK A SONG';
+    next.kit.value.textContent = mix ? kitName(mix.b) : up ? app.nextKitName() : 'ORIGINAL';
+    // once it is mixing in there is nothing left to choose
+    next.song.el.disabled = !!mix;
+    next.kit.el.disabled = !!mix || !up;
+    this.mixIn.disabled = !!mix || !up;
+    this.mixIn.textContent = mix ? `BAR ${Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1)}/${mix.plan.bars}` : !seq.playing ? 'LOAD' : seq.mixSoon ? 'CANCEL' : 'MIX IN';
+    this.mixIn.title = seq.mixSoon ? 'Stay in this song' : seq.playing ? 'Mix into the next song when this part ends' : 'Load the next song';
+    next.el.classList.toggle('mixing', !!mix || seq.mixSoon);
   }
 
   /** The keys that light up while they are held, and a tapped fill until its bar ends. */
@@ -366,8 +385,8 @@ export class Perform {
 
   /** What plays and how to change that, in a sentence. A message takes its place for a moment. */
   renderStatus() {
-    const { seq, project } = this;
-    const msg = this.app.message;
+    const { app, seq, project } = this;
+    const msg = app.message;
     const show = msg && msg.until > performance.now();
     clearTimeout(this.statusTimer);
     if (show) this.statusTimer = setTimeout(() => this.renderStatus(), msg.until - performance.now() + 20);
@@ -376,10 +395,11 @@ export class Perform {
     const name = (id) => project.parts.find((p) => p.id === id)?.name ?? '';
     const part = name(seq.partId);
     this.status.textContent = show ? msg.text
-      : seq.mix ? 'THE NEXT SONG IS MIXING IN'
+      : seq.mix ? `${songName(seq.mix.b)} IS MIXING IN`
+        : seq.mixSoon ? `${app.nextUp()?.name} MIXES IN WHEN ${part} ENDS`
         : seq.playing && seq.queued ? `${name(seq.queued)} COMES NEXT, WHEN ${part} ENDS`
-        : this.looping ? `${part} LOOPS. ${project.song.length ? 'TAP IT AGAIN, OR A SLOT ABOVE, AND THE SONG GOES ON' : 'TAP ANOTHER PART TO SWITCH'}`
-          : `THE SONG PLAYS IN ORDER${this.chain === 'dj' ? ', THEN THE NEXT ONE' : ' AND REPEATS'}. TAP A PART TO LOOP IT`;
+        : this.looping ? `${part} LOOPS. ${project.song.length ? 'TAP IT AGAIN AND THE SONG GOES ON' : 'TAP ANOTHER PART TO SWITCH'}`
+          : `THE SONG PLAYS IN ORDER${this.chain === 'dj' ? ', THEN THE NEXT ONE' : ' AND REPEATS'}. TAP A PART TO JUMP THERE${seq.playing ? `, OR ${part} TO LOOP IT` : ''}`;
   }
 
   /** A step played: the tracks that hit flash, and a tapped fill goes out at the end of its bar. */
