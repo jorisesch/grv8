@@ -36,7 +36,7 @@ const TITLES = {
   track: 'One track: its steps and its sound. PLAY repeats the part (V)',
 };
 
-const songName = (p) => (p.infinity ? infinityLabel(p.infinity) : p.name);
+export const songName = (p) => (p.infinity ? infinityLabel(p.infinity) : p.name);
 const bars = (part) => (part.length % 16 ? `${part.length} STEPS` : `${part.length / 16} BAR${part.length > 16 ? 'S' : ''}`);
 
 export class Modes {
@@ -518,10 +518,11 @@ export class Modes {
     this.master.classList.toggle('on', page === 'mst');
   }
 
-  /** SAVE flashes for as long as something is not saved. */
+  /** SAVE flashes for as long as something is not saved, and UNDO is dim when there is nothing to take back. */
   renderSave() {
     const { app, mode } = this;
     this.save.classList.toggle('unsaved', app.unsaved || (mode === 'set' && !!app.setAt()?.set.unsaved));
+    this.undo.classList.toggle('spent', !app.canUndo);
   }
 
   render() {

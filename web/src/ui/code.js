@@ -165,7 +165,7 @@ export class CodeView {
       part.length = fresh.length;
       part.tracks = fresh.tracks;
       if (lens.some((l) => l < fresh.length)) part.lens = lens; else delete part.lens;
-      if (JSON.stringify(part) !== before) store.changed('code');
+      if (JSON.stringify(part) !== before) store.changed('code'); else store.settle();
       this.dirty = false;
       this.setStatus(quiet ? '' : `applied to ${part.name}`, 'ok');
       this.app.renderSteps();

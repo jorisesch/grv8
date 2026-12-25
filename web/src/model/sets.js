@@ -171,6 +171,23 @@ export function savePartOf(project, partId) {
   return { song: saveSong({ ...base, name: project.name }), whole: false };
 }
 
+/** The saved song with the part ids of the open one, so that going back to it does not lose the part that plays. */
+export function savedTwin(song, project) {
+  const base = song.build();
+  const ids = new Map();
+  for (const p of base.parts) {
+    if (project.parts.some((x) => x.id === p.id)) continue;
+    const twin = project.parts.find((x) => x.name === p.name && !base.parts.some((y) => y.id === x.id) && ![...ids.values()].includes(x.id));
+    if (twin) ids.set(p.id, twin.id);
+  }
+  const to = (id) => ids.get(id) ?? id;
+  for (const p of base.parts) p.id = to(p.id);
+  for (const e of base.song) e.part = to(e.part);
+  if (base.fills) base.fills = base.fills.map(to);
+  if (base.fillPart) base.fillPart = to(base.fillPart);
+  return base;
+}
+
 /** After SAVE of one part: is something else of the song still unsaved (its order, tempo, other parts, master)? */
 export function moreToSave(project) {
   const base = songOf(project)?.build();
@@ -232,7 +249,7 @@ const fill = (slots) => slots.map((s) => ({ k: s.k, song: findSong(s.song) })).f
 
 /** Your sets first, then the built-in ones: [{ id, name, about, own, edited, unsaved, slots: [{ k, song }] }]. */
 export function allSets() {
-  const one = (id, slots, more) => ({ id, ...more, unsaved: !!sets.draft[id], slots: sets.draft[id] ? fill(sets.draft[id]) : slots() });
+  const one = (id, slots, more) => ({ id, ...more, unsaved: !!sets.draft[id] && String(sets.draft[id].map((s) => s.k)) !== String(slots().map((s) => s.k)), slots: sets.draft[id] ? fill(sets.draft[id]) : slots() });
   return [
     ...sets.own.map((s) => one(s.id, () => fill(s.slots), { name: s.name, about: 'YOUR SET', own: true, edited: false })),
     ...songSets().map((s) => {
@@ -265,6 +282,8 @@ export function saveSlots(id, slots) {
 /** What was changed in a set since SAVE, or null; for UNDO, which puts it back with setDraft. */
 export const draftOf = (id) => sets.draft[id] ?? null;
 export const setDraft = (id, draft) => writeSets({ ...sets, draft: draft ? { ...sets.draft, [id]: draft } : without(sets.draft, id) });
+/** Forgets what was changed in every set and not saved. */
+export const dropDrafts = () => Object.keys(sets.draft).length > 0 && writeSets({ ...sets, draft: {} });
 /** Changes a set's songs until SAVE makes it so for good. */
 export const draftSlots = (id, slots) => setDraft(id, slim(slots));
 

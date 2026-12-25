@@ -16,9 +16,10 @@ import {
 import { noteName } from '../model/notation.js';
 import {
   MAX_TRACKS, MIN_TRACKS, PART_COLORS, addTrack, clonePart, cloneStep, copyTrack, emptyProject, endTrack, fillParts, makePart, reachStep, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
+  validateProject,
 } from '../model/project.js';
 import {
-  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, moreToSave,
+  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, dropDrafts, moreToSave, savedTwin,
 } from '../model/sets.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
@@ -30,7 +31,7 @@ import { songKey } from '../model/key.js';
 import { ROOTS, SCALES, floorNote, genDefaults, genOf, generate, lockPattern, rootOf, withKey } from '../model/gen.js';
 import { askText, pick, pickGrouped } from './dialog.js';
 import { NO_ROOM, addSongs, keepOpenSong, newSet, pickFromSongs } from './sets.js';
-import { MODES, Modes, PLAYS, SONG_PAGES } from './modes.js';
+import { MODES, Modes, PLAYS, SONG_PAGES, songName } from './modes.js';
 import { usesSamples } from '../engine/samples.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
@@ -41,7 +42,8 @@ import { TRIM_MS } from '../midi/out.js';
 
 const PLACE_KEY = 'grv8.place.v1';
 const MODE_KEY = 'grv8.mode.v1';
-const UNSAVED_KEY = 'grv8.unsaved.v1';
+const UNSAVED_KEY = 'grv8.unsaved.v1'; // the song as it was saved, while it has changes, or LOOSE when it never was
+const LOOSE = 'file';
 const MAX_PARTS = 64; // four banks of the sixteen keys
 const HOT_TRAVEL = 180; // pixels of drag from end to end: hot knobs are for playing, so they stay quick
 const PAGES = ['trig', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
@@ -102,7 +104,8 @@ export class App {
     this.mode = MODES.includes(storage.get(MODE_KEY)) ? storage.get(MODE_KEY) : 'set';
     this.cue = null; // the slot of the set that was asked to play next; otherwise it is the one after this
     this.setUndo = []; // the set before each change: { id, draft }
-    this.savedAt = !store.preview && storage.get(UNSAVED_KEY) ? null : undefined; // the undo step the song was last saved at
+    this.loose = false; // the open song was never saved, and there is no undo step that says so: from a file, or after a reload
+    if (!store.preview) this.dropUnsaved();
     this.midi = new Midi(this);
     this.seq.midiOut = this.midi.out;
     this.build();
@@ -876,19 +879,47 @@ export class App {
   }
 
   /** Was the song changed since it was opened or saved? */
-  get unsaved() { return this.store.undoStack.at(-1) !== this.savedAt; }
+  get unsaved() { return this.loose || this.store.dirty; }
 
-  /** From here on, changes to the song are changes since now. */
-  markSaved() {
-    this.savedAt = this.store.undoStack.at(-1);
-    this.store.pending = null; // a knob that goes on turning is a new change
+  /** Has UNDO something to take back? In SET that is the set first, then the open song, as SAVE keeps both. */
+  get canUndo() { return this.store.undoStack.length > 0 || (this.shown === 'set' && !!this.setAt()?.set.unsaved); }
+
+  /** From here on, changes to the song are changes since now, and UNDO goes back no further. */
+  markSaved(base = null) {
+    this.loose = false;
+    this.store.forget(base && JSON.stringify(base));
     this.noteUnsaved();
   }
 
-  /** The open song survives a reload, so whether it was saved must too. */
+  /** Notes how the open song was saved, for as long as it has changes: a reload goes back to that. */
   noteUnsaved() {
-    if (!this.store.preview) storage.set(UNSAVED_KEY, this.unsaved ? '1' : '');
+    const note = !this.unsaved ? '' : this.loose || this.project.draft ? LOOSE : this.store.undoStack[0];
+    if (!this.store.preview && note !== this.noted) { this.noted = note; storage.set(UNSAVED_KEY, note); }
     this.modes.renderSave();
+  }
+
+  /** Another song takes the place of this one. That is not a change, so UNDO does not go back over it. */
+  openSong(project) {
+    this.store.preview = false;
+    this.store.replace(project, false);
+    this.markSaved();
+  }
+
+  /**
+   * After a reload the song and the sets are as they were saved: what was not saved is gone. A song
+   * that was never saved has nothing to go back to, so it stays as it is, and SAVE flashes for it.
+   */
+  dropUnsaved() {
+    dropDrafts();
+    const note = storage.get(UNSAVED_KEY);
+    if (!note) return;
+    if (note === LOOSE || this.project.draft) { this.loose = true; return; }
+    try {
+      const was = note === '1' ? this.project : JSON.parse(note); // '1': how this was noted at first
+      const song = songOf(was);
+      this.store.replace(validateProject(song && !song.channel ? song.build() : was), false);
+    } catch (e) { console.warn('could not go back to the saved song', e); }
+    this.store.forget();
   }
 
   /** A song of the set, picked on the screen or on a key: it is the next one, and comes when the song that plays is over. */
@@ -979,7 +1010,7 @@ export class App {
     if (whole && song.name !== this.project.name) this.renameSong(song.name);
     if (this.project.draft) { delete this.project.draft; this.store.save(); } // from here on SAVE decides what is kept
     const rest = !whole && moreToSave(this.project);
-    if (!rest) this.markSaved();
+    this.markSaved(rest ? savedTwin(song, this.project) : null);
     this.say(whole ? `${song.name} SAVED: IT OPENS LIKE THIS FROM NOW ON`
       : rest ? `ONLY ${part.name} IS SAVED. MORE OF ${song.name} CHANGED: SAVE IN SONG KEEPS IT ALL`
         : `${part.name} SAVED IN ${song.name}, WITH THE SOUND OF ITS TRACKS`, false, rest ? 5000 : 3000);
@@ -995,16 +1026,21 @@ export class App {
     return true;
   }
 
-  /** UNDO takes back the last change: to the set in SET, to the song in the other modes. */
+  /** UNDO takes back the last change, to the set first in SET, and stops at what was saved. It never opens another song. */
   undo() {
     if (this.shown === 'set') {
-      const last = this.setUndo.pop();
-      if (!last) { this.say('NOTHING TO UNDO IN THE SET'); return; }
-      setDraft(last.id, last.draft);
-      this.modes.render();
-    } else if (this.store.undoStack.length) this.store.undo();
-    else { this.say('NOTHING TO UNDO'); return; }
-    this.say('UNDONE', false, 900);
+      const set = this.setAt()?.set;
+      const i = this.setUndo.findLastIndex((x) => x.id === set?.id);
+      if (set?.unsaved) {
+        setDraft(set.id, i >= 0 ? this.setUndo.splice(i, 1)[0].draft : null);
+        this.modes.render();
+        this.say(`UNDONE IN ${set.name}`, false, 1200);
+        return;
+      }
+    }
+    if (!this.store.undoStack.length) { this.say('NOTHING TO UNDO'); return; }
+    this.store.undo();
+    this.say(`UNDONE IN ${songName(this.project)}`, false, 1200);
   }
 
   /** The open song goes by another name, and keeps its place in the set. */
@@ -1037,7 +1073,6 @@ export class App {
         this.cue = null;
         keepDraft(this.project);
         this.store.replace(b, false);
-        this.store.forget(); // UNDO must not bring the last song back under this one
         this.markSaved();
         this.track = 0;
         this.selSteps.clear();
@@ -2204,7 +2239,9 @@ export class App {
     try {
       const project = JSON.parse(await file.text());
       keepDraft(this.project);
-      this.store.replace(project);
+      this.openSong(project);
+      this.loose = true;
+      this.noteUnsaved();
       this.seq.partId = this.project.parts[0].id;
       this.say(`LOADED ${this.project.name}`);
       this.renderAll();
@@ -2241,7 +2278,7 @@ export class App {
     storage.set(PLACE_KEY, JSON.stringify(this.place));
   }
 
-  /** Replaces the project with an empty song, on the starter sounds or on this song's sounds (undo brings the old one back). `inSet`: it also joins the set on the screen, under a name you choose. */
+  /** Replaces the project with an empty song, on the starter sounds or on this song's sounds. `inSet`: it also joins the set on the screen, under a name you choose. */
   async newSong(inSet = false) {
     const choice = await pick('NEW SONG', [
       { label: 'EMPTY', detail: 'one empty part, the eight starter sounds, 120 BPM', value: 'starter' },
@@ -2267,7 +2304,7 @@ export class App {
     this.seq.cancelMix();
     this.seq.stop();
     keepDraft(this.project);
-    this.store.replace(fresh);
+    this.openSong(fresh);
     if (joined) this.setPlace(placeOf(set, set.slots.length - 1));
     this.seq.partId = this.project.parts[0].id;
     this.page = 'trig';
@@ -2280,7 +2317,7 @@ export class App {
     this.say(`${fresh.name}${joined ? ` IS IN ${set.name}` : ''}: TAP STEPS TO WRITE. PART SHOWS ALL ITS TRACKS`, false, 4000);
   }
 
-  /** Replaces the project with a song from the lists (undo brings the old one back). `place` is its slot in the set it was picked from. */
+  /** Replaces the project with a song from the lists. `place` is its slot in the set it was picked from. */
   loadSong(id, place = null) {
     const song = findSong(id);
     if (!song) return;
@@ -2294,8 +2331,7 @@ export class App {
     const project = song.build();
     this.cue = null;
     const kept = keepDraft(this.project);
-    this.store.replace(project);
-    this.markSaved();
+    this.openSong(project);
     this.seq.partId = this.project.parts[0].id;
     // from the top, going round what the mode says
     this.seq.setPlayMode(PLAYS[this.mode], 0);

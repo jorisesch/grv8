@@ -85,6 +85,8 @@ html:not(.phone) .under { display: none; }
 .deck-key, .deck .transport { padding: 6px; align-items: center; text-align: center; }
 .deck-key span { font-size: 18px; letter-spacing: 0.1em; }
 .deck-key b { font: 600 12px var(--mono); letter-spacing: 0; color: var(--soft); }
+/* nothing to undo */
+.deck-key.spent span { opacity: 0.3; }
 /* SAVE flashes while something is not saved, like a backlight that goes on and off */
 .deck-key.unsaved { animation: unsaved 1s step-end infinite; }
 .deck-key.unsaved span, .deck-key.unsaved b { color: inherit; }

@@ -45,17 +45,27 @@ export class Store extends EventTarget {
       return;
     }
     this.undoStack.push(JSON.stringify(this.project));
-    if (this.undoStack.length > 200) this.undoStack.shift();
+    if (this.undoStack.length > 200) this.undoStack.splice(1, 1); // the first one, the saved song, stays in reach
     this.redoStack = [];
     this.pending = { group, at: now };
   }
 
   /** Call after a change: notifies views and schedules a save. */
   changed(what = 'project') {
+    this.settle();
     this.dispatchEvent(new CustomEvent('change', { detail: { what } }));
     if (this.preview) return;
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), 400);
+  }
+
+  /** An edit that changed nothing leaves no step. A song that was turned back by hand to how it was saved has nothing left to undo. */
+  settle() {
+    const now = JSON.stringify(this.project);
+    if (this.undoStack[0] === now) this.undoStack = [];
+    else if (this.undoStack.at(-1) === now) this.undoStack.pop();
+    else return;
+    this.pending = null;
   }
 
   edit(what, fn, group = null) {
@@ -68,8 +78,14 @@ export class Store extends EventTarget {
     try { localStorage.setItem(KEY, JSON.stringify(this.project)); } catch (e) { console.warn('autosave failed', e); }
   }
 
-  /** Starts afresh: nothing before now can come back. DJ mode does this when the next song takes over. */
-  forget() { this.undoStack = []; this.redoStack = []; this.pending = null; }
+  /**
+   * Starts afresh: nothing before now can come back. For another song, and after SAVE. `base` is the
+   * saved song (as JSON) when what is open differs from it: the one step left leads back there.
+   */
+  forget(base = null) { this.undoStack = base ? [base] : []; this.redoStack = []; this.pending = null; }
+
+  /** Is there something to undo, which is also something to save? */
+  get dirty() { return this.undoStack.length > 0; }
 
   undo() { this.swap(this.undoStack, this.redoStack); }
   redo() { this.swap(this.redoStack, this.undoStack); }
