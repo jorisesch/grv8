@@ -11,7 +11,7 @@
 //
 // The kit belongs to the song, and so do the tracks: every part has the same ones, some of them
 // empty. So the kit is picked in SONG, beside the name, and shows under SONG in every mode.
-// STUTTER, FILL and the four hot controls are there in every mode.
+// FILL and the four strips with an effect each are there in every mode.
 // Everything on the screen is a list from top to bottom, except the beats.
 
 import { h } from './dom.js';
@@ -40,23 +40,23 @@ const songName = (p) => (p.infinity ? infinityLabel(p.infinity) : p.name);
 const bars = (part) => (part.length % 16 ? `${part.length} STEPS` : `${part.length / 16} BAR${part.length > 16 ? 'S' : ''}`);
 
 export class Modes {
-  constructor(app, hotSpecs) {
+  constructor(app) {
     this.app = app;
-    this.bank = { set: 0, song: 0, part: 0 };
+    this.bank = { set: 0, song: 0, part: 0, fill: 0 };
     this.fillPresses = new Map(); // pointer -> index of the fill its key holds
-    this.build(hotSpecs);
+    this.build();
   }
 
   get seq() { return this.app.seq; }
   get project() { return this.app.project; }
   get mode() { return this.app.shown; }
 
-  /** What the sixteen keys stand for: the mode, or tracks for as long as TRACK is held. */
-  get keysFor() { return this.peek ? 'part' : this.mode; }
+  /** What the sixteen keys stand for: the mode, or tracks for as long as TRACK is held, fills while FILL is. */
+  get keysFor() { return this.peek?.keys ?? this.mode; }
 
   // ------------------------------------------------------------------ layout
 
-  build(hotSpecs) {
+  build() {
     const { app } = this;
     this.modeBtns = Object.fromEntries(MODES.map((mode) => {
       const value = h('b');
@@ -64,6 +64,7 @@ export class Modes {
       return [mode, { el, value }];
     }));
     this.bindTrackKey(this.modeBtns.track.el);
+    this.bindFillKey(app.fillBtn);
     this.rail = h('nav.rail', { 'aria-label': 'Mode' }, ...MODES.map((m) => this.modeBtns[m].el));
 
     // the line over the list: what this is (press it for another one), and what can be done with it
@@ -156,7 +157,8 @@ export class Modes {
     this.under = h('div.under'); // on a phone, everything to press while playing
 
     // the hot controls on the whole mix
-    this.faders = hotSpecs.map((spec) => this.fader(spec));
+    this.faders = app.strips.map((_, i) => this.fader(i));
+    this.renderStrips();
     this.knobRow = h('section.knob-row', h('div.faders', ...this.faders.map((f) => f.el)));
 
     this.pads = Array.from({ length: KEYS }, (_, k) => {
@@ -177,16 +179,16 @@ export class Modes {
 
     this.el = h('div.panel', this.rail, app.side, this.desk, this.deck, this.under, this.knobRow, app.stepPages, this.keys);
     this.arrange();
-    window.addEventListener('blur', () => { this.release(); if (this.peek) this.endPeek(); });
+    window.addEventListener('blur', () => { this.release(); this.fillKeyUp(); if (this.peek) this.endPeek(); });
   }
 
-  /** STOP, PLAY, tempo, STUTTER and FILL: round the screen, or in one row on a phone. */
+  /** STOP, PLAY, tempo and FILL: round the screen, or in one row on a phone. */
   arrange() {
     const { app } = this;
-    if (app.phone) this.under.append(app.stopBtn, app.playBtn, app.bpmEl, app.stutterBtn, app.fillBtn);
+    if (app.phone) this.under.append(app.stopBtn, app.playBtn, app.bpmEl, app.fillBtn);
     else {
       this.deck.prepend(app.playBtn, app.stopBtn);
-      this.keyRow.append(app.stutterBtn, app.fillBtn);
+      this.keyRow.append(app.fillBtn);
       this.el.append(app.bpmEl);
     }
   }
@@ -198,46 +200,69 @@ export class Modes {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  /** A hot control as a wide fader. It moves with the finger and never jumps to it. */
-  fader(spec) {
+  /**
+   * Strip i as a wide fader for the effect it has. It moves with the finger and never jumps to it.
+   * Holding its name, without moving, opens the list of effects.
+   */
+  fader(i) {
     const { app } = this;
     const bar = h('i');
     const text = h('b');
-    const el = h('div.fader', {
-      title: spec.title, tabindex: '0', role: 'slider', 'aria-label': spec.label, 'aria-valuemin': '0', 'aria-valuemax': '100',
-    }, bar, h('span', spec.label), text);
-    if (spec.bipolar) el.classList.add('bipolar');
+    const name = h('span');
+    const el = h('div.fader', { tabindex: '0', role: 'slider', 'aria-valuemin': '0', 'aria-valuemax': '100' }, bar, name, text);
+    const f = { el, bar, text, name, get spec() { return app.hotSpecs[i]; } };
     let from = null;
     let lastTap = 0;
+    let timer = null;
+    const list = () => { from = null; clearTimeout(timer); app.pickEffect(i); };
     el.addEventListener('pointerdown', (e) => {
       if (from) return;
       el.setPointerCapture(e.pointerId);
-      from = { id: e.pointerId, x: e.clientX, unit: app.hot[spec.key], moved: false };
+      const { spec } = f;
+      from = { id: e.pointerId, x: e.clientX, unit: app.hot[spec.key], moved: false, spec };
+      if (e.clientX < name.getBoundingClientRect().right + 16) timer = setTimeout(list, 550);
     });
     el.addEventListener('pointermove', (e) => {
       if (e.pointerId !== from?.id) return;
       const d = e.clientX - from.x;
-      if (Math.abs(d) > 3) from.moved = true;
-      if (from.moved) app.setHot(spec.key, Math.min(1, Math.max(0, from.unit + d / el.clientWidth)));
+      if (Math.abs(d) > 3) { from.moved = true; clearTimeout(timer); }
+      if (from.moved) {
+        app.setHot(from.spec.key, Math.min(1, Math.max(0, from.unit + d / el.clientWidth)));
+        if (from.spec.key !== 'stutter' || this.seq.playing) app.say(`${from.spec.label} ${from.spec.text(app.hot[from.spec.key])}`, false, 900); // a real strip has no words on it: the screen says it
+      }
     });
     const end = (e) => {
       if (e.pointerId !== from?.id) return;
-      const { moved } = from;
+      const { moved, spec } = from;
       from = null;
+      clearTimeout(timer);
       if (spec.spring) { app.setHot(spec.key, spec.rest); return; }
       const now = performance.now();
       if (!moved && now - lastTap < DOUBLE_TAP) app.setHot(spec.key, spec.rest);
       lastTap = moved ? 0 : now;
     };
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, end);
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch') list(); });
     el.addEventListener('keydown', (e) => {
+      const { spec } = f;
+      if (e.key === 'Enter') { e.preventDefault(); list(); return; }
       const d = { ArrowLeft: -0.05, ArrowRight: 0.05 }[e.key];
       if (!d) return;
       e.preventDefault();
       app.setHot(spec.key, Math.min(1, Math.max(0, app.hot[spec.key] + d)));
     });
-    if (spec.spring) el.addEventListener('blur', () => app.setHot(spec.key, spec.rest));
-    return { el, bar, text, spec };
+    el.addEventListener('blur', () => { if (f.spec.spring) app.setHot(f.spec.key, f.spec.rest); });
+    return f;
+  }
+
+  /** The names on the strips. */
+  renderStrips() {
+    for (const { el, name, spec } of this.faders) {
+      name.textContent = spec.label;
+      el.title = `${spec.title} Hold the name for another effect.`;
+      el.setAttribute('aria-label', spec.label);
+      el.classList.toggle('bipolar', !!spec.bipolar);
+    }
   }
 
   // ------------------------------------------------------------------ the sixteen keys
@@ -261,6 +286,7 @@ export class Modes {
   keyed() {
     const { keysFor } = this;
     if (keysFor === 'set') return this.app.setAt()?.set.slots ?? [];
+    if (keysFor === 'fill') return fillParts(this.project);
     return keysFor === 'song' ? this.entries() : keysFor === 'part' ? this.project.tracks : [];
   }
 
@@ -275,7 +301,12 @@ export class Modes {
   padDown(k, pointer) {
     const item = this.keyed()[this.at(k)];
     if (!item) return;
-    if (this.peek) { this.peek.on.add(pointer); this.peek.used = true; this.app.openTrack(this.at(k)); }
+    if (this.peek) {
+      this.peek.on.add(pointer);
+      this.peek.used = true;
+      if (this.peek.keys === 'fill') this.playFill(this.at(k));
+      else this.app.openTrack(this.at(k));
+    }
     else if (this.mode === 'set') this.app.playSlot(item.k);
     else if (this.mode === 'part') { this.app.selectTrack(this.at(k), true); this.opening = pointer; }
     else this.partDown(item, pointer);
@@ -292,21 +323,61 @@ export class Modes {
       if (e.button || this.app.phone || this.peek) return;
       el.setPointerCapture(e.pointerId);
       at = performance.now();
-      this.peek = null;
-      timer = setTimeout(() => { this.peek = { held: true, used: false, on: new Set() }; this.showKeys(); }, 160);
+      timer = setTimeout(() => this.startPeek('part'), 160);
     });
     const up = (e) => {
       clearTimeout(timer);
       timer = null;
       if (e.type === 'pointerup' && at && !this.peek?.used && performance.now() - at < 600) this.app.setMode('track');
       at = 0;
-      if (!this.peek?.held) return;
+      if (this.peek?.keys !== 'part' || !this.peek.held) return;
       this.peek.held = false;
       if (!this.peek.on.size) this.endPeek(); // or once the finger is off the other key
     };
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, up);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('click', (e) => { if (!e.detail) this.app.setMode('track'); }); // from the keyboard
+  }
+
+  /** Key k of the fills: that one plays, now and at every FILL after it. */
+  playFill(k) {
+    this.seq.fillIndex = k;
+    if (this.seq.playing) this.app.fillOn();
+    else this.app.say(`FILL IS ${this.seq.fillPart().name} NOW`);
+    this.renderPads();
+  }
+
+  /**
+   * FILL, tapped: the fill picked last, to the end of the bar. Held: for as long as it is down, and the
+   * sixteen keys are the fills of the song, so another one can take over.
+   */
+  bindFillKey(el) {
+    this.hold(el, () => this.fillKeyDown(), () => this.fillKeyUp());
+  }
+
+  fillKeyDown() {
+    if (this.fillKey) return;
+    this.fillKey = true;
+    this.app.fillOn();
+    this.fillTimer = setTimeout(() => { if (fillParts(this.project).length) this.startPeek('fill'); }, 160);
+  }
+
+  fillKeyUp() {
+    if (!this.fillKey) return;
+    this.fillKey = false;
+    clearTimeout(this.fillTimer);
+    if (this.peek?.keys === 'fill') {
+      this.peek.held = false;
+      if (this.peek.on.size) return; // the fill ends when the other finger goes too
+      this.endPeek();
+    }
+    this.app.fillOff();
+  }
+
+  startPeek(keys) {
+    if (this.peek || this.app.phone) return;
+    this.peek = { keys, held: true, used: false, on: new Set() };
+    this.showKeys();
   }
 
   endPeek() {
@@ -320,7 +391,7 @@ export class Modes {
     this.padBox.hidden = steps;
     this.padFoot.hidden = steps;
     this.app.steps.hidden = !steps;
-    this.modeBtns.track.el.classList.toggle('held', !!this.peek);
+    this.modeBtns.track.el.classList.toggle('held', this.peek?.keys === 'part');
     this.renderPads();
     this.app.renderStepPages();
   }
@@ -337,7 +408,7 @@ export class Modes {
   }
 
   fillUp(pointer) {
-    if (this.peek?.on.delete(pointer)) { if (!this.peek.held) this.endPeek(); return; }
+    if (this.peek?.on.delete(pointer)) { if (!this.peek.held) { if (this.peek.keys === 'fill') this.app.fillOff(); this.endPeek(); } return; }
     // the steps come up once the finger is off the key, or it would be on one of them
     if (this.opening === pointer) { this.opening = null; setTimeout(() => this.app.openTrack(this.app.track, false)); return; }
     if (!this.fillPresses.delete(pointer)) return;
@@ -378,7 +449,7 @@ export class Modes {
   /** Lets go of everything that is held. */
   release() {
     if (this.fillPresses.size) { this.fillPresses.clear(); this.app.fillOff(); }
-    for (const { spec } of this.faders) if (spec.spring) this.app.setHot(spec.key, spec.rest);
+    this.app.dropHot();
   }
 
   // ------------------------------------------------------------------ rendering
@@ -564,7 +635,7 @@ export class Modes {
     app.renderStepPages();
     this.keyHint.textContent = mode === 'set' ? 'KEYS: PLAY A SONG OF THE SET NEXT'
       : mode === 'song' ? 'KEYS: PLAY A PART NEXT. RED KEYS ARE FILLS, THEY PLAY AT ONCE: TAP OR HOLD'
-        : this.peek ? 'KEYS: PICK A TRACK. LET GO OF TRACK AND THEY ARE THE STEPS AGAIN' : app.phone ? 'KEYS: HEAR A TRACK' : 'KEYS: OPEN A TRACK';
+        : mode === 'fill' ? 'KEYS: PLAY A FILL. FILL ALONE PLAYS THE LAST ONE PICKED' : this.peek ? 'KEYS: PICK A TRACK. LET GO OF TRACK AND THEY ARE THE STEPS AGAIN' : app.phone ? 'KEYS: HEAR A TRACK' : 'KEYS: OPEN A TRACK';
     const at = mode === 'set' ? app.setAt() : null;
     const next = mode === 'set' ? app.nextUp()?.place : null;
     const anySolo = project.tracks.some((t) => t.solo);
@@ -587,6 +658,11 @@ export class Modes {
         s.on = item.slot ? item.at === slotNow : item.part.id === open;
         s.next = seq.playing && (item.slot ? seq.queuedSong === item.at : seq.queuedSong == null && seq.queued === item.part.id);
         s.state = s.next ? 'NEXT' : '';
+      } else if (item && mode === 'fill') {
+        s.name = item.name;
+        s.color = item.color;
+        s.fill = true;
+        s.on = item === seq.fillPart();
       } else if (item) {
         s.name = item.name;
         s.off = !!item.mute || (anySolo && !item.solo);
@@ -608,12 +684,13 @@ export class Modes {
 
   /** The keys that light up while they are held, and a tapped fill until its bar ends. */
   renderHeld() {
-    if (this.mode !== 'song') return;
+    const fills = this.keysFor === 'fill';
+    if (this.mode !== 'song' && !fills) { this.pads.forEach(({ el }) => el.classList.remove('held')); return; }
     const { seq } = this;
     const filling = seq.playing && (seq.fillHeld || seq.pos < seq.fillUntil) ? seq.fillPart()?.id : null;
     const all = this.entries();
     const held = (e) => !!filling && !!e?.fill && e.part.id === filling;
-    this.pads.forEach(({ el }, k) => el.classList.toggle('held', held(all[this.at(k)])));
+    this.pads.forEach(({ el }, k) => el.classList.toggle('held', fills ? !!filling && this.keyed()[this.at(k)]?.id === filling : held(all[this.at(k)])));
     this.partRows().forEach((el, i) => el.classList.toggle('held', held(all[i])));
   }
 

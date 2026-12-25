@@ -14,7 +14,7 @@ A set holds songs, a song holds parts, a part holds tracks. **SET**, **SONG**, *
 | PART | its tracks, sixteen steps wide | the part | open a track | the part, with the sound of its tracks |
 | TRACK | one track, sixteen steps large | the part | the steps | the part the track sits in |
 
-Always there: play, stop, SAVE, UNDO and the tempo at the right; eight knobs under the screen, each right below its name and value; STEPS, SOUND, MIX, FX, LFO and GEN, which pick what the knobs turn (from any mode they open that page of the open track); STUTTER, FILL and the faders FILTER, ECHO, WASH and RISE; the section keys 1-16 to 49-64.
+Always there: play, stop, SAVE, UNDO and the tempo at the right; eight knobs under the screen, each right below its name and value; STEPS, SOUND, MIX, FX, LFO and GEN, which pick what the knobs turn (from any mode they open that page of the open track); FILL and the faders FILTER, ECHO, WASH and RISE; the section keys 1-16 to 49-64.
 
 The panel only shows what a hardware panel could: a section key has one backlight (pale = shown, dark red = in use, off = past the end, pulsing on the beat = playing). The names on the sixteen keys are for the browser only.
 
@@ -71,6 +71,8 @@ Songs are saved in the browser on each device; use SONG > MORE > **SAVE TO A FIL
 * **LFO**: two per track. 1 MOVES and 2 MOVES pick any SOUND, MIX or FX knob of that track, SHAPE is sine, triangle, ramp, square or random, EVERY the length of a cycle, DEPTH how far it swings around the knob's own setting. They run inside the engine in time with the tempo, so a held pad keeps moving; level is set once per note.
 * **MASTER**: volume, sidechain duck, reverb, delay feedback, low pass and high pass.
 * **The faders** FILTER, ECHO, WASH and RISE work on the whole mix, are smoothed in the engine and are not saved. RISE springs back when you let go. Key I in TRACK puts them on the knobs.
+* **Another effect on a fader**: hold its name (or right-click it) and pick FILTER, ECHO, WASH, RISE or STUTTER. One that is on another fader changes places. The choice is the same for every song and stays on the device. **STUTTER** repeats the last moment of the mix, 1/8, 1/16, 1/32 or 1/64 from left to right, and stops when you let go; key G holds a sixteenth.
+* **FILL**: a tap plays a fill to the end of the bar, holding it plays the fill for that long. While you hold it, in any mode, the sixteen keys are the fills of the song: press one and it takes over at once. FILL alone plays the last one picked. On a keyboard: hold F and press 1, 2 or 3.
 * Names on knobs are whole words of at most nine letters, so that they fit above a knob on an upright iPad mini (`p(key, label, …)` in [`web/src/model/machines.js`](../web/src/model/machines.js)).
 
 ## Keys
@@ -191,7 +193,7 @@ them, and lists them under the code with **USE ON T#**.
 
 ## On a phone
 
-On a phone-sized screen (up to 600 px wide, or a phone held sideways) GRV-8 is for playing only: SET, SONG and PART, FILL and STUTTER, the four faders, stop, play and tempo, and a mute per track. There is no TRACK, and no editing or saving. Tablets and desktops keep the full layout.
+On a phone-sized screen (up to 600 px wide, or a phone held sideways) GRV-8 is for playing only: SET, SONG and PART, FILL, the four faders, stop, play and tempo, and a mute per track. There is no TRACK, and no editing or saving. Tablets and desktops keep the full layout.
 
 ## Generative tracks
 

@@ -274,7 +274,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <ul class="list">
     <li><b>Right:</b> play, stop, <span class="key">Save</span>, <span class="key">Undo</span> and the tempo. Save keeps what the mode is about, and says so under its name.</li>
     <li><b>Under the screen:</b> eight knobs, each right below its name and value, and the keys that pick what they turn: <span class="key">Steps</span> <span class="key">Sound</span> <span class="key">Mix</span> <span class="key">FX</span> <span class="key">LFO</span> <span class="key">Gen</span>. From any mode, one of these opens that page of the track you had open.</li>
-    <li><b>For playing:</b> <span class="key">Stutter</span>, <span class="key">Fill</span> and the four faders FILTER, ECHO, WASH and RISE.</li>
+    <li><b>For playing:</b> <span class="key">Fill</span> and the four faders FILTER, ECHO, WASH and RISE. Hold a name to put another effect there, such as STUTTER.</li>
     <li><b><span class="key">1-16</span> <span class="key">17-32</span> <span class="key">33-48</span> <span class="key">49-64</span></b> pick which sixteen the keys below them stand for: steps in PART and TRACK, songs in SET, parts in SONG. Pale is what you see, dark red is in use too, unlit is empty, and the one that plays pulses on the beat.</li>
     <li><b>The line at the foot of the screen</b> says what plays and what a tap does. <span class="key">More</span> at the top right has everything else for the mode: new, copy, rename, delete.</li>
   </ul>
@@ -448,11 +448,13 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <div class="table"><table>
     <tbody>
       <tr><td><span class="key">Fill</span> <kbd>F</kbd></td><td>Hold it to swap in the fill part's steps, in time with the bar. A tap plays the fill to the end of the bar.</td></tr>
-      <tr><td><span class="key">Stutter</span> <kbd>G</kbd></td><td>Hold it to loop the last sixteenth note. Let go to return to the groove.</td></tr>
+      <tr><td>Fill 2, fill 3</td><td>Hold <span class="key">Fill</span>, in any mode, and the sixteen keys are the fills of the song. Press one and it takes over at once. <span class="key">Fill</span> alone then plays that one. On a keyboard: hold <kbd>F</kbd> and press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd>. On a phone: tap the fill at the end of the list in SONG.</td></tr>
       <tr><td>FILTER</td><td>Left closes a low pass, right opens a high pass, the middle is off.</td></tr>
       <tr><td>ECHO</td><td>Throws the mix into the tempo delay.</td></tr>
       <tr><td>WASH</td><td>Dissolves the mix into a big reverb.</td></tr>
       <tr><td>RISE</td><td>Build-up noise while the bass thins out. It springs back when you let go, for the drop.</td></tr>
+      <tr><td>STUTTER</td><td>Repeats the last moment of the mix: 1/8, 1/16, 1/32 or 1/64, faster to the right. It stops when you let go. <kbd>G</kbd> holds a sixteenth.</td></tr>
+      <tr><td>Another effect on a fader</td><td>There are four faders and five effects. Hold the name on a fader and pick one. An effect that is on another fader changes places. Your choice is the same for every song.</td></tr>
     </tbody>
   </table></div>
   <p>Drag the faders sideways, from anywhere on them; double-tap to reset one. They are not saved with the song.</p>
@@ -621,11 +623,11 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
   <ul class="list">
     <li><b>Browser:</b> open GRV-8 on its web page. In Safari, <b>Share › Add to Home Screen</b> installs it; after one visit it works offline.</li>
     <li><b>iPad and Mac app:</b> a real app that needs no network, in landscape, with Launchkey support. It is built from the source with Xcode; see <code>ipad/</code> in the repository.</li>
-    <li><b>Phone:</b> for playing only. SET, SONG and PART, FILL and STUTTER, the four faders, and a mute on every track. There is no TRACK and no editing.</li>
+    <li><b>Phone:</b> for playing only. SET, SONG and PART, FILL, the four faders, and a mute on every track. There is no TRACK and no editing.</li>
   </ul>
       <p>Songs are saved in the browser on each device. <span class="key">More</span> in SONG has <b>Save to a file</b> and <b>Open a file</b> to move them.</p>
     </div>
-    <figure><a class="zoom" href="img/phone.jpg"><img class="shot" src="img/phone.jpg" width="393" height="852" alt="GRV-8 on a phone, in SONG: the parts as a list, the faders, stop, play, tempo, STUTTER and FILL." loading="lazy"></a><figcaption>SONG on a phone.</figcaption></figure>
+    <figure><a class="zoom" href="img/phone.jpg"><img class="shot" src="img/phone.jpg" width="393" height="852" alt="GRV-8 on a phone, in SONG: the parts as a list, the faders, stop, play, tempo and FILL." loading="lazy"></a><figcaption>SONG on a phone.</figcaption></figure>
   </div>
 </section>
 

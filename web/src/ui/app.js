@@ -48,7 +48,12 @@ const PAGE_NAMES = { trig: 'STEPS', src: 'SOUND' };
 
 const hz = (f) => (f >= 1000 ? `${(f / 1000).toFixed(1)}k` : `${Math.round(f)}`);
 const pct = (u) => (u < 0.005 ? 'OFF' : `${Math.round(u * 100)}%`);
-/** The hot knobs: on the HOT page (A to D), and in their own strip on a phone. `control` is the gb_master argument; the filter maps 0..1 to -1..1. */
+const LOOPS = [['1/8', 2], ['1/16', 1], ['1/32', 1 / 2], ['1/64', 1 / 4]]; // what STUTTER repeats, in steps
+const loopAt = (u) => (u < 0.04 ? null : LOOPS[Math.min(3, Math.floor(u * 4))]);
+/**
+ * The effects on the whole mix. Four of them sit on the strips (and on the knobs of the HOT page), see `strips`.
+ * `control` is the gb_master argument; the filter maps 0..1 to -1..1.
+ */
 const HOT = [
   {
     key: 'filter', control: 'hotFilter', label: 'FILTER', rest: 0.5, bipolar: true,
@@ -62,7 +67,10 @@ const HOT = [
   { key: 'echo', control: 'hotEcho', label: 'ECHO', rest: 0, text: pct, title: 'Throws the whole mix into the tempo delay and stretches its tail. Double-click to reset.' },
   { key: 'wash', control: 'hotWash', label: 'WASH', rest: 0, text: pct, title: 'Dissolves the mix into a big reverb. Double-click to reset.' },
   { key: 'rise', control: 'hotRise', label: 'RISE', rest: 0, spring: true, text: pct, title: 'Build-up: the bass thins out while noise climbs. Springs back to zero when you let go, for the drop.' },
+  { key: 'stutter', label: 'STUTTER', rest: 0, spring: true, text: (u) => loopAt(u)?.[0] ?? 'OFF', title: 'Repeats the last moment of the mix, shorter and faster to the right. Stops when you let go (G).' },
 ];
+const STRIPS_KEY = 'grv8.strips.v1';
+const STRIPS = ['filter', 'echo', 'wash', 'rise'];
 const RETRIGS = [1, 2, 3, 4, 6, 8];
 
 export class App {
@@ -363,7 +371,7 @@ export class App {
     }));
     // on the HOT page, RISE springs back to zero when let go, as it does in the phone strip
     this.knobs.forEach((k, i) => {
-      const back = () => { if (this.page === 'hot' && HOT[i]?.spring) this.setHot(HOT[i].key, HOT[i].rest); };
+      const back = () => { if (this.page === 'hot' && this.hotSpecs[i]?.spring) this.setHot(this.hotSpecs[i].key, this.hotSpecs[i].rest); };
       k.el.addEventListener('pointerup', back);
       k.el.addEventListener('pointercancel', back);
     });
@@ -377,8 +385,7 @@ export class App {
     this.pageList = h('div.page-list', { role: 'group', 'aria-label': 'Pages' }, ...PAGES.filter((pg) => !['mst', 'hot'].includes(pg)).map((pg) => this.pageBtns[pg]));
 
     this.followed = new Map(); // the item each list was last scrolled to, see follow()
-    this.fillBtn = h('button.under-key.fill', { title: 'Hold (or key F) to play the fill part in place of the pattern; tap for a fill to the end of the bar. With FILL lit on some tracks, only those tracks switch.' }, 'FILL');
-    this.stutterBtn = h('button.under-key.fill.stutter', { title: 'Hold to loop the last sixteenth of the mix (G)', 'aria-pressed': 'false' }, 'STUTTER');
+    this.fillBtn = h('button.under-key.fill', { title: 'Hold (or key F) to play a fill in place of the pattern, and pick another fill on the sixteen keys; tap for a fill to the end of the bar. With FILL lit on some tracks, only those tracks switch.' }, 'FILL');
     this.bindFill();
     // step keys
     this.stepKeys = Array.from({ length: 16 }, (_, k) => {
@@ -415,8 +422,11 @@ export class App {
 
     // hot controls: four big performance controls on the whole mix. They are not saved with the song.
     this.hot = Object.fromEntries(HOT.map((k) => [k.key, k.rest]));
-    this.hotSpecs = HOT; // the screen draws the HOT page from these
-    this.modes = new Modes(this, HOT);
+    // which effect each strip has: the same for every song, kept on this device
+    const strips = (storage.get(STRIPS_KEY) ?? '').split(' ');
+    const known = new Set(strips.filter((key) => HOT.some((k) => k.key === key)));
+    this.strips = known.size === 4 ? [...known] : [...STRIPS];
+    this.modes = new Modes(this);
 
     this.overlay = h('div.power', { on: { click: () => this.powerOn() } },
       h('div.power-inner', h('div.logo-big', 'GRV-8'),
@@ -559,7 +569,7 @@ export class App {
       return this.levelTracks().map((ti) => ({ spec: { ...MIX_PARAMS[0], label: this.project.tracks[ti].name }, scope: 'level', ti }));
     }
     if (this.page === 'mst') return MASTER_PARAMS.map((s) => ({ spec: s, scope: 'master' }));
-    if (this.page === 'hot') return HOT.map((k) => ({ spec: { key: k.key, label: k.label, min: 0, max: 1, def: k.rest }, scope: 'hot', hot: k }));
+    if (this.page === 'hot') return this.hotSpecs.map((k) => ({ spec: { key: k.key, label: k.label, min: 0, max: 1, def: k.rest }, scope: 'hot', hot: k }));
     if (this.page === 'gen') {
       return [
         { spec: { key: 'hits', label: 'HITS', min: 0, max: 16, def: 4 }, scope: 'gen' },
@@ -1040,7 +1050,7 @@ export class App {
   }
 
   hotValues() {
-    return Object.fromEntries(HOT.map((k) => [k.control, k.bipolar ? this.hot[k.key] * 2 - 1 : this.hot[k.key]]));
+    return Object.fromEntries(HOT.filter((k) => k.control).map((k) => [k.control, k.bipolar ? this.hot[k.key] * 2 - 1 : this.hot[k.key]]));
   }
 
   setHot(key, unit) {
@@ -1048,8 +1058,35 @@ export class App {
     // a small notch in the middle of the filter so "off" is easy to find
     if (k.bipolar && Math.abs(unit - 0.5) < 0.02) unit = 0.5;
     if (this.hot[key] === unit) return;
+    if (key === 'stutter') {
+      if (unit && !this.seq.playing) { this.say('STUTTER WORKS WHILE THE SONG PLAYS', true); return; }
+      const [now, was] = [loopAt(unit), loopAt(this.hot[key])];
+      if (now !== was) this.store.engine?.setMaster(now ? { stutter: 1, sliceTime: stepDuration(this.seq.tempo()) * now[1] } : { stutter: 0 });
+    } else this.store.engine?.setMaster({ [k.control]: k.bipolar ? unit * 2 - 1 : unit });
     this.hot[key] = unit;
-    this.store.engine?.setMaster({ [k.control]: k.bipolar ? unit * 2 - 1 : unit });
+    this.renderHot();
+  }
+
+  /** The effects on the four strips, from left to right. */
+  get hotSpecs() { return this.strips.map((key) => HOT.find((k) => k.key === key)); }
+
+  /** Lets go of the effects that only last as long as a hand is on them. */
+  dropHot() { for (const k of HOT) if (k.spring) this.setHot(k.key, k.rest); }
+
+  /** Another effect for strip i. One that sits on another strip changes places with it. */
+  async pickEffect(i) {
+    const key = await pick(`EFFECT ON STRIP ${i + 1}`, HOT.map((k) => {
+      const at = this.strips.indexOf(k.key);
+      return { label: `${at === i ? '● ' : ''}${k.label}`, detail: at === i ? 'on this strip' : at >= 0 ? `on strip ${at + 1}, changes places` : k.spring ? 'stops when you let go' : 'stays where you leave it', value: k.key };
+    }));
+    const was = this.strips[i];
+    if (!key || key === was) return;
+    const at = this.strips.indexOf(key);
+    if (at >= 0) this.strips[at] = was;
+    else this.setHot(was, HOT.find((k) => k.key === was).rest); // off the panel, so it may not go on unseen
+    this.strips[i] = key;
+    storage.set(STRIPS_KEY, this.strips.join(' '));
+    this.modes.renderStrips();
     this.renderHot();
   }
 
@@ -1848,41 +1885,13 @@ export class App {
       }
       this.fillBtn.classList.remove('on');
     };
-    this.fillBtn.addEventListener('pointerdown', on);
-    this.fillBtn.addEventListener('pointerup', off);
-    this.fillBtn.addEventListener('pointerleave', off);
     this.fillOn = on;
     this.fillOff = off;
-    const button = this.stutterBtn;
-    const held = new Set();
-    const update = () => {
-      const on = held.size > 0;
-      if (on === button.classList.contains('on')) return;
-      this.store.engine?.setMaster(on ? { stutter: 1, sliceTime: stepDuration(this.seq.tempo()) } : { stutter: 0 });
-      button.classList.toggle('on', on);
-      button.setAttribute('aria-pressed', String(on));
-      this.modes.renderHeld();
-    };
-    this.stutterOn = (source) => {
-      if (!this.seq.playing) return;
-      held.add(source);
-      update();
-    };
-    this.stutterOff = (source) => {
-      held.delete(source);
-      update();
-    };
-    const reset = () => { held.clear(); update(); };
-    button.addEventListener('pointerdown', (event) => {
-      button.setPointerCapture(event.pointerId);
-      this.stutterOn(event.pointerId);
-    });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      button.addEventListener(type, (event) => this.stutterOff(event.pointerId));
-    }
-    window.addEventListener('blur', reset);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
-    this.seq.addEventListener('transport', () => { if (!this.seq.playing) reset(); });
+    // STUTTER from a key: its middle speed, a sixteenth
+    this.stutterOn = () => this.setHot('stutter', 0.4);
+    this.stutterOff = () => this.setHot('stutter', 0);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.stutterOff(); });
+    this.seq.addEventListener('transport', () => { if (!this.seq.playing) this.stutterOff(); });
   }
 
   /** The form: put a part in, move a slot, take one out. All of it also while the song plays. */
@@ -2238,12 +2247,13 @@ export class App {
       if (e.key === 'Tab' && (editing || this.shown === 'part')) { e.preventDefault(); this.setEntry(this.entry === 'grid' ? 'text' : 'grid'); return; }
       if (e.key.toLowerCase() === 'y' && !this.phone) { this.toggleSongPage('mst'); return; }
       if (e.key === 'Escape') { this.clearSelection(); return; }
-      if (e.key.toLowerCase() === 'f' && !e.repeat) { this.fillOn(); return; }
-      if (e.key.toLowerCase() === 'g' && !e.repeat) { this.stutterOn('keyboard'); return; }
+      if (e.key.toLowerCase() === 'f') { if (!e.repeat) this.modes.fillKeyDown(); return; }
+      if (e.key.toLowerCase() === 'g') { if (!e.repeat) this.stutterOn(); return; }
       if (e.code.startsWith('Digit')) {
         // the first ten of the sixteen keys; in TRACK, where those are the steps, the tracks
         const k = (parseInt(e.code.slice(5), 10) || 10) - 1;
-        if (e.shiftKey || editing) {
+        if (this.modes.peek && !e.shiftKey) { if (!e.repeat) this.modes.padDown(k, e.code); } // F is held: the fills
+        else if (e.shiftKey || editing) {
           if (k < this.project.tracks.length) e.shiftKey ? this.toggleMute(k) : this.selectTrack(k, true);
         } else if (!e.repeat) this.modes.padDown(k, e.code);
         return;
@@ -2261,8 +2271,8 @@ export class App {
       }
     });
     window.addEventListener('keyup', (e) => {
-      if (e.key.toLowerCase() === 'f') this.fillOff();
-      if (e.key.toLowerCase() === 'g') this.stutterOff('keyboard');
+      if (e.key.toLowerCase() === 'f') this.modes.fillKeyUp();
+      if (e.key.toLowerCase() === 'g') this.stutterOff();
       this.modes.fillUp(e.code);
       if (e.code === 'Space' && !e.target.closest?.('textarea, input')) e.preventDefault();
     });

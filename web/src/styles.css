@@ -235,8 +235,9 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 
 /* ------------------------------------------------------------- under the screen */
 
-/* under the knobs: what they turn, STUTTER and FILL; every key sits below its own knob (13px of padding, half the gap) */
+/* under the knobs: what they turn, and FILL; every key sits below its own knob (13px of padding, half the gap) */
 .key-row { --gap: 8px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--gap); padding: 0 calc(13px + var(--gap) / 2); }
+.key-row .under-key.fill { grid-column: span 2; }
 .key-row .under-key { width: auto; height: 48px; padding: 0 2px; }
 .under { grid-area: under; display: flex; gap: 8px; min-width: 0; }
 .under-key { flex: 0 1 112px; height: 52px; padding: 0 8px; font-size: 13px; letter-spacing: 0.06em; white-space: nowrap; }
@@ -271,7 +272,6 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .bpm b { font: 700 18px var(--mono); color: #f0f0f0; letter-spacing: 0; }
 .bpm small { font-size: 10px; }
 .under-key.fill { flex-basis: 150px; font-size: 16px; letter-spacing: 0.12em; touch-action: none; box-shadow: inset 0 4px 0 var(--accent), 0 2px 0 #0009; }
-.under-key.fill.stutter { flex-basis: 118px; font-size: 13px; box-shadow: 0 2px 0 #0009; }
 .under-key.fill.on { color: #111; background: var(--accent); box-shadow: 0 0 14px rgba(255, 79, 46, 0.5); }
 
 /* the hot controls */
@@ -287,6 +287,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .fader.bipolar::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #55555c; }
 .fader.bipolar.on i { border-width: 0 1px; }
 .fader span, .fader b { position: relative; }
+.fader span::after { content: ''; display: inline-block; margin-left: 7px; vertical-align: 1px; border: 4px solid transparent; border-top-color: #66666c; border-bottom: 0; } /* hold it for the list */
 .fader b { font: 700 13px var(--mono); letter-spacing: 0; }
 /* encoders */
 /* the names on the screen and the knobs under it share their eight columns: same width, same padding */
@@ -447,7 +448,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
   html:not(.phone) .bpm { padding: 0 4px; }
   html:not(.phone) .bpm small { display: none; }
   html:not(.phone) .key-row .under-key { font-size: 11px; letter-spacing: 0; }
-  html:not(.phone) .under-key.fill:not(.stutter) { font-size: 14px; }
+  html:not(.phone) .under-key.fill { font-size: 14px; }
   html:not(.phone) .tlabels { width: 70px; }
   html:not(.phone) .tbtn { width: 32px; }
 }
@@ -496,7 +497,6 @@ html.phone .bpm { margin: 0; padding: 0 8px; }
 html.phone .bpm b { font-size: 14px; }
 html.phone .bpm small { display: none; }
 html.phone .under-key.fill { flex: 1 1 0; letter-spacing: 0.04em; }
-html.phone .under-key.fill.stutter { flex-grow: 1.2; font-size: 10px; letter-spacing: 0; padding: 0 2px; }
 html.phone .dialog-back { padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
 html.phone .dialog { max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 html.phone .power-sub { font-size: 0; }
