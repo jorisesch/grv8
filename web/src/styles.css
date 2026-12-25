@@ -278,6 +278,18 @@ html.phone .dj-line { order: 9; }
 .chip-x:hover { color: var(--accent); }
 .chip.current { background: color-mix(in srgb, var(--part) 22%, var(--key)); box-shadow: 0 0 0 1px var(--part); }
 .chip.queued .chip-name { animation: blink 0.25s steps(1) infinite; }
+/* arranging the form: the slot or part under the finger, and the gap it would land in */
+.song-list, .part-grid { -webkit-touch-callout: none; }
+.song-list.drop { border-color: var(--accent); }
+.chip.lifted, .part.lifted { opacity: 0.35; }
+.chip.drop-before { box-shadow: -3px 0 0 var(--accent); }
+.chip.drop-after { box-shadow: 3px 0 0 var(--accent); }
+.form-ghost {
+  position: fixed; z-index: 20; left: 0; top: 0; pointer-events: none; padding: 8px 12px; border-radius: 3px;
+  border: 1px solid var(--accent); border-left: 4px solid var(--part); background: var(--key-hi); color: #f2f2f2;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.1em; white-space: nowrap; box-shadow: 0 6px 16px #000a;
+}
+.form-ghost.out { color: var(--accent); }
 
 /* ------------------------------------------------------------- step keys */
 

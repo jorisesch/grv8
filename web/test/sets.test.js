@@ -121,3 +121,37 @@ test('sets and songs survive a restart, and a full device changes nothing', asyn
   assert.equal(saveSlots(set.id, []), false);
   assert.deepEqual(names(findSet(set.id)), ['VOLTAGE']);
 });
+
+test('KEEP KIT: a song opens with the kit that was kept, wherever it is played from', async () => {
+  const { KITS, applyKit, dropOwnKit, keepKit, restoreOriginalKit } = await import('../src/model/presets.js');
+  const machines = (p) => p.tracks.map((t) => t.machine).join();
+  const p = findSong('skyline').build();
+  const came = machines(p);
+  assert.equal(keepKit(p), null, 'no kit is on');
+  applyKit(p, KITS.find((k) => k.id === '808'));
+  const with808 = machines(p);
+  assert.notEqual(with808, came);
+  keepKit(p);
+  assert.equal(sets.saveSongKit(p), 'saved');
+  for (const song of [findSong('skyline'), allSongs().find((s) => s.id === 'skyline'), findSet('FESTIVAL').slots.find((s) => s.song.id === 'skyline')?.song].filter(Boolean)) {
+    assert.equal(machines(song.build()), with808);
+  }
+  assert.equal(machines(SONGS.find((s) => s.id === 'skyline').build()), came, 'the built-in song itself is untouched');
+  // another kit on top: ORIGINAL is the kept one, and AS IT CAME is still there
+  const q = findSong('skyline').build();
+  applyKit(q, KITS.find((k) => k.id === 'acid'));
+  restoreOriginalKit(q);
+  assert.equal(machines(q), with808);
+  dropOwnKit(q);
+  assert.equal(machines(q), came);
+  assert.equal(sets.saveSongKit(q), 'saved');
+  assert.equal(machines(findSong('skyline').build()), came);
+});
+
+test('KEEP KIT on an endless song stays in the open episode', async () => {
+  const { KITS, applyKit, keepKit } = await import('../src/model/presets.js');
+  const p = findSong('infinity').build();
+  applyKit(p, KITS[0]);
+  keepKit(p);
+  assert.equal(sets.saveSongKit(p), 'project');
+});

@@ -6,10 +6,12 @@
 // can sit in a set twice and the place you are in survives reordering while it plays.
 
 import { storage } from '../storage.js';
+import { ownKitOf, wearOwnKit } from './presets.js';
 import { SONGS, songSets } from './songs.js';
 
 const SETS_KEY = 'grv8.sets.v1';
 const SONGS_KEY = 'grv8.songs.v1';
+const SONG_KITS_KEY = 'grv8.songkits.v1';
 export const NAME_MAX = 24;
 
 const read = (key, empty) => {
@@ -19,6 +21,8 @@ const read = (key, empty) => {
 let sets = read(SETS_KEY, { own: [], edited: {} });
 /** { list: [{ id, name, project }] } */
 let kept = read(SONGS_KEY, { list: [] });
+/** { [song id]: { name, key, sounds } }: the kits kept as a song's own (KEEP KIT) */
+let songKits = read(SONG_KITS_KEY, {});
 
 const newKey = () => Math.random().toString(36).slice(2, 10);
 const cleanName = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, NAME_MAX);
@@ -42,19 +46,31 @@ function writeSongs(list) {
   return true;
 }
 
+function writeSongKits(next) {
+  if (!storage.set(SONG_KITS_KEY, JSON.stringify(next))) return false;
+  songKits = next;
+  return true;
+}
+
 // ---------------------------------------------------------------- songs
+
+/** The song as it opens on this device: with the kit that was kept for it, if any. */
+const dressed = (song) => (songKits[song.id] ? { ...song, build: () => wearOwnKit(song.build(), songKits[song.id]) } : song);
 
 /** The songs you kept, in the same shape as the built-in ones. */
 export function ownSongs() {
-  return kept.list.map((s) => ({ id: s.id, name: s.name, own: true, style: `YOURS · ${s.project.bpm}`, build: () => structuredClone(s.project) }));
+  return kept.list.map((s) => ({ id: s.id, name: s.name, own: true, style: `YOURS · ${s.project.bpm}`, build: () => structuredClone(s.project) })).map(dressed);
 }
 
 /** Every song there is, by name: the SONGS list. */
 export function allSongs() {
-  return [...ownSongs(), ...SONGS].sort((a, b) => a.name.localeCompare(b.name));
+  return [...ownSongs(), ...SONGS.map(dressed)].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export const findSong = (id) => SONGS.find((s) => s.id === id) ?? ownSongs().find((s) => s.id === id) ?? null;
+export function findSong(id) {
+  const song = SONGS.find((s) => s.id === id);
+  return song ? dressed(song) : ownSongs().find((s) => s.id === id) ?? null;
+}
 
 export const isBuiltInName = (name) => SONGS.some((s) => s.name === name);
 
@@ -74,6 +90,7 @@ export function keepSong(project, name) {
   if (!name || isBuiltInName(name)) return null;
   const copy = structuredClone(project);
   copy.name = name;
+  delete copy.ownKit; // whatever it plays now is what the copy comes with
   if (!copy.song.length) {
     const fills = new Set([copy.fillPart, ...(copy.fills ?? [])]);
     const parts = copy.parts.filter((p) => !fills.has(p.id));
@@ -82,11 +99,37 @@ export function keepSong(project, name) {
   const old = kept.list.find((s) => s.name === name);
   const entry = { id: old?.id ?? `my-${newKey()}`, name, project: copy };
   const list = old ? kept.list.map((s) => (s === old ? entry : s)) : [...kept.list, entry];
-  return writeSongs(list) ? findSong(entry.id) : null;
+  if (!writeSongs(list)) return null;
+  if (songKits[entry.id]) forgetSongKit(entry.id);
+  return findSong(entry.id);
 }
 
 /** Deletes a song you kept; sets that had it just skip it. */
-export function deleteSong(id) { return writeSongs(kept.list.filter((s) => s.id !== id)); }
+export function deleteSong(id) {
+  if (!writeSongs(kept.list.filter((s) => s.id !== id))) return false;
+  if (songKits[id]) forgetSongKit(id);
+  return true;
+}
+
+function forgetSongKit(id) {
+  const next = { ...songKits };
+  delete next[id];
+  return writeSongKits(next);
+}
+
+/**
+ * Makes the song in the list agree with the open project's own kit: remembers it, or forgets it when
+ * the project has none. Songs are found by name. UMBRA and INFINITY are written afresh every time,
+ * and a song that is not in the list has nowhere to remember it: for those the kit stays in the open
+ * project only. Returns 'saved', 'project' (only in the project) or 'full' (no room on the device).
+ */
+export function saveSongKit(project) {
+  const song = allSongs().find((s) => s.name === project.name);
+  if (!song || song.channel) return 'project';
+  const kit = ownKitOf(project);
+  if (!kit && !songKits[song.id]) return 'saved';
+  return (kit ? writeSongKits({ ...songKits, [song.id]: kit }) : forgetSongKit(song.id)) ? 'saved' : 'full';
+}
 
 // ---------------------------------------------------------------- sets
 
@@ -98,7 +141,7 @@ export function allSets() {
     ...sets.own.map((s) => ({ id: s.id, name: s.name, about: 'YOUR SET', own: true, edited: false, slots: fill(s.slots) })),
     ...songSets().map((s) => {
       const edited = sets.edited[s.name];
-      return { id: s.name, name: s.name, about: s.about, own: false, edited: !!edited, slots: edited ? fill(edited) : s.songs.map((song) => ({ k: song.id, song })) };
+      return { id: s.name, name: s.name, about: s.about, own: false, edited: !!edited, slots: edited ? fill(edited) : s.songs.map((song) => ({ k: song.id, song: dressed(song) })) };
     }),
   ];
 }

@@ -68,3 +68,19 @@ export function buildForm(project, formId) {
 export function chainBars(project, chain) {
   return chain.reduce((sum, e) => sum + ((project.parts.find((p) => p.id === e.part)?.length ?? 0) * e.repeat) / 16, 0);
 }
+
+// ---------------------------------------------------------------- arranging by hand
+// The form is project.song: an ordered row of slots, { part, repeat }. A part can sit in several.
+
+/** Puts a part in the form before slot `at` (at the end when `at` is the number of slots). */
+export function addSlot(project, partId, at = project.song.length) {
+  project.song.splice(at, 0, { part: partId, repeat: 1 });
+}
+
+/** Moves slot `from` to the gap before slot `to`, counted before the move. Returns false when it stays put. */
+export function moveSlot(project, from, to) {
+  if (to === from || to === from + 1 || !project.song[from]) return false;
+  const [slot] = project.song.splice(from, 1);
+  project.song.splice(to > from ? to - 1 : to, 0, slot);
+  return true;
+}
