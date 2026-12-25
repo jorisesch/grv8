@@ -251,7 +251,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <li>The four keys at the left, <span class="key">Set</span> <span class="key">Song</span> <span class="key">Part</span> <span class="key">Track</span>, choose what you see, what plays round, what the sixteen keys do and what <span class="key">Save</span> keeps.</li>
     <li>To open another song, press <span class="key">Song</span> and then its name at the top of the screen.</li>
     <li>Drag the tempo up or down, scroll on it, or double-tap it to type a number.</li>
-    <li><span class="key">Undo</span> takes back the last change (<kbd>Ctrl Z</kbd>; <kbd>Ctrl Shift Z</kbd> puts it back). On a Mac, <kbd>⌘ Z</kbd> works too.</li>
+    <li><span class="key">Undo</span> takes back the last change, as far as the song was last saved; then it is dim. It never opens another song (<kbd>Ctrl Z</kbd>; <kbd>Ctrl Shift Z</kbd> puts it back). On a Mac, <kbd>⌘ Z</kbd> works too.</li>
   </ul>
   <div class="note"><p>After one visit online, GRV-8 keeps working with no connection, so it plays fine on a plane. Everything it needs, the engine and all sounds included, is stored on the device.</p></div>
 </section>
@@ -288,9 +288,9 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <ol class="list">
     <li><b>Start.</b> Press <span class="key">Song</span>, tap the song's name at the top, and then <span class="key">+ New song</span>. <b>Empty</b> gives you one empty part, eight starter sounds and 120 BPM. <b>Keep these sounds</b> takes the tracks, the tempo and the master of the open song, without its notes.</li>
     <li><b>Write the kick.</b> You are in TRACK with the kick open. Tap keys 1, 5, 9 and 13, and press <span class="key">▶</span>: it plays while you go on.</li>
-    <li><b>Next track.</b> Hold <span class="key">Track</span> and tap one of the sixteen keys, or press <span class="key">›</span> at the top left. For a bassline, tap in the picture: higher is a higher note, always in the scale.</li>
+    <li><b>Next track.</b> Hold <span class="key">Track</span> and tap one of the sixteen keys, or press <span class="key">›</span> at the top left. For a bassline, tap in the picture: higher is a higher note, always in the scale. The key of the song stands at the bottom right of the picture; tap it to choose another.</li>
     <li><b>Shape the sound</b> with <span class="key">Sound</span> and the knobs. Tap the box beside the track's name for another machine, or <span class="key">Preset</span> for a ready-made sound.</li>
-    <li><b>More parts.</b> In <span class="key">Song</span>, press <span class="key">+ Add part</span>: <b>Copy</b> to change a part a little, <b>New</b> for an empty one, <b>Repeat</b> to play the same part once more. Then press <span class="key">Part</span>: it opens the part you just made.</li>
+    <li><b>More parts.</b> In <span class="key">Song</span>, press <span class="key">+ Add part</span>: <b>Copy</b> to change a part a little, <b>New</b> for an empty one, <b>Repeat</b> to play the same part once more. Then press <span class="key">Part</span>: it opens the part you made or tapped last.</li>
     <li><b>Put them in order</b> by dragging the rows, and tap ×1 to let a part play 2, 4 or 8 times.</li>
     <li><b>Balance.</b> <span class="key">Levels</span> in SONG has the volume of all tracks side by side.</li>
     <li><b>Save.</b> <span class="key">Save</span> asks for a name the first time.</li>
@@ -305,7 +305,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p class="intro">A set is a list of songs that plays from top to bottom, every song mixed into the next. After the last one it starts again.</p>
   <figure><a class="zoom" href="img/set.jpg"><img class="shot" src="img/set.jpg" width="1180" height="820" alt="SET: the songs of the set TRANCE in a list, one of them playing and the next one marked NEXT, with a key for each song below." loading="lazy"></a><figcaption><b>SET</b>: what plays, what comes next, and a key for every song.</figcaption></figure>
   <ul class="list">
-    <li>Tap a song, or its key, to play it <b>next</b>. It comes when the song that plays is over; the screen says how many parts are left, and SONG shows it below the line. Changed your mind? Tap another one, or the song that plays to go back to the order of the set. In PART and TRACK the part goes round for as long as you work on it: the song waits and <b>SET</b> pulses until you go back to SET or SONG. When nothing plays, a tap opens the song.</li>
+    <li>Tap a song, or its key, to play it <b>next</b>. It comes when the song that plays is over; the screen says how many parts are left, and SONG shows it below the line. Changed your mind? Tap another one, or the song that plays to go back to the order of the set. In PART and TRACK the part goes round for as long as you work on it: the song waits and <b>SET</b> pulses until you go back to SET or SONG. When nothing plays, a tap opens the song. That also holds for a song that was already mixing in: it steps back, so nothing you change is lost.</li>
     <li><b>Drag</b> a row to move it. <b>×</b> takes a song out of the set; the song itself stays. <span class="key">+ Add song</span> lists every song, yours first; the list stays open for more. <span class="key">+ New song</span> above that list starts an empty one that is in the set at once. All of this works while the set plays.</li>
     <li>The name at the top opens another set. <span class="key">More</span> makes a new set, copies, renames or deletes one.</li>
     <li><span class="key">Save</span> keeps the changes to the set.</li>
@@ -354,7 +354,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   </table></div>
   <figure><a class="zoom" href="img/levels.jpg"><img class="shot" src="img/levels.jpg" width="1180" height="820" alt="LEVELS: a tall bar for each of the eight tracks, with a knob below each." loading="lazy"></a><figcaption><b>LEVELS</b>: all tracks side by side. Drag a bar or turn its knob.</figcaption></figure>
   <h3>Saving</h3>
-  <p><span class="key">Save</span> in SONG keeps the whole song: it opens like this from now on. That goes for a built-in song too, and there is no way back to how it came, so to keep both choose <span class="key">More</span> › <b>Save as a new song</b>. In PART and TRACK, Save keeps only the part you have open, with the sound of its tracks, and tells you when more of the song has changed. A new song you never saved is kept among your songs when you open another one; other changes that were not saved are gone when the next song comes in. Save flashes, in every mode, for as long as there is something to save. It stops when you save, or undo everything. In SET, Save keeps the set and also the song that is open.</p>
+  <p><span class="key">Save</span> in SONG keeps the whole song: it opens like this from now on. That goes for a built-in song too, and there is no way back to how it came, so to keep both choose <span class="key">More</span> › <b>Save as a new song</b>. In PART and TRACK, Save keeps only the part you have open, with the sound of its tracks, and tells you when more of the song has changed. A new song you never saved is kept among your songs when you open another one; other changes that were not saved are gone when the next song comes in. Save flashes, in every mode, for as long as there is something to save. It stops when you save, or undo everything. A save, or another song coming in, is where Undo stops. Reloading the page also takes you back to what you saved; only a new song that you never saved stays as it was. In SET, Save keeps the set and also the song that is open.</p>
 </section>
 
 <!-- ============================================================ -->
@@ -366,12 +366,14 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <div class="table"><table>
     <tbody>
       <tr><td>Tap a row, or its key</td><td>Opens the track in TRACK.</td></tr>
-      <tr><td><span class="key">M</span></td><td>Mute. <kbd>Shift</kbd> + a number key does the same.</td></tr>
+      <tr><td><span class="key">M</span></td><td>Mute, in every part. <kbd>Shift</kbd> + a number key does the same.</td></tr>
       <tr><td><span class="key">S</span></td><td>Solo.</td></tr>
       <tr><td><span class="key">Fill</span></td><td>Lit on some tracks: the FILL key changes only those, and the rest carry on. Lit on none: it changes every track.</td></tr>
       <tr><td><span class="key">+ Add track</span></td><td>A new track, in every part. A song has up to 16.</td></tr>
     </tbody>
   </table></div>
+  <p><b>Hold a row</b> to clear that track in this part only, or to copy, rename or delete it in every part.</p>
+  <p>While something is soloed or muted, a sign at the bottom right of the screen says so in every mode. Tap it and every track plays again.</p>
   <p>The name at the top goes to another part. While the song plays, you see the new part at once and hear it when the old one ends. <span class="key">More</span> copies, renames, clears or deletes the part, or makes it a fill. <span class="key">Grid</span> <span class="key">Text</span> switches the whole part to <a href="#code">text</a>.</p>
 </section>
 
@@ -392,8 +394,11 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p><b>Tap</b> an empty spot to add a note, or a note to remove it. <b>Drag</b> a note to change its pitch (<kbd>Shift</kbd> moves an octave). <b>Chords:</b> tap above or below a note to add another to the same step; dragging moves only the note you grab, the NOTE knob moves the whole chord. The scale is SCALE and ROOT on the GEN page; pick ALL 12 for every semitone.</p>
   <p><b>Other octaves:</b> drag an empty spot or the note names up or down, scroll, or press <kbd>↑</kbd> <kbd>↓</kbd>. An arrow at the edge marks a note that is out of view.</p>
 
+  <h3>The key of the song</h3>
+  <p>The rows of a melodic track are the notes of the song's key, which stands at the bottom right of the picture. Tap it to choose another; it holds for every track, and the notes you have stay as they are. AUTO follows the notes, and never moves the rows while a track is open.</p>
   <h3>Length</h3>
-  <p>A track is 16, 32, 48 or 64 steps long in each part. <span class="key">−</span> <span class="key">+</span> beside LENGTH take sixteen away or add sixteen empty ones; holding <span class="key">17-32</span> or another of those keys makes the track end there. A note written further on makes the track that long by itself. The part is as long as its longest track, and shorter tracks go round inside it: their repeats are drawn fainter.</p>
+  <p>A track is 16, 32, 48 or 64 steps long in each part. <span class="key">−</span> <span class="key">+</span> beside LENGTH take sixteen away or add sixteen that repeat the last ones; holding <span class="key">17-32</span> or another of those keys and letting go makes the track end there. A note written further on makes the track that long by itself. The part is as long as its longest track, and shorter tracks go round inside it: their repeats are drawn fainter.</p>
+  <p>To copy sixteen steps over another sixteen, hold their key and tap the other one: hold <span class="key">1-16</span>, tap <span class="key">33-48</span>. With a mouse: <span class="key">More</span> › <b>Pattern tools</b> › <b>Copy to</b>.</p>
   <p>To repeat everything and vary the second half, use <span class="key">More</span> › <b>Pattern tools</b> › <b>Double part length</b>.</p>
 
   <h3>One step at a time</h3>
@@ -412,8 +417,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <h3>More</h3>
   <ul class="list">
     <li><b>Slides</b> (ACID only): a note of LENGTH 2 or more that reaches the next note makes that one slide in. Such steps show a small arrow.</li>
-    <li><span class="key red">Rec</span> records knob moves. While the song plays, turn a SOUND, MIX or FX knob and the value is written into each step of that track as it passes.</li>
-    <li><span class="key">More</span> › <b>Pattern tools</b>: spread hits evenly, a random pattern, shift, reverse, thin out, clear the track or its recorded knob values.</li>
+    <li><span class="key">More</span> › <b>Pattern tools</b>: spread hits evenly, a random pattern, shift, reverse, thin out, clear the track or its steps' own knob values.</li>
     <li><span class="key">More</span> also copies the track (muted at first), renames it or deletes it, in every part.</li>
   </ul>
 </section>
@@ -598,7 +602,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
       <tr><td>Knob page ▲ ▼</td><td>Previous or next page: STEPS, SOUND, MIX, FX, LFO, GEN, MASTER and the four faders.</td></tr>
       <tr><td>Scene ▶</td><td>FILL: tap plays the fill to the end of the bar, hold keeps it going.</td></tr>
       <tr><td>Function</td><td>STUTTER loops the last sixteenth of the mix while held.</td></tr>
-      <tr><td>Play, Stop, Record, Loop</td><td>Play, stop, REC, switch between SONG and PART.</td></tr>
+      <tr><td>Play, Stop, Loop</td><td>Play, stop, switch between SONG and PART.</td></tr>
       <tr><td>Undo</td><td>Undo. Shift + Undo: redo.</td></tr>
       <tr><td>Pitch wheel</td><td>The FILTER fader: down closes a low pass, up opens a high pass, letting go turns it off.</td></tr>
       <tr><td>Mod wheel</td><td>The RISE fader.</td></tr>

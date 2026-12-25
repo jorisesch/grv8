@@ -9,7 +9,7 @@ A set holds songs, a song holds parts, a part holds tracks. **SET**, **SONG**, *
 
 | Mode | Screen | Plays | The sixteen keys | SAVE keeps |
 | --- | --- | --- | --- | --- |
-| SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | make a song the next one: it comes when the song that plays is over, and SONG shows it below the line. In PART and TRACK it waits (SET pulses) until you go back | the set |
+| SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | make a song the next one: it comes when the song that plays is over, and SONG shows it below the line. In PART and TRACK it waits (SET pulses) until you go back, even when it was already mixing in | the set |
 | SONG | its fills in a row, its parts in order, then (below a line, only to look at) the next song of the set | on through the set, as in SET; a song alone in its set, or in none, goes round | a part plays next | the song |
 | PART | its tracks, sixteen steps wide | the part | open a track | the part, with the sound of its tracks |
 | TRACK | one track, sixteen steps large | the part | the steps | the part the track sits in |
@@ -23,7 +23,8 @@ The panel only shows what a hardware panel could: a section key has one backligh
 The built-in sets are one table, `SETS` in [`web/src/model/songs.js`](../web/src/model/songs.js). Your own sets, changes to built-in sets and your songs are in localStorage (`grv8.sets.v1`, `grv8.songs.v1`), handled by [`web/src/model/sets.js`](../web/src/model/sets.js). Once you save a built-in set or song, it opens as you saved it; the app has no way back to how it came. SONG > MORE > SAVE AS A NEW SONG and SET > MORE > COPY SET keep both.
 
 * **A new song**: + NEW SONG at the top of the song list (tap the song's name in SONG), or SONG > MORE > NEW SONG. In SET, + ADD SONG > + NEW SONG asks for a name and puts it in the set at once. EMPTY has the eight starter sounds at 120 BPM; KEEP THESE SOUNDS keeps the open song's tracks, tempo and master (`emptyProject` in [`web/src/model/project.js`](../web/src/model/project.js)). The first SAVE asks for a name. A new song that was never saved is kept when another one opens (`keepDraft`); other unsaved changes go when the next song comes in.
-* **NOT SAVED**: SAVE flashes in every mode for as long as the open song (in SET also the set) has changes that were not saved. They are gone when the next song comes in. It stops after SAVE and after undoing everything, and survives a reload (`grv8.unsaved.v1`). In SET, SAVE keeps the set and the open song.
+* **NOT SAVED**: SAVE flashes in every mode for as long as the open song (in SET also the set) has changes that were not saved. They are gone when the next song comes in. It stops after SAVE and after undoing everything. In SET, SAVE keeps the set and the open song.
+* **UNDO** takes back changes, one at a time, and stops at the last SAVE, where it goes dim. Opening a song, or the set moving on, is not a change, so UNDO never brings back another song. A reload opens the song and the sets as they were saved (`grv8.unsaved.v1` holds the saved song while it has changes); only a new song that was never saved, or one from a file, stays as it was, with SAVE flashing. After saving one part of a song with more changes, one step takes back all the rest. In SET it takes back changes to the set first, then to the open song.
 * **SAVE in PART and TRACK** writes only that part and the sounds, and says so when more of the song changed (`savePartOf`, `moreToSave`).
 * **Adding**: the bar under each list, + ADD SONG, + ADD PART, + ADD TRACK. Your own songs are at the top of the song list.
 * **UMBRA** and **INFINITY** are sets of one song that write fresh episodes for ever, with gradual tempo changes and related keys. In a set with other songs they play one episode and move on.
@@ -57,13 +58,14 @@ Songs are saved in the browser on each device; use SONG > MORE > **SAVE TO A FIL
 
 ## Tracks and steps
 
-* Every part has the same tracks with the same sounds; a track can be empty in a part. PART shows them as rows with **M** (mute), **S** (solo) and **FILL**: lit on some tracks, the FILL key changes only those; lit on none, it changes all.
-* **TRACK** shows one track, sixteen steps at a time. Tap to add or remove, drag for pitch or how hard. Each row is a note of the scale (SCALE and ROOT on GEN; ALL 12 for every semitone). Tapping above or below a note makes a chord; the NOTE knob moves the whole chord. For other octaves drag an empty spot or the note names, scroll, or press ↑ ↓.
+* Every part has the same tracks with the same sounds; a track can be empty in a part. PART shows them as rows with **M** (mute, in every part), **S** (solo) and **FILL**: lit on some tracks, the FILL key changes only those; lit on none, it changes all.
+* **Hold a row** in PART to clear that track in this part only, or to copy, rename or delete it in every part. While something is soloed or muted, a sign at the bottom right of the screen says so in every mode; a tap on it ends it.
+* PART opens the part you tapped or made last, whatever plays.
+* **TRACK** shows one track, sixteen steps at a time. Tap to add or remove, drag for pitch or how hard. Each row is a note of the scale (the key of the song, at the bottom right: tap it to choose another, AUTO follows the notes but never moves the rows of an open track; SCALE and ROOT on GEN set it for one track; ALL 12 for every semitone). Tapping above or below a note makes a chord; the NOTE knob moves the whole chord. For other octaves drag an empty spot or the note names, scroll, or press ↑ ↓.
 * **From track to track**: hold the TRACK key, in any mode, and the sixteen keys are the tracks: tap one and it is open, let go and they are what they were (in TRACK: steps). ‹ and › before the track's name go to the one before or after; the page and the sixteen steps you look at stay. On a keyboard: 1–0. PART shows all of them again.
-* **Length**: 16, 32, 48 or 64 steps per track and part. − and + beside LENGTH, or hold a section key to make the track end there. A note written further on makes the track that long, with its repeats written out. The part is as long as its longest track; shorter ones go round inside it, drawn fainter. Older songs with other lengths go up to the next multiple of 16.
+* **Length**: 16, 32, 48 or 64 steps per track and part. − and + beside LENGTH, or hold a section key and let go to make the track end there; what is added repeats the last sixteen. Hold a section key and tap another to copy its sixteen steps there (with a mouse: MORE > PATTERN TOOLS > COPY TO). A note written further on makes the track that long, with its repeats written out. The part is as long as its longest track; shorter ones go round inside it, drawn fainter. Older songs with other lengths go up to the next multiple of 16.
 * **One step**: hold a step key (or right-click it), then turn the knobs: velocity, length, chance and retrig, or its own value for any SOUND, MIX or FX knob (a red bar). Double-tap the knob to remove that value. COPY, PASTE and PASTE+NOTE (Ctrl/Cmd+C, V, Shift+V) work while a step is selected.
 * **Slides** (ACID only): a note of LENGTH 2 or more that reaches the next note makes that one slide in.
-* **REC**: while the song plays, a turned SOUND, MIX or FX knob is written into every step of that track as it passes.
 * **MORE > PATTERN TOOLS**: euclid, random, shift, reverse, thin, clear, clear locks, double the part length.
 
 ## The knobs
@@ -101,7 +103,7 @@ has no MIDI, so on an iPad or Mac without Chrome use the app.
 | Knob page ▲ ▼ | Previous / next page: STEPS SOUND MIX FX LFO GEN MASTER and the four faders |
 | Scene ▶ (right of the pads) | FILL: tap plays the fill to the end of the bar, hold keeps it going |
 | Function | STUTTER loops the last sixteenth of the mix while held |
-| Play, Stop, Record, Loop | Play, stop, REC, switch between SONG and PART |
+| Play, Stop, Loop | Play, stop, switch between SONG and PART |
 | Undo | Undo. Shift + Undo: redo |
 | Pitch wheel | The FILTER fader: down closes a low pass, up opens a high pass, letting go turns it off |
 | Mod wheel | The RISE fader |

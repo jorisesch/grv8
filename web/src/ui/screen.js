@@ -132,7 +132,7 @@ export class Screen {
     const [x0, y, h] = [40, 6, 198 + this.spare];
     const cw = (W - x0 - 12) / 16;
     const drag = this.drag?.ti === ti ? this.drag : null;
-    const playing = app.seq.playing && app.seq.partId === part.id ? app.playStep % (first < tl ? tl : part.length) : -1;
+    const playing = app.seq.playing && app.playPart === part.id ? app.playStep % (first < tl ? tl : part.length) : -1;
     const lane = { page: 'trig', x0, y, h, cw, len: 16, tl, ti, first, pitched, partId: part.id };
     this.lane = lane;
     c.fillStyle = '#0c0c0c';
@@ -223,7 +223,12 @@ export class Screen {
     if (app.selSteps.size) return; // the footer says what is selected
     const what = pitched ? 'TAP: ADD, REMOVE. DRAG A NOTE: MOVE IT, A GAP: SCROLL. HOLD: SELECT' : 'TAP: ADD OR REMOVE A HIT. DRAG: HOW HARD. HOLD: SELECT';
     this.text(what, 12, this.H - 7, { size: 10, color: DIM });
-    this.text(label, W - 12, this.H - 7, { size: 10, color: DIM, align: 'right', weight: 700 });
+    lane.keyed = pitched && track.machine !== 'smp';
+    this.text(label, W - (lane.keyed ? 24 : 12), this.H - 7, { size: 10, color: lane.keyed ? FG : DIM, align: 'right', weight: 700 });
+    if (!lane.keyed) return;
+    // a tap on the key picks another one
+    c.fillStyle = FG;
+    c.beginPath(); c.moveTo(W - 19, this.H - 13); c.lineTo(W - 11, this.H - 13); c.lineTo(W - 15, this.H - 8); c.fill();
   }
 
   /** A tap on a step of the STEPS page: adds a note beside one, else removes the note (or drum hit) itself. */
@@ -232,6 +237,8 @@ export class Screen {
     const row = app.editPart()?.tracks[d.ti];
     const s = row?.[d.step];
     if (!s) return;
+    // the tap that says you are done with a selected step takes nothing out
+    if (app.selSteps.has(d.step)) { app.toggleSelect(d.step); return; }
     const rest = d.notes?.filter((_, k) => k !== d.voice) ?? [];
     app.store.edit('steps', () => {
       if (d.add != null) s.notes = withNote(d.notes, d.add);
@@ -284,6 +291,14 @@ export class Screen {
     const r = this.canvas.getBoundingClientRect();
     const k = Math.min(r.width / W, r.height / this.H);
     return { x: (e.clientX - r.left - (r.width - W * k) / 2) / k, y: (e.clientY - r.top - (r.height - this.H * k) / 2) / k, k };
+  }
+
+  /** Whether a pointer is over the name of the key, at the foot of the STEPS page. */
+  keyHit(e) {
+    const L = this.lane;
+    if (!L?.keyed || this.app.selSteps.size || this.app.page !== 'trig' || this.app.view !== 'grid' || !this.app.powered) return false;
+    const { x, y } = this.toCanvas(e);
+    return x > W - 130 && y > L.y + L.h;
   }
 
   /** Whether a pointer is over the note names on the STEPS page. */
@@ -392,7 +407,7 @@ export class Screen {
       app.seq.audition(ti, { ...part.tracks[ti][step], len: 2 });
     };
     cv.addEventListener('pointerdown', (e) => {
-      if (e.button > 0) return;
+      if (e.button > 0 || this.keyHit(e)) return;
       const names = this.namesHit(e);
       if (names) { e.preventDefault(); startScroll(e, names.y); return; }
       const hit = this.laneHit(e);
@@ -493,6 +508,7 @@ export class Screen {
     cv.addEventListener('pointercancel', end);
     cv.addEventListener('pointerleave', () => { if (!this.drag) cv.style.cursor = ''; });
     // the wheel scrolls the notes; on a drum track it nudges how hard a step hits
+    cv.addEventListener('click', (e) => { if (this.keyHit(e)) app.pickKey(); });
     let scrolled = 0; // a trackpad sends many small scrolls: gather them into whole steps
     cv.addEventListener('wheel', (e) => {
       const hit = this.laneHit(e) ?? this.namesHit(e);
@@ -661,7 +677,7 @@ export class Screen {
     const notes = steps.filter((s) => s?.notes?.length).map((s) => s.notes[0]);
     const lo = Math.min(...notes);
     const hi = Math.max(...notes);
-    const playing = app.seq.playing && app.seq.partId === part.id ? app.playStep % tl : -1;
+    const playing = app.seq.playing && app.playPart === part.id ? app.playStep % tl : -1;
     for (let i = 0; i < tl; i++) {
       const x = x0 + i * cw;
       if (i % 4 === 0) { c.fillStyle = i % 16 === 0 ? '#2a2a2a' : '#141414'; c.fillRect(x, y0 + 1, 1, gh - 1); }

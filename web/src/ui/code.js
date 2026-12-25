@@ -112,7 +112,7 @@ export class CodeView {
     // the step spans of each track line, for the playhead
     this.rows = [...this.hl.querySelectorAll('.hl-row')].map((row) => [...row.querySelectorAll('.st')]).filter((r) => r.length);
     this.lit = [];
-    this.markStep(this.app.playStep ?? -1);
+    this.markStep(this.app.playPart === this.app.editPart()?.id ? this.app.playStep : -1);
     this.renderCursor();
   }
   renderLive() { this.liveBtn.classList.toggle('on', this.live); }
@@ -165,7 +165,7 @@ export class CodeView {
       part.length = fresh.length;
       part.tracks = fresh.tracks;
       if (lens.some((l) => l < fresh.length)) part.lens = lens; else delete part.lens;
-      if (JSON.stringify(part) !== before) store.changed('code');
+      if (JSON.stringify(part) !== before) store.changed('code'); else store.settle();
       this.dirty = false;
       this.setStatus(quiet ? '' : `applied to ${part.name}`, 'ok');
       this.app.renderSteps();

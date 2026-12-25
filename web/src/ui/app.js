@@ -15,10 +15,11 @@ import {
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
-  MAX_TRACKS, MIN_TRACKS, PART_COLORS, addTrack, clonePart, cloneStep, copyTrack, emptyProject, endTrack, fillParts, makePart, reachStep, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
+  MAX_TRACKS, MIN_TRACKS, PART_COLORS, addTrack, clonePart, cloneStep, copyBar, copyTrack, emptyProject, endTrack, fillParts, makePart, reachStep, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
+  validateProject,
 } from '../model/project.js';
 import {
-  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, moreToSave,
+  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, dropDrafts, moreToSave, savedTwin,
 } from '../model/sets.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
@@ -26,11 +27,13 @@ import { infinityLabel } from '../model/songs-infinity.js';
 import { FORMS, addSlot, buildForm, chainBars, moveSlot } from '../model/forms.js';
 import { randomFill } from '../model/drum-moves.js';
 import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
-import { songKey } from '../model/key.js';
-import { ROOTS, SCALES, floorNote, genDefaults, genOf, generate, lockPattern, rootOf, withKey } from '../model/gen.js';
-import { askText, pick, pickGrouped } from './dialog.js';
+import { keyOf, pc, songKey } from '../model/key.js';
+import { onHold } from './drag.js';
+import { whatChanged } from '../model/changes.js';
+import { ROOTS, SCALES, floorNote, genDefaults, genOf, generate, lockPattern, rootOf, setSongKey, withKey } from '../model/gen.js';
+import { askText, pick, pickGrouped, closeDialogs } from './dialog.js';
 import { NO_ROOM, addSongs, keepOpenSong, newSet, pickFromSongs } from './sets.js';
-import { MODES, Modes, PLAYS, SONG_PAGES } from './modes.js';
+import { MODES, Modes, PLAYS, SONG_PAGES, songName } from './modes.js';
 import { usesSamples } from '../engine/samples.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
@@ -41,7 +44,8 @@ import { TRIM_MS } from '../midi/out.js';
 
 const PLACE_KEY = 'grv8.place.v1';
 const MODE_KEY = 'grv8.mode.v1';
-const UNSAVED_KEY = 'grv8.unsaved.v1';
+const UNSAVED_KEY = 'grv8.unsaved.v1'; // the song as it was saved, while it has changes, or LOOSE when it never was
+const LOOSE = 'file';
 const MAX_PARTS = 64; // four banks of the sixteen keys
 const HOT_TRAVEL = 180; // pixels of drag from end to end: hot knobs are for playing, so they stay quick
 const PAGES = ['trig', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
@@ -80,6 +84,12 @@ const STRIPS_KEY = 'grv8.strips.v1';
 const STRIPS = ['filter', 'echo', 'wash', 'rise'];
 const RETRIGS = [1, 2, 3, 4, 6, 8];
 
+/** Turns a track's M, S or FILL on or off. Off leaves no trace but M's, so on and off again is no change to the song. */
+function flip(track, key) {
+  if (key === 'mute' || !track[key]) track[key] = !track[key];
+  else delete track[key];
+}
+
 export class App {
   constructor(root, store) {
     this.root = root;
@@ -92,17 +102,19 @@ export class App {
     this.track = 0;
     this.stepPage = 0;
     this.ahead = null; // a part picked while another one plays: on the screen already, not heard yet
+    this.touched = null; // the part last tapped or made: PART opens it
+    this.touchedSlot = null; // and its place in the order, when it was tapped there
     this.selSteps = new Set();
     this.hoverStep = null;
     this.playStep = -1;
     this.flash = new Float64Array(MAX_TRACKS);
-    this.recording = false;
     this.message = null;
     this.powered = false;
     this.mode = MODES.includes(storage.get(MODE_KEY)) ? storage.get(MODE_KEY) : 'set';
     this.cue = null; // the slot of the set that was asked to play next; otherwise it is the one after this
     this.setUndo = []; // the set before each change: { id, draft }
-    this.savedAt = !store.preview && storage.get(UNSAVED_KEY) ? null : undefined; // the undo step the song was last saved at
+    this.loose = false; // the open song was never saved, and there is no undo step that says so: from a file, or after a reload
+    if (!store.preview) this.dropUnsaved();
     this.midi = new Midi(this);
     this.seq.midiOut = this.midi.out;
     this.build();
@@ -138,15 +150,22 @@ export class App {
   }
 
   /** PART and TRACK: opens another part. While a part plays, the new one is on the screen at once and heard when the old one ends. */
-  openPart(id) {
+  openPart(id, songIdx = null) {
     const { seq } = this;
+    this.touched = id;
     this.selSteps.clear();
     if (seq.playing && id === seq.partId) { seq.unqueue(); this.leaveAhead(); this.renderAll(); return; }
-    this.cuePart(id);
+    this.cuePart(id, songIdx);
     if (!seq.playing) return;
     this.ahead = id;
     this.renderAll();
     this.codeView.syncFromPart(true);
+  }
+
+  /** Where a slot is in the order now, or null when it is gone. */
+  slotOf(slot) {
+    const i = slot ? this.project.song.indexOf(slot) : -1;
+    return i < 0 ? null : i;
   }
 
   /** Back to showing the part that plays. */
@@ -185,16 +204,22 @@ export class App {
     const was = this.mode;
     const steps = (m) => m === 'part' || m === 'track'; // between these two the part on the screen stays, also when it is still to come
     if (!steps(mode) || !steps(this.mode)) this.ahead = null;
+    // a part that was only opened to look at or work on is not one to play next
+    if (!steps(mode) && steps(was) && this.seq.queued && this.seq.queuedSong == null) this.seq.unqueue();
+    // what you change has to stay: a song on its way in steps back, and waits as it does for any open part
+    const held = steps(mode) && !this.phone && this.seq.mix ? this.djNext.name : null;
+    if (held) { this.seq.cancelMix(); this.renderBpm(); }
     this.mode = mode;
+    this.heldKey = null;
     if (this.message && !this.message.error) this.message = null; // what was said about a press in the last mode
     storage.set(MODE_KEY, mode);
     this.modes.release();
     this.clearSelection();
     this.syncPlayMode();
-    // a part added while the song plays is the one to write now, not the one playing
-    const { fresh } = this;
-    this.fresh = null;
-    if (fresh && (mode === 'part' || mode === 'track') && this.project.parts.some((p) => p.id === fresh)) this.openPart(fresh);
+    // the part to write is the one last tapped or made, whatever plays
+    const { touched } = this;
+    if (steps(mode) && !steps(was) && this.project.parts.some((p) => p.id === touched)) this.openPart(touched, this.slotOf(this.touchedSlot));
+    if (held) this.say(`${held} WAITS UNTIL YOU ARE BACK IN SONG OR SET`, false, 4000);
     this.modes.renderMode();
     this.showEntry();
     this.renderKnobs();
@@ -372,7 +397,6 @@ export class App {
       on: { click: () => { if (this.shown !== 'track') this.setMode('track'); this.setPage(pg); } }, // from any mode: this page of the open track
       title: { trig: 'Sixteen steps of this track, large: tap to add or remove, drag to change (Q)', src: 'The sound (W)', mix: 'Level, pan, sends (E)', fx: 'Insert effects for this track (R)', lfo: 'Two LFOs for this track (T)', gen: 'Generate: Euclidean rhythm, dice, scale, and how much it changes by itself (U)', hot: 'Hot knobs on the whole mix: filter, echo, wash, rise (I). Lit while one is turned up.' }[pg],
     }, PAGE_NAMES[pg] ?? pg.toUpperCase())]));
-    this.recBtn = h('button.head-key.rec', { on: { click: () => this.toggleRec() }, title: 'Record knob moves: while playing, SOUND, MIX and FX knobs are written into the steps as they pass' }, 'REC');
     this.machineBtn = h('button.machine', { title: 'What makes the sound of this track', on: { click: () => this.pickMachine() } });
     this.knobs = Array.from({ length: 8 }, (_, i) => new Knob({
       onInput: (u) => this.knobInput(i, u),
@@ -410,7 +434,7 @@ export class App {
     const size = (label, title, by) => h('button.head-key', { title, 'aria-label': title, on: { click: () => this.setLength(this.editLen() / 16 - 1 + by) } }, label);
     this.lenText = h('b');
     this.lenLess = size('−', 'Sixteen steps shorter', -1);
-    this.lenMore = size('+', 'Sixteen steps longer, empty', 1);
+    this.lenMore = size('+', 'Sixteen steps longer: they repeat the last sixteen', 1);
     this.lenBox = h('div.seg.length', { role: 'group', 'aria-label': 'Length of this track' }, this.lenLess, this.lenText, this.lenMore);
     // four keys for sixteen each: of the steps in PART and TRACK, of the songs or parts in SET and SONG
     this.sections = Array.from({ length: 4 }, (_, pg) => {
@@ -522,8 +546,9 @@ export class App {
       arm.classList.add('arm');
       const steps = h('span'); // how long it is, and what else to know
       const lane = h('div.lane');
-      const row = h('div.track-row', { title: 'Open this track', on: { click: (e) => { if (!e.target.closest('.tbtn')) this.openTrack(i); } } },
+      const row = h('div.track-row', { title: 'Open this track. Hold it to clear, copy, rename or delete it', on: { click: (e) => { if (!e.target.closest('.tbtn')) this.openTrack(i); } } },
         h('span.tnum', String(i + 1)), led, h('div.tlabels', name, h('div.tmach', steps)), lane, mute, solo, arm);
+      onHold(row, () => this.pickTrackMenu(i), (e) => !this.phone && !e.target.closest('.tbtn'));
       return { row, led, name, steps, lane, mute, solo, arm };
     });
     this.trackList.replaceChildren(...this.trackRows.map((r) => r.row));
@@ -544,7 +569,6 @@ export class App {
       r.arm.classList.toggle('on', !!t.fillArm);
     });
     this.renderMachine();
-    this.recBtn.classList.toggle('on', this.recording);
   }
 
   renderPages() {
@@ -633,8 +657,6 @@ export class App {
         stepMode = locks != null;
         locked = locks != null && locks[spec.key] != null;
         v = locked ? locks[spec.key] : base;
-        // while a knob move is being recorded, the knob shows the value going into the steps
-        if (this.recShow?.key === spec.key && performance.now() < this.recShow.until) { v = this.recShow.value; locked = true; }
         if (spec.key === 'transpose') stepUnit = 1 / 48;
       } else if (scope === 'level') {
         v = this.project.tracks[item.ti].mix.amp;
@@ -742,37 +764,65 @@ export class App {
     const steps = this.shown === 'part' || this.shown === 'track';
     const pages = steps ? Math.ceil(this.shownLen() / 16) : modes.bankCount();
     const on = steps ? this.stepPage : modes.bank[modes.mode];
-    const now = steps && this.seq.playing && this.playStep >= 0 && part.id === this.seq.partId ? Math.floor((this.playStep % part.length) / 16) : -1;
+    const now = steps && this.seq.playing && this.playStep >= 0 && part.id === this.playPart ? Math.floor((this.playStep % part.length) / 16) : -1;
     this.stepPages.style.setProperty('--beat', `${(60 / this.project.bpm).toFixed(3)}s`);
     this.sections.forEach((el, pg) => {
       el.classList.toggle('lit', pg < pages);
       el.classList.toggle('on', pg === on);
       el.classList.toggle('playing', pg === now);
       el.disabled = !steps && pg >= pages;
-      el.title = this.shown === 'track' ? 'Tap: show these sixteen steps. Hold: the track ends here'
+      el.title = this.shown === 'track' ? 'Tap: show these sixteen steps. Hold and let go: the track ends here. Hold and tap another: copy these steps there'
         : steps ? 'Show these sixteen steps of every track' : `The ${this.shown === 'set' ? 'songs' : 'parts'} the keys play`;
     });
   }
 
-  /** A section key: a tap shows its sixteen; in TRACK, holding it makes the track end there. */
+  /**
+   * A section key: a tap shows its sixteen. In TRACK, holding it and letting go makes the track end
+   * there; tapping another one while it is held copies its sixteen to that one.
+   */
   bindSection(el, pg) {
     let timer = null;
-    let held = false;
+    let held = false; // this press was more than a tap: no click after it
     el.addEventListener('pointerdown', (e) => {
       held = false;
       if (e.button || this.shown !== 'track') return;
-      timer = setTimeout(() => { held = true; this.setLength(pg); }, 550);
+      const from = this.heldSection;
+      if (from && from.pg !== pg) { held = true; from.used = true; this.copySection(from.pg, pg); return; }
+      const mine = { pg, long: false, used: false };
+      this.heldSection = mine;
+      timer = setTimeout(() => {
+        if (mine.used) return;
+        mine.long = held = true;
+        const end = pg * 16 + 16;
+        this.say(`${end === this.editLen() ? '' : `LET GO: ${this.curTrack().name} ENDS AT ${end}. `}TAP ANOTHER 16 TO COPY ${end - 15}-${end} THERE`, false, 6000);
+      }, 550);
     });
-    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(type, () => clearTimeout(timer));
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+      el.addEventListener(type, (e) => {
+        clearTimeout(timer);
+        const mine = this.heldSection;
+        if (mine?.pg !== pg) return;
+        this.heldSection = null;
+        if (mine.used) held = true;
+        else if (mine.long && type === 'pointerup' && this.shown === 'track' && el.contains(document.elementFromPoint(e.clientX, e.clientY))) this.setLength(pg);
+      });
+    }
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('click', () => {
       if (held) { held = false; return; }
       if (this.shown === 'set' || this.shown === 'song') { this.modes.pickBank(pg); return; }
-      this.stepPage = pg;
-      this.renderSteps();
+      this.showSection(pg);
       const len = this.shownLen();
       if (pg * 16 >= len) this.say(this.shown === 'track' ? `${this.curTrack().name} IS ${len} STEPS, THIS IS A REPEAT. ADD A NOTE OR HOLD THE KEY TO MAKE IT ${pg * 16 + 16}` : `${this.editPart().name} IS ${len} STEPS, THIS IS A REPEAT`, false, 3500);
     });
+  }
+
+  /** Shows another sixteen steps. A step that is no longer on the screen is no longer selected, or the knobs would still turn it. */
+  showSection(pg) {
+    const moved = pg !== this.stepPage;
+    this.stepPage = pg;
+    if (moved && this.selSteps.size) this.clearSelection();
+    else this.renderSteps();
   }
 
   /** The length in words, over the steps: − and + take away or add sixteen. */
@@ -792,11 +842,22 @@ export class App {
     const len = (pg + 1) * 16;
     const old = trackLen(part, ti);
     const lost = part.tracks[ti].slice(len, old).some(Boolean);
-    this.stepPage = pg;
     if (len !== old) this.store.edit('steps', () => endTrack(part, ti, len));
     for (const i of [...this.selSteps]) if (i >= len) this.selSteps.delete(i);
+    this.showSection(pg);
+    this.say(`${this.curTrack().name} IS ${len} STEPS${lost ? '. UNDO BRINGS THE NOTES AFTER IT BACK' : len > old ? `, ${old + 1}-${len} REPEAT ${old - 15}-${old}` : ''}`, false, 3500);
+  }
+
+  /** Copies sixteen steps of the open track over another sixteen, and shows those. */
+  copySection(from, to) {
+    const part = this.editPart();
+    const name = (pg) => `${pg * 16 + 1}-${pg * 16 + 16}`;
+    this.selSteps.clear();
+    this.store.edit('steps', () => copyBar(part, this.track, from, to));
+    this.stepPage = to;
     this.renderSteps();
-    this.say(`${this.curTrack().name} IS ${len} STEPS${lost ? '. UNDO BRINGS THE NOTES AFTER IT BACK' : len > old ? ', THE NEW ONES EMPTY' : ''}`, false, 3500);
+    this.codeView.syncFromPart(true);
+    this.say(`${this.curTrack().name}: ${name(to)} IS A COPY OF ${name(from)} NOW`, false, 3000);
   }
 
   /** Before writing at step i of a track: makes it long enough. Call inside store.edit. */
@@ -812,9 +873,9 @@ export class App {
     // a looping track shows its own steps going round; its repeats, where the part is
     const tlen = part ? trackLen(part, this.track) : 16;
     const at = part && this.playStep >= 0 ? this.playStep % (this.stepPage * 16 < tlen ? tlen : part.length) : -1;
-    const k = this.seq.playing && this.seq.partId === part?.id && Math.floor(at / 16) === this.stepPage ? at % 16 : -1;
+    const k = this.seq.playing && this.playPart === part?.id && Math.floor(at / 16) === this.stepPage ? at % 16 : -1;
     this.stepKeys.forEach((key, i) => key.el.classList.toggle('play', i === k));
-    const step = part && this.playStep >= 0 && this.seq.partId === part.id ? this.playStep % part.length : -1;
+    const step = part && this.playStep >= 0 && this.playPart === part.id ? this.playStep % part.length : -1;
     this.modes.renderPlayhead(Math.floor(step / 16) === this.stepPage ? (step % 16) / 16 : -1);
   }
 
@@ -876,19 +937,49 @@ export class App {
   }
 
   /** Was the song changed since it was opened or saved? */
-  get unsaved() { return this.store.undoStack.at(-1) !== this.savedAt; }
+  get unsaved() { return this.loose || this.store.dirty; }
 
-  /** From here on, changes to the song are changes since now. */
-  markSaved() {
-    this.savedAt = this.store.undoStack.at(-1);
-    this.store.pending = null; // a knob that goes on turning is a new change
+  /** Has UNDO something to take back? In SET that is the set first, then the open song, as SAVE keeps both. */
+  get canUndo() { return this.store.undoStack.length > 0 || (this.shown === 'set' && !!this.setAt()?.set.unsaved); }
+
+  /** From here on, changes to the song are changes since now, and UNDO goes back no further. */
+  markSaved(base = null) {
+    this.loose = false;
+    this.store.forget(base && JSON.stringify(base));
     this.noteUnsaved();
   }
 
-  /** The open song survives a reload, so whether it was saved must too. */
+  /** Notes how the open song was saved, for as long as it has changes: a reload goes back to that. */
   noteUnsaved() {
-    if (!this.store.preview) storage.set(UNSAVED_KEY, this.unsaved ? '1' : '');
+    const note = !this.unsaved ? '' : this.loose || this.project.draft ? LOOSE : this.store.undoStack[0];
+    if (!this.store.preview && note !== this.noted) { this.noted = note; storage.set(UNSAVED_KEY, note); }
     this.modes.renderSave();
+  }
+
+  /** Another song takes the place of this one. That is not a change, so UNDO does not go back over it. */
+  openSong(project) {
+    this.store.preview = false;
+    this.heldKey = null;
+    this.touched = null;
+    this.store.replace(project, false);
+    this.markSaved();
+  }
+
+  /**
+   * After a reload the song and the sets are as they were saved: what was not saved is gone. A song
+   * that was never saved has nothing to go back to, so it stays as it is, and SAVE flashes for it.
+   */
+  dropUnsaved() {
+    dropDrafts();
+    const note = storage.get(UNSAVED_KEY);
+    if (!note) return;
+    if (note === LOOSE || this.project.draft) { this.loose = true; return; }
+    try {
+      const was = note === '1' ? this.project : JSON.parse(note); // '1': how this was noted at first
+      const song = songOf(was);
+      this.store.replace(validateProject(song && !song.channel ? song.build() : was), false);
+    } catch (e) { console.warn('could not go back to the saved song', e); }
+    this.store.forget();
   }
 
   /** A song of the set, picked on the screen or on a key: it is the next one, and comes when the song that plays is over. */
@@ -979,7 +1070,7 @@ export class App {
     if (whole && song.name !== this.project.name) this.renameSong(song.name);
     if (this.project.draft) { delete this.project.draft; this.store.save(); } // from here on SAVE decides what is kept
     const rest = !whole && moreToSave(this.project);
-    if (!rest) this.markSaved();
+    this.markSaved(rest ? savedTwin(song, this.project) : null);
     this.say(whole ? `${song.name} SAVED: IT OPENS LIKE THIS FROM NOW ON`
       : rest ? `ONLY ${part.name} IS SAVED. MORE OF ${song.name} CHANGED: SAVE IN SONG KEEPS IT ALL`
         : `${part.name} SAVED IN ${song.name}, WITH THE SOUND OF ITS TRACKS`, false, rest ? 5000 : 3000);
@@ -989,22 +1080,29 @@ export class App {
   /** The first SAVE of a song asks what it is called, so that it never lands on top of another. */
   async nameNewSong() {
     const name = (await askText('NAME OF THE SONG', this.project.name))?.trim().toUpperCase().slice(0, 24);
-    if (!name) return false;
+    if (!name) return false; // also when the next song came in meanwhile
     if (songOf({ name })) { this.say(`THERE IS A ${name} ALREADY: PICK ANOTHER NAME`, true, 4000); return false; }
     if (name !== this.project.name) this.renameSong(name);
     return true;
   }
 
-  /** UNDO takes back the last change: to the set in SET, to the song in the other modes. */
+  /** UNDO takes back the last change, to the set first in SET, and stops at what was saved. It never opens another song. */
   undo() {
     if (this.shown === 'set') {
-      const last = this.setUndo.pop();
-      if (!last) { this.say('NOTHING TO UNDO IN THE SET'); return; }
-      setDraft(last.id, last.draft);
-      this.modes.render();
-    } else if (this.store.undoStack.length) this.store.undo();
-    else { this.say('NOTHING TO UNDO'); return; }
-    this.say('UNDONE', false, 900);
+      const set = this.setAt()?.set;
+      const i = this.setUndo.findLastIndex((x) => x.id === set?.id);
+      if (set?.unsaved) {
+        setDraft(set.id, i >= 0 ? this.setUndo.splice(i, 1)[0].draft : null);
+        this.modes.render();
+        this.say(`UNDONE IN ${set.name}`, false, 1200);
+        return;
+      }
+    }
+    if (!this.store.undoStack.length) { this.say('NOTHING TO UNDO'); return; }
+    const was = structuredClone(this.project);
+    this.store.undo();
+    const what = whatChanged(was, this.project);
+    this.say(what ? `UNDONE: ${what}` : `UNDONE IN ${songName(this.project)}`, false, 2000);
   }
 
   /** The open song goes by another name, and keeps its place in the set. */
@@ -1033,11 +1131,13 @@ export class App {
         this.modes.render();
       },
       handover: (b) => {
+        closeDialogs(); // they are about the song that goes
         this.setPlace(this.djNext.place);
         this.cue = null;
         keepDraft(this.project);
+        this.heldKey = null;
+        this.touched = null;
         this.store.replace(b, false);
-        this.store.forget(); // UNDO must not bring the last song back under this one
         this.markSaved();
         this.track = 0;
         this.selSteps.clear();
@@ -1228,8 +1328,14 @@ export class App {
 
   stop() {
     this.pendingPlay = null;
+    const open = this.ahead;
+    const slot = this.seq.queuedSong;
     this.seq.stop(); this.playStep = -1;
     this.ahead = null;
+    if (open) { // the part on the screen is the one PLAY starts with
+      if (slot != null) this.seq.songIndex = slot;
+      this.cuePart(open, slot);
+    }
     this.cue = null;
     this.renderPlayhead(); this.codeView.markStep(-1);
   }
@@ -1237,14 +1343,18 @@ export class App {
   bindSequencer() {
     const { seq } = this;
     seq.addEventListener('step', (e) => {
-      const { step, hits } = e.detail;
+      const { step, partId } = e.detail;
       this.playStep = step;
-      if (this.seq.recorded) { this.seq.recorded = false; this.store.changed('steps'); }
+      this.playPart = partId;
+      // the lights belong to the tracks on the screen: a part that still waits has none
+      const waits = (this.mode === 'part' || this.mode === 'track') && this.editPart()?.id !== partId;
+      const hits = waits ? null : e.detail.hits;
+      if (this.seq.evolved) { this.seq.evolved = false; this.store.changed('steps'); }
       const now = performance.now();
       hits?.forEach((ti) => { this.flash[ti] = now; this.trackRows[ti].led.classList.add('hit'); });
       setTimeout(() => hits?.forEach((ti) => { this.trackRows[ti]?.led.classList.remove('hit'); }), 90);
       this.modes.step(hits);
-      this.codeView.markStep(step);
+      this.codeView.markStep(waits ? -1 : step);
       if (this.seq.mix) {
         const bar = Math.floor(this.seq.mix.step / 16);
         if (bar !== this.djBar) { this.djBar = bar; this.modes.render(); this.bpmEl.innerHTML = `<b>${this.seq.tempo().toFixed(1)}</b><small>BPM</small>`; }
@@ -1272,6 +1382,29 @@ export class App {
     if (!this.phone) this.setMode('track');
   }
 
+  /** A track row of PART, held: what can be done with the track, in this part first. */
+  async pickTrackMenu(i) {
+    const t = this.project.tracks[i];
+    const part = this.editPart();
+    const run = await pick(`${t.name} IN ${part.name}`, [
+      { label: 'CLEAR', detail: `takes its steps out of ${part.name} only`, value: () => this.clearTrack(i, part) },
+      { label: 'COPY', detail: 'a new track with this sound and these steps, in all parts, muted at first', value: () => { this.selectTrack(i); this.copyTrack(); } },
+      { label: 'RENAME', detail: 'in all parts', value: () => { this.selectTrack(i); return this.renameTrack(); } },
+      { label: 'DELETE', detail: 'from all parts', value: () => { this.selectTrack(i); this.removeTrack(); } },
+    ]);
+    if (run && this.project.tracks[i] === t) await run();
+  }
+
+  clearTrack(i, part) {
+    const { name } = this.project.tracks[i];
+    if (!part.tracks[i].some(Boolean)) { this.say(`${name} IS EMPTY IN ${part.name} ALREADY`); return; }
+    this.selSteps.clear();
+    this.store.edit('steps', () => { part.tracks[i] = part.tracks[i].map(() => null); delete part.home?.[i]; });
+    this.renderAll();
+    this.codeView.syncFromPart(true);
+    this.say(`${name} IS OUT OF ${part.name}. UNDO BRINGS IT BACK`, false, 3000);
+  }
+
   async pickTrack() {
     const i = await pick(`TRACKS OF ${this.project.name}`, this.project.tracks.map((t, k) => ({
       label: `${k === this.track ? '● ' : ''}${k + 1}  ${t.name}`, detail: t.mute ? 'muted' : '', value: k,
@@ -1297,16 +1430,35 @@ export class App {
     if (this.view === 'code' && this.shown === 'track') this.codeView.syncFromPart(true);
   }
 
-  toggleMute(i) { this.store.edit('tracks', (p) => { p.tracks[i].mute = !p.tracks[i].mute; }); }
+  toggleMute(i) {
+    this.store.edit('tracks', (p) => { p.tracks[i].mute = !p.tracks[i].mute; });
+    if (this.mode === 'part' && !this.phone && this.project.tracks[i].mute) this.say(`${this.project.tracks[i].name} IS MUTED IN EVERY PART. TO TAKE IT OUT OF THIS ONE, HOLD ITS ROW`, false, 3500);
+  }
   /** M on a row. A phone has no S, so there it first ends a solo that keeps tracks quiet. */
   tapMute(i) {
     if (!this.phone || !this.project.tracks.some((t) => t.solo)) { this.toggleMute(i); return; }
-    this.store.edit('tracks', (p) => { for (const t of p.tracks) t.solo = false; });
+    this.store.edit('tracks', (p) => { for (const t of p.tracks) delete t.solo; });
     this.say('SOLO OFF');
   }
-  toggleSolo(i) { this.store.edit('tracks', (p) => { p.tracks[i].solo = !p.tracks[i].solo; }); }
+  /** What keeps tracks quiet, for the sign on the screen: a solo first, then the mutes. Null when nothing does. */
+  quiet() {
+    const names = (key) => this.project.tracks.filter((t) => t[key]).map((t) => t.name);
+    const key = names('solo').length ? 'solo' : 'mute';
+    const list = names(key);
+    return list.length ? { key, text: `${key === 'solo' ? 'SOLO' : 'MUTED'} ${list.length > 1 ? list.length : list[0]}`, names: list.join(', ') } : null;
+  }
+
+  /** A tap on that sign: every track plays again. */
+  endQuiet() {
+    const q = this.quiet();
+    if (!q) return;
+    this.store.edit('tracks', (p) => { for (const t of p.tracks) if (t[q.key]) flip(t, q.key); });
+    this.say(q.key === 'solo' ? 'SOLO OFF' : `${q.names} ${q.names.includes(',') ? 'PLAY' : 'PLAYS'} AGAIN`);
+  }
+
+  toggleSolo(i) { this.store.edit('tracks', (p) => { flip(p.tracks[i], 'solo'); }); }
   toggleArm(i) {
-    this.store.edit('tracks', (p) => { p.tracks[i].fillArm = !p.tracks[i].fillArm; });
+    this.store.edit('tracks', (p) => { flip(p.tracks[i], 'fillArm'); });
     const lit = this.project.tracks.filter((t) => t.fillArm).map((t) => t.name);
     this.say(lit.length ? `THE FILL KEY CHANGES ONLY ${lit.join(', ')}. THE OTHER TRACKS CARRY ON` : 'THE FILL KEY CHANGES EVERY TRACK', false, 3200);
   }
@@ -1362,13 +1514,6 @@ export class App {
     if (!name || name === t.name) return;
     if (this.project.tracks.some((x) => x !== t && x.name === name)) { this.say('ANOTHER TRACK HAS THAT NAME', true); return; }
     this.store.edit('all', () => { t.name = name; });
-  }
-
-  toggleRec() {
-    this.recording = !this.recording;
-    if (!this.recording) this.seq.rec = null;
-    this.renderTracks();
-    this.say(this.recording ? 'REC ON: PLAY AND TURN SOUND, MIX OR FX KNOBS' : 'REC OFF');
   }
 
   /** Sound presets for the selected track's machine: built in, plus the ones saved in this browser. */
@@ -1520,16 +1665,6 @@ export class App {
       }, group);
       return;
     }
-    if ((scope === 'param' || scope === 'mix') && this.recording && this.seq.playing && !this.selSteps.size && spec.key !== 'transpose') {
-      // recording: the sequencer writes the value into each trig of this track as it plays
-      this.store.checkpoint(`rec:${ti}`);
-      const prev = this.seq.rec?.track === ti ? this.seq.rec.values : {};
-      this.seq.rec = { track: ti, values: { ...prev, [spec.key]: raw }, until: performance.now() + 450 };
-      this.recShow = { key: spec.key, value: raw, until: performance.now() + 450 };
-      this.knobs[i].draw(u);
-      this.say(`REC ${spec.label} ${formatParam(spec, raw)}`, false, 600);
-      return;
-    }
     if ((scope === 'param' || scope === 'mix') && this.selSteps.size) {
       // parameter lock on the selected steps
       const v = spec.key === 'transpose' ? Math.round(raw) : raw;
@@ -1566,8 +1701,43 @@ export class App {
 
   /** The selected track's GEN settings with the root that AUTO stands for (see model/key.js). */
   genKeyed() {
+    return withKey(this.genView(), this.project, this.curTrack(), this.project.key ? keyOf(this.project) : this.autoKey());
+  }
+
+  /**
+   * The key AUTO stands for. It stays the same for as long as TRACK is open, or the rows of the notes
+   * would move under the finger while a line is written. A song without notes starts at the note of the track.
+   */
+  autoKey() {
+    if (this.heldKey) return this.heldKey;
     if (this.keyCache === undefined) this.keyCache = songKey(this.project);
-    return withKey(this.genView(), this.project, this.curTrack(), this.keyCache);
+    const t = this.curTrack();
+    if (this.mode !== 'track' || !t.pitched) return this.keyCache;
+    const root = pc((t.baseNote ?? 48) + Math.round(t.mix?.transpose ?? 0));
+    this.heldKey = this.keyCache ?? { minor: root, major: root };
+    return this.heldKey;
+  }
+
+  /** The key of the song: a note and a scale, or AUTO. */
+  async pickKey() {
+    const now = this.project.key;
+    const g = this.genKeyed();
+    const scale = SCALES[g.scale][0];
+    const dot = (on) => (on ? '● ' : '');
+    const root = await pick('KEY OF THE SONG', [
+      { label: `${dot(!now)}AUTO`, detail: 'worked out from the notes', value: -1 },
+      ...ROOTS.slice(1).map((name, i) => ({ label: `${dot(now?.root === i)}${name}`, detail: '', value: i })),
+    ]);
+    if (root == null) return;
+    let key = null;
+    if (root >= 0) {
+      const s = await pick(`${ROOTS[root + 1]} WHAT?`, SCALES.map(([name], i) => ({ label: `${dot(name === scale)}${name}`, detail: '', value: i })));
+      if (s == null) return;
+      key = { root, scale: s };
+    }
+    this.heldKey = null;
+    this.store.edit('all', (p) => setSongKey(p, key));
+    this.say(key ? `THE SONG IS IN ${ROOTS[root + 1]} ${SCALES[key.scale][0]}. THE NOTES STAY AS THEY ARE` : 'THE KEY FOLLOWS THE NOTES', false, 3000);
   }
 
   /** The name of the root in use on the selected track. */
@@ -1581,6 +1751,7 @@ export class App {
   genView() {
     const t = this.curTrack();
     const g = genOf(t);
+    if (t.gen?.scale == null && this.project.key) g.scale = this.project.key.scale;
     if (t.gen?.hits == null) {
       const part = this.editPart();
       const bar = part ? Math.min(16, trackLen(part, this.track)) : 16;
@@ -1757,6 +1928,8 @@ export class App {
   }
 
   cuePart(id, songIdx = null) {
+    this.touched = id;
+    this.touchedSlot = this.project.song[songIdx] ?? null;
     this.seq.cue(id, songIdx);
     if (!this.seq.playing) { this.selSteps.clear(); this.renderAll(); this.codeView.syncFromPart(true); }
     else this.say(`NEXT: ${this.project.parts.find((p) => p.id === id)?.name}`);
@@ -1795,7 +1968,8 @@ export class App {
     const part = makePart(`PART ${n}`, tracks, '', 16, PART_COLORS[parts.length % PART_COLORS.length]);
     const at = this.project.song.length;
     this.putPart(part, at);
-    this.fresh = part.id;
+    this.touched = part.id;
+    this.touchedSlot = this.project.song[at];
     if (!this.seq.playing) this.jumpSong(at);
     this.say(`${part.name} IS NUMBER ${at + 1}, STILL EMPTY. PRESS PART TO WRITE IT`, false, 3500);
   }
@@ -1815,14 +1989,18 @@ export class App {
     const copy = clonePart(src, `${base} ${n}`);
     if (this.project.fills?.includes(src.id)) { // a copy of a fill is a fill
       this.store.edit('parts', (p) => { p.parts.push(copy); toggleFill(p, copy.id); });
+      this.touched = copy.id;
+      this.touchedSlot = null;
+      if (at == null) this.openPart(copy.id);
       this.say(`${copy.name} IS A COPY OF ${src.name}`, false, 3000);
       return;
     }
     const now = song[this.seq.songIndex]?.part === src.id ? this.seq.songIndex : song.findIndex((e) => e.part === src.id);
     const to = at ?? (now < 0 ? song.length : now + 1);
     this.putPart(copy, to);
-    this.fresh = copy.id;
-    if (at == null) this.cuePart(copy.id, to);
+    this.touched = copy.id;
+    this.touchedSlot = song[to];
+    if (at == null) this.openPart(copy.id, to);
     else if (!this.seq.playing) this.jumpSong(to);
     this.say(`${copy.name} IS A COPY OF ${src.name}, NUMBER ${to + 1} OF THE SONG`, false, 3500);
   }
@@ -2009,7 +2187,9 @@ export class App {
   async pickTool() {
     const t = this.curTrack();
     const part = this.editPart();
+    const now = this.stepPage;
     const tool = await pick(`TOOLS · ${t.name} · ${part.name}`, [
+      { label: `COPY ${now * 16 + 1}-${now * 16 + 16} TO...`, detail: 'the sixteen steps on the screen, over another sixteen', value: 'section' },
       { label: 'EUCLID', detail: 'spread a number of hits evenly over each bar', value: 'euclid' },
       { label: 'RANDOM', detail: 'a new pattern from the notes this track uses', value: 'random' },
       { label: 'SHIFT LEFT', detail: 'one step earlier', value: 'left' },
@@ -2017,13 +2197,20 @@ export class App {
       { label: 'REVERSE', detail: 'play the track backwards', value: 'reverse' },
       { label: 'THIN', detail: 'drop every other hit', value: 'thin' },
       { label: 'CLEAR TRACK', detail: 'remove this track\'s steps in this part', value: 'clear' },
-      { label: 'CLEAR LOCKS', detail: 'remove locked and recorded knob values from this track in this part', value: 'unlock' },
+      { label: 'CLEAR LOCKS', detail: 'remove the steps\' own knob values from this track in this part', value: 'unlock' },
       { label: 'DOUBLE PART LENGTH', detail: 'repeat the whole part to twice its length', value: 'double' },
     ]);
     if (!tool || !this.project.parts.includes(part) || t !== this.curTrack()) return;
     // the tools work on the track's own steps, which can be fewer than the part's
     const steps = part.tracks[this.track].slice(0, trackLen(part, this.track));
     let next = null;
+    if (tool === 'section') {
+      const to = await pick(`COPY ${now * 16 + 1}-${now * 16 + 16} TO`, [0, 1, 2, 3].filter((pg) => pg !== now).map((pg) => ({
+        label: `${pg * 16 + 1}-${pg * 16 + 16}`, detail: pg * 16 < steps.length ? '' : `${t.name} gets ${pg * 16 + 16} steps`, value: pg,
+      })));
+      if (to != null && this.project.parts.includes(part) && t === this.curTrack()) this.copySection(now, to);
+      return;
+    }
     if (tool === 'euclid') {
       const n = parseInt(await askText('HITS PER BAR (1-16)', '5', { type: 'number' }), 10);
       if (!(n >= 1 && n <= 16)) return;
@@ -2048,7 +2235,7 @@ export class App {
     }
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say(`${tool.toUpperCase()} · ${t.name}`);
+    this.say(tool === 'double' ? `${part.name} IS ${part.length} STEPS NOW, EVERY TRACK REPEATS` : `${tool.toUpperCase()} · ${t.name}`);
   }
 
   /** A number that is dragged up and down, scrolled, or typed after a double tap: the tempo. */
@@ -2204,7 +2391,9 @@ export class App {
     try {
       const project = JSON.parse(await file.text());
       keepDraft(this.project);
-      this.store.replace(project);
+      this.openSong(project);
+      this.loose = true;
+      this.noteUnsaved();
       this.seq.partId = this.project.parts[0].id;
       this.say(`LOADED ${this.project.name}`);
       this.renderAll();
@@ -2241,7 +2430,7 @@ export class App {
     storage.set(PLACE_KEY, JSON.stringify(this.place));
   }
 
-  /** Replaces the project with an empty song, on the starter sounds or on this song's sounds (undo brings the old one back). `inSet`: it also joins the set on the screen, under a name you choose. */
+  /** Replaces the project with an empty song, on the starter sounds or on this song's sounds. `inSet`: it also joins the set on the screen, under a name you choose. */
   async newSong(inSet = false) {
     const choice = await pick('NEW SONG', [
       { label: 'EMPTY', detail: 'one empty part, the eight starter sounds, 120 BPM', value: 'starter' },
@@ -2267,7 +2456,7 @@ export class App {
     this.seq.cancelMix();
     this.seq.stop();
     keepDraft(this.project);
-    this.store.replace(fresh);
+    this.openSong(fresh);
     if (joined) this.setPlace(placeOf(set, set.slots.length - 1));
     this.seq.partId = this.project.parts[0].id;
     this.page = 'trig';
@@ -2280,7 +2469,7 @@ export class App {
     this.say(`${fresh.name}${joined ? ` IS IN ${set.name}` : ''}: TAP STEPS TO WRITE. PART SHOWS ALL ITS TRACKS`, false, 4000);
   }
 
-  /** Replaces the project with a song from the lists (undo brings the old one back). `place` is its slot in the set it was picked from. */
+  /** Replaces the project with a song from the lists. `place` is its slot in the set it was picked from. */
   loadSong(id, place = null) {
     const song = findSong(id);
     if (!song) return;
@@ -2294,8 +2483,7 @@ export class App {
     const project = song.build();
     this.cue = null;
     const kept = keepDraft(this.project);
-    this.store.replace(project);
-    this.markSaved();
+    this.openSong(project);
     this.seq.partId = this.project.parts[0].id;
     // from the top, going round what the mode says
     this.seq.setPlayMode(PLAYS[this.mode], 0);
@@ -2348,8 +2536,7 @@ export class App {
         this.screen.scrollNotes(e.key === 'ArrowUp' ? 1 : -1);
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        this.stepPage = (this.stepPage + (e.key === 'ArrowRight' ? 1 : 3)) % 4;
-        this.renderSteps();
+        this.showSection((this.stepPage + (e.key === 'ArrowRight' ? 1 : 3)) % 4);
       }
     });
     window.addEventListener('keyup', (e) => {

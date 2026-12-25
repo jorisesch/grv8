@@ -12,6 +12,9 @@ export const pc = (n) => ((n % 12) + 12) % 12;
 
 const share = (a) => { const sum = a.reduce((x, y) => x + y, 0) || 1; return a.map((x) => x / sum); };
 
+/** The song's key as { minor, major } roots: the one that was picked (`project.key`: { root, scale }), else worked out from its notes. */
+export const keyOf = (project) => (project.key ? { minor: project.key.root, major: project.key.root } : songKey(project));
+
 /**
  * The song's root (0 = C ... 11 = B) read as minor and as major, or null for a song without
  * melodic notes. A track that evolves counts with its original, and one whose notes were diced

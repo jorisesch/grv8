@@ -15,7 +15,7 @@
 //   knob page ▲ ▼      previous / next page (STEPS SOUND MIX FX LFO GEN MST HOT)
 //   scene ▶ (by pads)  FILL: tap = to the end of the bar, hold = as long as held
 //   function           STUTTER loops the last sixteenth of the mix while held
-//   play / stop        play / stop;  record: REC;  loop: SONG on/off
+//   play / stop        play / stop;  record: free;  loop: SONG on/off
 //   undo               undo; Shift + undo: redo
 //   pitch wheel        hot FILTER (centre is off)
 //   mod wheel          hot RISE
@@ -30,7 +30,7 @@ const KNOB = 0x55; // encoders 1-8: CC 0x55-0x5c (ch 16), touch on ch 15
 const FADER = 0x05; // faders 1-9: CC 0x05-0x0d (ch 16)
 const CC = {
   shift: 0x3f, scene: 0x68, func: 0x69, up: 0x6a, down: 0x6b, left: 0x67, right: 0x66, leftShift: 0x6d, rightShift: 0x6c,
-  pageUp: 0x33, pageDown: 0x34, play: 0x73, stop: 0x74, rec: 0x75, loop: 0x76, undo: 0x4d,
+  pageUp: 0x33, pageDown: 0x34, play: 0x73, stop: 0x74, loop: 0x76, undo: 0x4d,
 };
 // Novation's colour palette (shared with the Launchpads): bright index, dim is +2.
 const COLOR = { off: 0, grey: 1, white: 3, red: 5, orange: 9, yellow: 13, green: 21, cyan: 33, blue: 45, purple: 49, pink: 53 };
@@ -170,7 +170,6 @@ export class LaunchkeyMk4 {
     }
     this.light('btn', BTN9, h.hasFill ? COLOR.purple : COLOR.off);
     this.light('btn', CC.play, h.playing ? 0x7f : 0);
-    this.light('btn', CC.rec, h.recording ? 0x7f : 0);
     this.light('btn', CC.loop, h.songMode ? 0x7f : 0);
     this.light('btn', CC.scene, h.hasFill ? 0x7f : 0);
     if (!this.sysex) return;
@@ -288,7 +287,6 @@ export class LaunchkeyMk4 {
       case CC.pageDown: h.movePage(1); break;
       case CC.play: h.play(); break;
       case CC.stop: h.stop(); break;
-      case CC.rec: h.toggleRec(); break;
       case CC.loop: h.toggleSong(); break;
       case CC.undo: if (this.shift) h.redo(); else h.undo(); break;
       default: break;

@@ -3,13 +3,19 @@
 
 import { h } from './dom.js';
 
+const shown = new Set(); // cancels, of the dialogs on the screen
+
+/** Cancels whatever is asked, because what it was asked about is gone. */
+export function closeDialogs() { for (const cancel of [...shown]) cancel(); }
+
 export function open(content, onCancel = () => {}) {
   const back = h('div.dialog-back');
   const box = h('div.dialog', content);
   back.append(box);
   document.body.append(back);
-  const close = () => back.remove();
+  const close = () => { shown.delete(cancel); back.remove(); };
   const cancel = () => { close(); onCancel(); };
+  shown.add(cancel);
   back.addEventListener('pointerdown', (e) => { if (e.target === back) cancel(); });
   back.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') cancel(); });
   return { back, box, close };

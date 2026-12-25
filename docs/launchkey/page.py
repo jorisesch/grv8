@@ -75,7 +75,7 @@ items = [
     (12, 'Function', '<b>STUTTER</b>: loops the last sixteenth of the mix while held.'),
   ]),
   ('TRANSPORT', [
-    (14, '■ ▶ ● and loop', 'Stop and play. <b>●</b>: REC knob recording. <b>Loop</b>: SONG or PART.'),
+    (14, '■ ▶ and loop', 'Stop and play. <b>Loop</b>: SONG or PART.'),
     (15, 'Undo', 'Undo. Shift + Undo: redo.'),
     (13, 'Shift', 'Hold for the second function of pads, buttons and knobs.'),
   ]),

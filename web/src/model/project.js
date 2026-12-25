@@ -74,7 +74,7 @@ export function copyTrack(project, index) {
     if (!taken.has(trackSlug(copy))) break;
   }
   copy.mute = true;
-  copy.solo = false;
+  delete copy.solo;
   project.tracks.push(copy);
   for (const part of project.parts) {
     part.tracks.push(structuredClone(part.tracks[index]));
@@ -186,11 +186,19 @@ export function reachStep(part, ti, i) {
   if (i >= trackLen(part, ti)) setTrackLength(part, ti, i + 1);
 }
 
-/** Makes a track end after `length` steps. The ones this adds are empty: a crash on step 1 then hits once in all of them. */
+/** Makes a track end after `length` steps. Each sixteen this adds repeats the last sixteen it had. */
 export function endTrack(part, ti, length) {
   const old = trackLen(part, ti);
   setTrackLength(part, ti, length);
-  part.tracks[ti].fill(null, old);
+  const row = part.tracks[ti];
+  for (let i = old, len = trackLen(part, ti); i < len; i++) row[i] = cloneStep(row[i - Math.min(16, old)]);
+}
+
+/** Copies sixteen steps of a track over another sixteen (0 = steps 1-16). The track grows when they lie past its end. */
+export function copyBar(part, ti, from, to) {
+  const bar = Array.from({ length: 16 }, (_, k) => cloneStep(stepAt(part, ti, from * 16 + k)));
+  if ((to + 1) * 16 > trackLen(part, ti)) endTrack(part, ti, (to + 1) * 16);
+  bar.forEach((s, k) => { part.tracks[ti][to * 16 + k] = s; });
 }
 
 /** Sets the length of the whole part: every track gets that length, looping tracks are written out. */
@@ -326,10 +334,12 @@ export function validateProject(p) {
   p.song ??= [];
   p.master = { ...Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])), ...(p.master ?? {}) };
   p.swing ??= 0;
+  if (p.key && !(p.key.root >= 0 && p.key.root < 12 && p.key.scale >= 0)) delete p.key;
   // The PENUMBRA kits were called UMBRA II; songs saved then carry the old name.
   if (/^UMBRA II( GRAIN| SYNC)?$/.test(p.kit?.name)) p.kit.name = p.kit.name.replace('UMBRA II', 'PENUMBRA');
   // Older projects: no insert effects, LFOs or list of fills yet.
   for (const t of p.tracks) {
+    for (const k of ['solo', 'fillArm']) if (!t[k]) delete t[k];
     t.mix = { ...mixDefaults(), ...t.mix };
     // MIDI out: the channel (1 to 16) of an external synth this track plays on
     if (t.midi && !(Number.isInteger(t.midi.ch) && t.midi.ch >= 1 && t.midi.ch <= 16)) delete t.midi;

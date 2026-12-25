@@ -18,6 +18,22 @@ export const eatClick = () => {
   setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 60);
 };
 
+/** Calls `fn` when `el` is held still, or right-clicked, where `may(event)` allows it. */
+export function onHold(el, fn, may = () => true) {
+  let timer = null;
+  let at = null;
+  const off = () => { clearTimeout(timer); timer = null; };
+  el.addEventListener('pointerdown', (e) => {
+    off();
+    if (e.button || !may(e)) return;
+    at = [e.clientX, e.clientY];
+    timer = setTimeout(() => { window.addEventListener('pointerup', eatClick, { capture: true, once: true }); fn(); }, MENU_MS);
+  });
+  el.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > SLOP) off(); });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(type, off);
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch' && may(e)) { off(); fn(); } });
+}
+
 /** The gap a height falls in: 0 before the first row, n after the last. */
 export function gapAt(boxes, y) {
   const i = boxes.findIndex((b) => y < b.top + b.height / 2);
