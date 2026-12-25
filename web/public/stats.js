@@ -1,6 +1,6 @@
 // Page counts with GoatCounter (https://www.goatcounter.com): no cookies, no personal data.
 // Only the public site counts. Local dev, the native iPhone/iPad/Mac apps (capacitor://localhost)
-// and offline use load nothing, and a failed load is ignored, so GRV-8 keeps working on planes.
+// and offline use load nothing, and a failed load is ignored, so GRV8 keeps working on planes.
 (() => {
   const SITE = 'mathgalileo'; // the GoatCounter site code: https://mathgalileo.goatcounter.com
   if (!/(^|\.)esch\.nyc$/.test(location.hostname) || !navigator.onLine) return;

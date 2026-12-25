@@ -30,7 +30,7 @@ test('part colours map to palette colours, dim is two on', () => {
   assert.equal(paletteFor('#777777'), 3);
 });
 
-// A pretend keyboard and a pretend GRV-8, to check the driver's wiring.
+// A pretend keyboard and a pretend GRV8, to check the driver's wiring.
 function rig(names = ['Launchkey MK4 49 MIDI', 'Launchkey MK4 49 DAW']) {
   const sent = [];
   const port = (name, i) => ({ id: `p${i}`, name, onmidimessage: null, send: (b) => sent.push([...b]) });
@@ -76,7 +76,7 @@ test('an older Launchkey is left alone', () => {
   assert.equal(LaunchkeyMk4.find(access), null);
 });
 
-test('pads, buttons, knobs, faders and keys reach GRV-8', () => {
+test('pads, buttons, knobs, faders and keys reach GRV8', () => {
   const { daw, keys, calls } = rig();
   daw(0x90, 0x61, 100); // top pad 2: cue part 2
   daw(0x90, 0x72, 100); // bottom pad 3: select track 3

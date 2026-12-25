@@ -8,7 +8,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // GRV-8 is an instrument: play through the silent switch and over other apps' audio rules.
+        // GRV8 is an instrument: play through the silent switch and over other apps' audio rules.
         // Activating the session can block for a while (most of all on a Mac), so it stays off the main thread.
         DispatchQueue.global(qos: .userInitiated).async {
             let session = AVAudioSession.sharedInstance()

@@ -1,4 +1,4 @@
-// MIDI out: tracks that play on an external synth instead of GRV-8's own engine.
+// MIDI out: tracks that play on an external synth instead of GRV8's own engine.
 //
 // A track with `midi: { ch }` sends its notes to one MIDI output on that channel. The output and a
 // timing trim belong to this device, not to the song, so they are kept in localStorage. With no

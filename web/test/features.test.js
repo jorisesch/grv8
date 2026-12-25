@@ -110,7 +110,7 @@ test('a project saved before these features still loads', () => {
   assert.equal(p.tracks[0].lfos.length, 2);
   assert.equal(p.tracks[0].mix.fxLpf, 20000);
   assert.deepEqual(p.fills, [p.fillPart]);
-  assert.equal(p.scenes, undefined, 'the scenes GRV-8 had are dropped');
+  assert.equal(p.scenes, undefined, 'the scenes GRV8 had are dropped');
   assert.ok(!p.tracks.some((t) => t.mute));
 });
 

@@ -1,6 +1,6 @@
 # Launchkey manual
 
-[`GRV-8-Launchkey-manual.pdf`](GRV-8-Launchkey-manual.pdf) is the one-page manual: A4 landscape, made to print in black and white.
+[`GRV8-Launchkey-manual.pdf`](GRV8-Launchkey-manual.pdf) is the one-page manual: A4 landscape, made to print in black and white.
 
 To change it, edit `page.py` (the callouts, the text and the layout) or `panel.py` (the line drawing of the keyboard), then run:
 

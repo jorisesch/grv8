@@ -1,4 +1,4 @@
-// What a controller can see and do in GRV-8. Drivers talk only to this, never to the app's
+// What a controller can see and do in GRV8. Drivers talk only to this, never to the app's
 // internals, so a new controller is one file in drivers/ and the app can change behind it.
 
 import { MACHINES, MASTER_PARAMS, MIX_PARAMS, formatParam, paramToUnit, unitToParam } from '../model/machines.js';

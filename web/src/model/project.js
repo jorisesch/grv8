@@ -353,7 +353,7 @@ export function validateProject(p) {
   }
   p.fills = (p.fills ?? (p.fillPart ? [p.fillPart] : [])).filter((id) => p.parts.some((x) => x.id === id));
   p.fillPart = p.fills[0] ?? null;
-  delete p.scenes; // stored mutes, a feature GRV-8 had until December 2026
+  delete p.scenes; // stored mutes, a feature GRV8 had until December 2026
   return p;
 }
 

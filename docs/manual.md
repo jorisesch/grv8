@@ -1,4 +1,4 @@
-# GRV-8 manual
+# GRV8 manual
 
 Everything the app does, page by page. The short version is in the [README](../README.md).
 The illustrated manual for players is at [www.esch.nyc/grv8/manual](https://www.esch.nyc/grv8/manual/) (`web/public/manual/`); keep the two in step.
@@ -28,7 +28,7 @@ The built-in sets are one table, `SETS` in [`web/src/model/songs.js`](../web/src
 * **SAVE in PART and TRACK** writes only that part and the sounds, and says so when more of the song changed (`savePartOf`, `moreToSave`).
 * **Adding**: the bar under each list, + ADD SONG, + ADD PART, + ADD TRACK. Your own songs are at the top of the song list.
 * **UMBRA** and **INFINITY** are sets of one song that write fresh episodes for ever, with gradual tempo changes and related keys. In a set with other songs they play one episode and move on.
-* After an hour of playback without user input, GRV-8 asks “Are you still there?” Playback continues while the question is open. Yes resets the hour and No stops playback.
+* After an hour of playback without user input, GRV8 asks “Are you still there?” Playback continues while the question is open. Yes resets the hour and No stops playback.
 
 The built-in songs live in `web/src/model/songs*.js` as plain notation, and are a good place to copy ideas from.
 
@@ -84,13 +84,13 @@ Songs are saved in the browser on each device; use SONG > MORE > **SAVE TO A FIL
 
 ## MIDI controllers
 
-GRV-8 drives a **Novation Launchkey MK4** (built for the 49; the 61 works the same, the 25 and 37
-have no faders). Plug it in and press power: GRV-8 finds it, puts it in DAW mode and lights it up.
+GRV8 drives a **Novation Launchkey MK4** (built for the 49; the 61 works the same, the 25 and 37
+have no faders). Plug it in and press power: GRV8 finds it, puts it in DAW mode and lights it up.
 It works in Chrome on a computer (Chrome asks once for permission to use MIDI devices: allow it,
 the keyboard's screen needs it), and in the iPad and Mac apps ([`ipad/`](../ipad/README.md)). Safari
 has no MIDI, so on an iPad or Mac without Chrome use the app.
 
-| On the Launchkey | In GRV-8 |
+| On the Launchkey | In GRV8 |
 | --- | --- |
 | Pads, top row | Parts 1 to 8: tap to play next. The part playing is bright, the one queued flashes. ▲ ▼ next to the pads page to parts 9 to 16 |
 | Pads, bottom row | Select a track and hear it (white is selected, dim red muted). Shift + pad: solo (yellow) |
@@ -109,7 +109,7 @@ has no MIDI, so on an iPad or Mac without Chrome use the app.
 | Mod wheel | The RISE fader |
 | Keys | Play the selected track. Synths hold as long as the key is down |
 
-A one-page printable manual is in [`docs/launchkey/`](launchkey/GRV-8-Launchkey-manual.pdf).
+A one-page printable manual is in [`docs/launchkey/`](launchkey/GRV8-Launchkey-manual.pdf).
 
 **Faders pick up.** A fader does nothing until it reaches the value it controls, so loading a
 song or turning a knob on screen never makes the sound jump. The keyboard's screen says which
@@ -129,13 +129,13 @@ built-in sound back. It works where MIDI in works: Chrome on a computer, and the
   tracks send their General MIDI note (kick 36, snare 38, clap 39, hat 42, open hat 46). When several
   tracks share a channel, LEVEL scales the velocity instead. Tied ACID notes overlap, so a mono synth slides.
 * **Clock**: while a song with a MIDI track plays, the output also gets start, clock (24 a beat) and stop.
-* **Timing**: notes are stamped with the moment GRV-8's own sound is heard. A synth that answers late is
+* **Timing**: notes are stamped with the moment GRV8's own sound is heard. A synth that answers late is
   pulled forward with a negative TIMING, in ms.
 * **Unplugged**: the track plays its built-in sound (it reads `MIDI 3 OFF`) until the synth is back.
 * **A synth app on the same Mac**: open Audio MIDI Setup, Window > Show MIDI Studio, double-click IAC
   Driver and tick "Device is online". It then shows up as an output, and the synth app listens to it.
 
-The SOUND and FX pages, reverb, delay and the four faders work on GRV-8's own sound, so they do not reach
+The SOUND and FX pages, reverb, delay and the four faders work on GRV8's own sound, so they do not reach
 the external synth. The code is in `web/src/midi/out.js`.
 
 ## Kits and presets
@@ -196,7 +196,7 @@ them, and lists them under the code with **USE ON T#**.
 
 ## On a phone
 
-On a phone-sized screen (up to 600 px wide, or a phone held sideways) GRV-8 is for playing only: SET, SONG and PART, FILL, the four faders, stop, play and tempo, and a mute per track. The names of the set, the song and the part are on the mode keys; tapping the lit one opens its list. There is no TRACK, and no editing or saving. Tablets and desktops keep the full layout.
+On a phone-sized screen (up to 600 px wide, or a phone held sideways) GRV8 is for playing only: SET, SONG and PART, FILL, the four faders, stop, play and tempo, and a mute per track. The names of the set, the song and the part are on the mode keys; tapping the lit one opens its list. There is no TRACK, and no editing or saving. Tablets and desktops keep the full layout.
 
 ## Generative tracks
 
@@ -227,9 +227,9 @@ web/            the app (Vite, plain JS)
 
 ## Licences
 
-GRV-8 is released under the GNU Affero General Public License v3.0 or later (see
+GRV8 is released under the GNU Affero General Public License v3.0 or later (see
 [LICENSE](../LICENSE)). That matches its engine: SuperSonic (scsynth in WebAssembly) is AGPL-3.0,
-and SuperCollider is GPL-3.0. If you host a changed GRV-8 for others, the AGPL asks you to
+and SuperCollider is GPL-3.0. If you host a changed GRV8 for others, the AGPL asks you to
 offer them its source.
 
 All sounds are synthesized (no samples from records) and the built-in songs are original.

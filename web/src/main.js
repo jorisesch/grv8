@@ -7,11 +7,11 @@ import { storage } from './storage.js';
 const song = songFromSearch(location.search);
 const store = new Store(song);
 const app = new App(document.getElementById('app'), store);
-storage.remove('grv8.anthropicKey'); // left by the AI help GRV-8 once had
+storage.remove('grv8.anthropicKey'); // left by the AI help GRV8 once had
 window.grv8 = { store, app }; // handy from the devtools console
 
 if (song) {
-  const updateTitle = () => { document.title = store.project.name + ' · GRV-8'; };
+  const updateTitle = () => { document.title = store.project.name + ' · GRV8'; };
   updateTitle();
   store.addEventListener('change', updateTitle);
 

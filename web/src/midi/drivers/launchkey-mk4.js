@@ -1,6 +1,6 @@
 // Novation Launchkey MK4 (49 and 61 have the faders; 25 and 37 work without them).
 //
-// GRV-8 puts the keyboard in DAW mode on its DAW port and owns every light and the screen.
+// GRV8 puts the keyboard in DAW mode on its DAW port and owns every light and the screen.
 // Message numbers are from Novation's Launchkey MK4 Programmer's Reference Guide and Ardour's
 // launchkey_4 control surface; not yet checked against a real unit.
 //
@@ -151,7 +151,7 @@ export class LaunchkeyMk4 {
     this.send([status | 1, num, color]);
   }
 
-  /** Brings the lights and the screen in line with GRV-8. Called a few times a second. */
+  /** Brings the lights and the screen in line with GRV8. Called a few times a second. */
   refresh() {
     const h = this.host;
     for (let x = 0; x < 8; x++) {
@@ -175,7 +175,7 @@ export class LaunchkeyMk4 {
     if (!this.sysex) return;
     const part = h.currentPart();
     const t = h.track(h.trackIndex);
-    this.text(0x20, 0, ascii(`GRV-8 ${part?.name ?? ''}`, 16));
+    this.text(0x20, 0, ascii(`GRV8 ${part?.name ?? ''}`, 16));
     this.text(0x20, 1, ascii(`${h.page} T${h.trackIndex + 1} ${t?.name ?? ''}`, 16));
     for (let i = 0; i < 8; i++) {
       const k = h.knob(i);

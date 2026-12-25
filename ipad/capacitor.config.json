@@ -1,6 +1,6 @@
 {
   "appId": "local.grv8.groovebox",
-  "appName": "GRV-8",
+  "appName": "GRV8",
   "webDir": "../web/dist",
   "ios": {
     "contentInset": "never",
