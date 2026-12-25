@@ -61,6 +61,9 @@ export class Screen {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  /** Top and height of the upright bars; the line under them is for what is selected. */
+  get barBox() { return [38, this.H - 38 - 24]; }
+
   /** The height beyond the least the screen can be; every page gives it to its bars or its pattern. */
   get spare() { return this.H - MIN_H; }
 
@@ -85,9 +88,9 @@ export class Screen {
     const seq = app.seq;
 
     // what this is; the steps leave it to the line over the screen and take the room
-    if (app.page === 'mst') {
+    if (app.page === 'mst' || app.page === 'levels') {
       this.text(p.name, 10, 18, { weight: 700 });
-      this.text('MASTER: THE WHOLE SONG', W - 10, 18, { color: DIM, align: 'right' });
+      this.text(app.page === 'mst' ? 'MASTER: THE WHOLE SONG' : 'LEVELS: THE SAME IN EVERY PART', W - 10, 18, { color: DIM, align: 'right' });
       c.fillStyle = FAINT;
       c.fillRect(10, 26, W - 20, 1);
     } else if (app.page !== 'trig') {
@@ -96,7 +99,8 @@ export class Screen {
       this.text(`${track.name}`, nx, 18, { weight: 700 });
       const mlabel = app.machineLabel(track);
       if (mlabel !== track.name) this.text(mlabel, nx + track.name.length * 7 + 10, 18, { color: DIM });
-      this.text(app.page.toUpperCase(), W / 2, 18, { color: DIM, align: 'center' });
+      const reach = { lfo: ': THIS TRACK ONLY', mix: ': THIS TRACK, IN EVERY PART' }[app.page] ?? '';
+      this.text(app.page.toUpperCase() + reach, W / 2, 18, { color: DIM, align: 'center' });
       const songTxt = seq.songMode && p.song.length ? `  ${seq.songIndex + 1}.${seq.songRepeat + 1}` : '';
       this.text(`${part?.name ?? '--'}${songTxt}`, W - 76, 18, { align: 'right', weight: 700 });
       this.text(`${p.bpm.toFixed(1)}`, W - 10, 18, { align: 'right', color: seq.playing ? ACCENT : FG });
@@ -107,7 +111,8 @@ export class Screen {
     if (['src', 'fx'].includes(app.page) && app.midi.out.plays(track)) this.drawOutside(track);
     else if (app.page === 'trig') this.drawNotes(track, part);
     else if (app.page === 'src') this.drawParams(MACHINES[track.machine].params, track.params, app.lockedValues());
-    else if (app.page === 'mix') this.drawMix(p);
+    else if (app.page === 'mix') this.drawParams(MIX_PARAMS, track.mix, app.lockedValues());
+    else if (app.page === 'levels') this.drawLevels(p);
     else if (app.page === 'fx') this.drawParams(FX_PARAMS, track.mix, app.lockedValues());
     else if (app.page === 'lfo') this.drawLfos(track);
     else if (app.page === 'gen') this.drawGen(track, part);
@@ -322,35 +327,20 @@ export class Screen {
   }
 
   /**
-   * Which on-screen bar a pointer is over, or null. SRC, FX and HOT draw eight
-   * vertical bars that stand for the eight knobs, MIX one level bar per track,
-   * MST eight horizontal bars. Returns where the bar sits so a drag can read a value.
+   * Which on-screen bar a pointer is over, or null. Every bar stands for the knob right below it:
+   * upright ones on SRC, MIX, FX, LEVELS and HOT, flat ones on MST.
+   * Returns where the bar sits so a drag can read a value.
    */
   barHit(e) {
     const app = this.app;
     if (!app.powered || app.view !== 'grid') return null;
     const { x, y } = this.toCanvas(e);
-    const page = app.page;
-    if (page === 'mix') {
-      const n = app.project.tracks.length;
-      const bw = (W - 24) / n;
-      const i = Math.floor((x - 12) / bw);
-      if (i < 0 || i >= n || y < 30 || y > 160 + this.spare) return null;
-      return { kind: 'level', i, top: 36, h: 110 + this.spare };
-    }
-    if (page === 'src' || page === 'fx' || page === 'hot') {
-      const bw = (W - 24) / 8;
-      const i = Math.floor((x - 12) / bw);
-      if (i < 0 || i >= 8 || y < 32 || y > 175 + this.spare || !app.knobSpecs()[i]) return null;
-      return { kind: 'knob', i, top: 40, h: 96 + this.spare };
-    }
-    if (page === 'mst') {
-      const bw = (W - 24) / 8;
-      const i = Math.floor((x - 12) / bw);
-      if (i < 0 || i >= 8 || y < 108 + this.spare || y > 162 + this.spare || !app.knobSpecs()[i]) return null;
-      return { kind: 'knob', i, left: 12 + i * bw + 8, w: bw - 16 };
-    }
-    return null;
+    const bw = W / 8;
+    const i = Math.floor(x / bw);
+    if (!['src', 'mix', 'fx', 'levels', 'hot', 'mst'].includes(app.page) || i < 0 || i >= 8 || !app.knobSpecs()[i]) return null;
+    if (app.page === 'mst') return y < this.H - 60 ? null : { i, left: i * bw + 10, w: bw - 20 };
+    const [top, h] = this.barBox;
+    return y < top - 8 ? null : { i, top, h };
   }
 
   /** The value in 0..1 a pointer gives the bar it is dragging: the bar follows the finger. */
@@ -360,12 +350,7 @@ export class Screen {
     return Math.min(1, Math.max(0, u));
   }
 
-  barInput(b, u) {
-    const app = this.app;
-    if (b.kind === 'knob') { app.knobInput(b.i, u); return; }
-    if (app.track !== b.i) app.selectTrack(b.i);
-    app.store.edit('sound', (p) => { p.tracks[b.i].mix.amp = unitToParam(MIX_PARAMS[0], u); }, b.group);
-  }
+  barInput(b, u) { this.app.knobInput(b.i, u); }
 
   /** Drag a bar on the screen to set it, like turning its knob. */
   bindBars() {
@@ -550,28 +535,27 @@ export class Screen {
     }, { passive: false });
   }
 
-  drawParams(specs, values, locked) {
+  /** An upright bar over knob i, filled to u; one that goes both ways grows from the middle. */
+  drawBar(i, u, color, bipolar = false) {
     const c = this.ctx;
-    const n = specs.length;
-    const x0 = 12;
-    const bw = (W - 24) / 8;
-    for (let i = 0; i < 8; i++) {
-      const x = x0 + i * bw;
-      const spec = specs[i];
-      if (!spec) { c.fillStyle = FAINT; c.fillRect(x + 6, 120 + this.spare, bw - 12, 1); continue; }
+    const bw = W / 8;
+    const [y, h] = this.barBox;
+    const x = i * bw + 10;
+    c.fillStyle = '#141414';
+    c.fillRect(x, y, bw - 20, h);
+    c.fillStyle = color;
+    if (bipolar) c.fillRect(x, Math.min(y + h - 2, y + h * (1 - Math.max(u, 0.5))), bw - 20, Math.max(2, h * Math.abs(u - 0.5)));
+    else c.fillRect(x, y + h * (1 - u), bw - 20, h * u);
+  }
+
+  /** The names and values are in the line at the foot of the screen, right above the knobs. */
+  drawParams(specs, values, locked) {
+    specs.forEach((spec, i) => {
       const isLock = locked && locked[spec.key] != null;
-      const v = isLock ? locked[spec.key] : values[spec.key];
-      const u = paramToUnit(spec, v);
-      const bh = 96 + this.spare;
-      const y = 40;
-      c.fillStyle = '#141414';
-      c.fillRect(x + 10, y, bw - 20, bh);
-      c.fillStyle = isLock ? ACCENT : FG;
-      c.fillRect(x + 10, y + bh * (1 - u), bw - 20, bh * u);
-      this.text(spec.label, x + bw / 2, y + bh + 18, { align: 'center', color: isLock ? ACCENT : DIM, size: 10, weight: 700 });
-      this.text(formatParam(spec, v), x + bw / 2, y + bh + 33, { align: 'center', size: 11 });
-    }
-    if (n < 8) this.drawScope(x0 + n * bw + 8, 40, (8 - n) * bw - 16, 96 + this.spare);
+      this.drawBar(i, paramToUnit(spec, isLock ? locked[spec.key] : values[spec.key]), isLock ? ACCENT : FG, spec.min < 0);
+    });
+    const n = specs.length;
+    if (n < 8) this.drawScope((n * W) / 8 + 10, this.barBox[0], ((8 - n) * W) / 8 - 20, this.barBox[1]);
   }
 
   /** SRC and FX of a track that plays on an external synth: there is nothing to turn here. */
@@ -583,51 +567,25 @@ export class Screen {
 
   /** The HOT page: one bar per hot knob (the filter grows from the middle), then the scope. */
   drawHot(app) {
-    const c = this.ctx;
-    const bw = (W - 24) / 8;
-    const [y, bh] = [40, 96 + this.spare];
     app.hotSpecs.forEach((k, i) => {
-      const x = 12 + i * bw;
       const u = app.hot[k.key];
       const amount = k.bipolar ? Math.abs(u - 0.5) * 2 : u;
-      const on = amount > 0.001;
-      c.fillStyle = '#141414';
-      c.fillRect(x + 10, y, bw - 20, bh);
-      c.fillStyle = on ? ACCENT : FG;
-      if (k.bipolar) {
-        const top = y + bh * (1 - Math.max(u, 0.5));
-        c.fillRect(x + 10, top, bw - 20, Math.max(1, bh * Math.abs(u - 0.5)));
-      } else c.fillRect(x + 10, y + bh * (1 - u), bw - 20, bh * u);
-      this.text(k.label, x + bw / 2, y + bh + 18, { align: 'center', color: on ? ACCENT : DIM, size: 10, weight: 700 });
-      this.text(k.text(u), x + bw / 2, y + bh + 33, { align: 'center', size: 11 });
+      this.drawBar(i, u, amount > 0.001 ? ACCENT : FG, k.bipolar);
     });
-    this.drawScope(12 + 4 * bw + 8, y, 4 * bw - 16, bh);
+    this.drawScope(W / 2 + 10, this.barBox[0], W / 2 - 20, this.barBox[1]);
   }
 
-  drawMix(p) {
+  /** LEVELS: how loud each track is, one over every knob; a muted one is dark, one that sounds flashes. */
+  drawLevels(p) {
     const c = this.ctx;
-    const n = p.tracks.length;
-    const bw = (W - 24) / n;
-    const pad = n > 8 ? bw * 0.22 : 16;
-    p.tracks.forEach((t, i) => {
-      const x = 12 + i * bw;
-      const sel = i === this.app.track;
-      const u = paramToUnit(MIX_PARAMS[0], t.mix.amp);
-      const bh = 110 + this.spare;
-      const y = 36;
-      c.fillStyle = '#141414';
-      c.fillRect(x + pad, y, bw - pad * 2, bh);
-      c.fillStyle = t.mute ? DIM : sel ? FG : '#9a9a9a';
-      c.fillRect(x + pad, y + bh * (1 - u), bw - pad * 2, bh * u);
-      const flash = this.app.flashLevel(i);
-      if (flash > 0) { c.fillStyle = `rgba(255,79,46,${flash})`; c.fillRect(x + pad, y + bh + 3, bw - pad * 2, 3); }
-      const color = sel ? ACCENT : t.mute ? DIM : FG;
-      if (n > 8) { this.text(String(i + 1), x + bw / 2, y + bh + 20, { align: 'center', size: 10, weight: 700, color }); return; }
-      this.text(t.name, x + bw / 2, y + bh + 20, { align: 'center', size: 10, weight: 700, color });
-      const pan = formatParam(MIX_PARAMS[1], t.mix.pan);
-      this.text(`${pan} ${Math.round(t.mix.revSend * 100)}/${Math.round(t.mix.dlySend * 100)}`, x + bw / 2, y + bh + 34, { align: 'center', size: 9, color: DIM });
+    const [y, h] = this.barBox;
+    this.app.levelTracks().forEach((ti, i) => {
+      const t = p.tracks[ti];
+      this.drawBar(i, paramToUnit(MIX_PARAMS[0], t.mix.amp), t.mute ? DIM : FG);
+      const flash = this.app.flashLevel(ti);
+      if (flash > 0) { c.fillStyle = `rgba(255,79,46,${flash})`; c.fillRect((i * W) / 8 + 10, y + h + 4, W / 8 - 20, 3); }
+      if (t.mute) this.text('MUTED', ((i + 0.5) * W) / 8, y + h + 18, { align: 'center', size: 9, color: DIM, weight: 700 });
     });
-    if (n > 8) { const t = p.tracks[this.app.track]; this.text(`${t.name}   PAN ${formatParam(MIX_PARAMS[1], t.mix.pan)}   REV ${Math.round(t.mix.revSend * 100)}   DLY ${Math.round(t.mix.dlySend * 100)}`, 12, 36 + 110 + this.spare + 36, { size: 10, color: DIM }); }
   }
 
   /**
@@ -644,8 +602,8 @@ export class Screen {
     const pos = Math.max(0, (performance.now() - (app.seq.playing ? app.seq.startedAt : 0)) / 1000 / stepDur);
     const SHAPES = ['SINE', 'TRIANGLE', 'RAMP UP', 'SQUARE', 'RANDOM'];
     (track.lfos ?? []).forEach((lfo, n) => {
-      const x = 12 + n * (W / 2 - 6);
-      const w = W / 2 - 30;
+      const x = (n * W) / 2 + 10; // over its own four knobs
+      const w = W / 2 - 20;
       const y = 50;
       const hgt = 84 + this.spare;
       const dest = specs.find((s) => s.key === lfo.dest);
@@ -764,18 +722,15 @@ export class Screen {
   }
 
   drawMaster(p) {
-    this.drawSpectrum(12, 34, W - 24, 70 + this.spare);
     const c = this.ctx;
-    const bw = (W - 24) / 8;
+    const bw = W / 8;
+    const y = this.H - 16;
+    this.drawSpectrum(10, 34, W - 20, y - 50);
     MASTER_PARAMS.forEach((spec, i) => {
-      const x = 12 + i * bw;
-      const u = paramToUnit(spec, p.master[spec.key]);
       c.fillStyle = '#141414';
-      c.fillRect(x + 8, 118 + this.spare, bw - 16, 6);
+      c.fillRect(i * bw + 10, y, bw - 20, 8);
       c.fillStyle = FG;
-      c.fillRect(x + 8, 118 + this.spare, (bw - 16) * u, 6);
-      this.text(spec.label, x + bw / 2, 142 + this.spare, { align: 'center', size: 10, color: DIM, weight: 700 });
-      this.text(formatParam(spec, p.master[spec.key]), x + bw / 2, 157 + this.spare, { align: 'center', size: 11 });
+      c.fillRect(i * bw + 10, y, (bw - 20) * paramToUnit(spec, p.master[spec.key]), 8);
     });
   }
 

@@ -20,6 +20,8 @@ import { fillParts, trackLen } from '../model/project.js';
 import { kitName } from '../model/presets.js';
 import { infinityLabel } from '../model/songs-infinity.js';
 
+/** Pages of the whole song: SONG shows them in place of its parts. */
+export const SONG_PAGES = ['levels', 'mst'];
 export const MODES = ['set', 'song', 'part', 'track'];
 /** What the sequencer does in each mode: mix through the set, repeat the form, repeat the part. */
 export const PLAYS = { set: 'dj', song: 'song', part: 'part', track: 'part' };
@@ -85,14 +87,18 @@ export class Modes {
     this.genOn = h('button.head-key.gen', { title: 'This track changes a little every time it loops', on: { click: () => app.genOn() } }, 'GEN ON');
     this.genLock = h('button.head-key', { title: 'Keep the pattern playing now', on: { click: () => app.genLock() } }, 'LOCK');
     this.genSeg = either('Let this track change by itself', this.genOn, this.genLock);
-    this.master = on('song', key('MASTER', 'The sound of the whole song: volume, pumping, reverb, delay, filters (Y)', () => app.toggleMaster()));
-    this.master.classList.add('master');
+    this.master = on('song', key('MASTER', 'The sound of the whole song: volume, pumping, reverb, delay, filters (Y)', () => app.toggleSongPage('mst')));
+    this.levels = on('song', key('LEVELS', 'How loud every track is, side by side. The same in every part', () => app.toggleSongPage('levels')));
+    for (const el of [this.levels, this.master]) el.classList.add('master');
+    // a song with more than eight tracks: the first eight or the rest
+    this.banks = ['1-8', '9-16'].map((name, i) => h('button.head-key', { title: `Tracks ${name}`, on: { click: () => app.setLevelBank(i) } }, name));
+    this.bankSeg = either('Which tracks', ...this.banks);
     this.head = h('header.scr-head',
       on('set', this.set.el), on('song', this.song.el), on('song', this.kit.el), on('part', this.part.el), on('track', this.back.el), on('track', this.track.el),
       on('track', app.machineBtn), on('track', app.presetBtn), on('track', app.recBtn),
       this.entrySeg, app.lenBox, this.genSeg, h('span.break'),
       h('span.grow'),
-      on('song', app.swingEl), this.master,
+      this.bankSeg, on('song', app.swingEl), this.levels, this.master,
       on('song', key('FORM', 'Put the parts in a ready-made order', () => app.pickForm())),
       more('set', 'New set, copy, rename, delete'), more('song', 'New song, rename, new fill, files'),
       more('part', 'Copy, rename, make it a fill, clear, delete'), more('track', 'Pattern tools, copy, rename, delete, source'));
@@ -110,7 +116,9 @@ export class Modes {
       add('set', '+ ADD SONG', 'Put songs into this set', () => app.addSongsToSet()),
       this.addPart,
       add('part', '+ ADD TRACK', 'Add a track to this song. Every part gets it, empty until you write it', () => app.addTrack()),
-      this.status);
+      this.status, app.dials);
+    // the eight knobs, right under their names on the screen, and in TRACK the keys that say what they turn
+    this.desk = h('div.desk', this.screen, app.encoders, on('track', app.pageList));
     bindDrag(app, {
       list: this.setList,
       what: (i) => { const s = app.setAt()?.set.slots[i]; return s && { name: s.song.name, color: 'var(--accent)', ref: s.k }; },
@@ -138,9 +146,9 @@ export class Modes {
     const row = h('div.under', this.save, this.undo, app.stopBtn, app.playBtn, app.bpmEl, app.stutterBtn, app.fillBtn);
     this.under = h('section.below', row);
 
-    // the knobs: the hot controls on the whole mix, and in TRACK the eight for its page
+    // the hot controls on the whole mix
     this.faders = hotSpecs.map((spec) => this.fader(spec));
-    this.knobRow = h('section.knob-row', on('track', app.pageList), app.encoders, h('div.faders', ...this.faders.map((f) => f.el)));
+    this.knobRow = h('section.knob-row', h('div.faders', ...this.faders.map((f) => f.el)));
 
     this.pads = Array.from({ length: KEYS }, (_, k) => {
       const name = h('b');
@@ -158,7 +166,7 @@ export class Modes {
       on('set song part', h('div.key-foot', this.keyHint)),
       on('track', app.steps));
 
-    this.el = h('div.panel', this.rail, app.side, this.screen, this.under, this.knobRow, app.stepPages, this.keys);
+    this.el = h('div.panel', this.rail, app.side, this.desk, this.under, this.knobRow, app.stepPages, this.keys);
     window.addEventListener('blur', () => this.release());
   }
 
@@ -332,19 +340,23 @@ export class Modes {
   layout() {
     const { app, mode } = this;
     const text = app.view === 'code';
-    const master = mode === 'song' && app.page === 'mst';
+    const page = mode === 'song' && SONG_PAGES.includes(app.page) ? app.page : null;
     const steps = mode === 'track' && app.page === 'trig' && app.view !== 'synth';
-    this.partList.hidden = mode !== 'song' || master;
+    this.partList.hidden = mode !== 'song' || !!page;
     this.addPart.hidden = this.partList.hidden;
     app.trackList.hidden = mode !== 'part' || text;
-    app.display.hidden = !(mode === 'track' || master || (mode === 'part' && text));
-    app.encoders.hidden = !(mode === 'track' || master);
+    app.display.hidden = !(mode === 'track' || page || (mode === 'part' && text));
+    app.encoders.hidden = !(mode === 'track' || page) || app.view === 'synth';
+    app.dials.hidden = app.encoders.hidden;
+    this.bankSeg.hidden = page !== 'levels' || this.project.tracks.length <= 8;
+    this.banks.forEach((el, i) => el.classList.toggle('on', i === app.levelBank));
     this.entrySeg.hidden = app.phone || !(mode === 'part' || steps);
     app.lenBox.hidden = !steps;
     this.genSeg.hidden = !(mode === 'track' && app.page === 'gen' && app.view !== 'synth');
     this.grid.classList.toggle('on', !text);
     this.text.classList.toggle('on', text);
-    this.master.classList.toggle('on', master);
+    this.levels.classList.toggle('on', page === 'levels');
+    this.master.classList.toggle('on', page === 'mst');
   }
 
   render() {

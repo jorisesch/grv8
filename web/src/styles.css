@@ -100,8 +100,10 @@ a.small { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* ------------------------------------------------------------- the screen */
 
+/* the screen, and right under it the knobs it names */
+.desk { grid-area: screen; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .scr {
-  grid-area: screen; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 8px;
+  flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 8px;
   background: #060607; border: 1px solid #000; border-radius: 5px; box-shadow: 0 0 0 1px var(--line), 0 1px 0 rgba(255,255,255,0.05);
 }
 .scr-head .break { display: none; }
@@ -263,7 +265,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .under-key.fill.stutter { flex-basis: 118px; font-size: 13px; box-shadow: 0 2px 0 #0009; }
 .under-key.fill.on { color: #111; background: var(--accent); box-shadow: 0 0 14px rgba(255, 79, 46, 0.5); }
 
-/* the hot controls, or the eight knobs of TRACK, in the same place */
+/* the hot controls */
 .knob-row { grid-area: knobs; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .faders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .fader {
@@ -278,7 +280,11 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .fader span, .fader b { position: relative; }
 .fader b { font: 700 13px var(--mono); letter-spacing: 0; }
 /* encoders */
-.encoders { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; padding: 5px 6px 2px; background: var(--panel); border-radius: var(--r); border: 1px solid var(--line); }
+/* the names on the screen and the knobs under it share their eight columns: same width, same padding */
+.dials, .encoders { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.encoders { padding: 2px 13px; }
+.dials { flex: none; padding-top: 6px; border-top: 1px solid #222226; }
+.dial { min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; }
 .knob { display: flex; flex-direction: column; align-items: center; gap: 2px; outline: none; cursor: ns-resize; touch-action: none; padding: 2px 0; border-radius: 3px; }
 .knob:focus-visible { background: #1b1b1e; }
 .knob svg { width: 46px; height: 46px; overflow: visible; }
@@ -288,15 +294,12 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .knob-tick { stroke: #e8e8e8; stroke-width: 2; stroke-linecap: round; }
 .knob.locked .knob-arc { stroke: var(--accent); }
 .knob.active .knob-cap { fill: #34343a; }
-.knob-label { font-size: 9px; font-weight: 800; letter-spacing: 0.16em; color: var(--dim); height: 11px; }
-.knob.locked .knob-label { color: var(--accent); }
+.knob-label { height: 15px; font: 700 12px/15px var(--mono); letter-spacing: 0; color: var(--soft); }
+.dial.locked .knob-label { color: var(--accent); }
 .knob.step-mode .knob-track { stroke: color-mix(in srgb, var(--accent) 35%, #2b2b2f); stroke-dasharray: 2 4; }
-.knob.step-mode .knob-note { color: color-mix(in srgb, var(--accent) 60%, var(--faint)); }
-.knob.step-mode .knob-note::after { content: 'STEP'; }
-.knob.locked .knob-note { color: var(--accent); }
-.knob.locked .knob-note::after { content: 'LOCKED'; }
-.knob-value { font: 600 10px var(--mono); color: var(--text); height: 13px; letter-spacing: 0; }
-.knob-note { height: 10px; font-size: 8px; line-height: 10px; font-weight: 800; color: var(--faint); }
+.knob-value { height: 17px; font: 700 13px/17px var(--mono); letter-spacing: 0; color: var(--text); }
+.dial.locked .knob-value { color: var(--accent); }
+.dial.disabled { opacity: 0.35; }
 .knob.disabled { opacity: 0.25; cursor: default; }
 
 

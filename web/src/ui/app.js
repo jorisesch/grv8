@@ -30,7 +30,7 @@ import { songKey } from '../model/key.js';
 import { ROOTS, SCALES, floorNote, genDefaults, genOf, generate, lockPattern, rootOf, withKey } from '../model/gen.js';
 import { askText, pick, pickGrouped } from './dialog.js';
 import { NO_ROOM, addSongs, keepOpenSong, newSet, pickFromSongs } from './sets.js';
-import { MODES, Modes, PLAYS } from './modes.js';
+import { MODES, Modes, PLAYS, SONG_PAGES } from './modes.js';
 import { usesSamples } from '../engine/samples.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
@@ -71,6 +71,7 @@ export class App {
     this.seq = new Sequencer(store);
     this.page = 'trig';
     this.view = 'grid';
+    this.levelBank = 0; // LEVELS shows eight tracks at a time
     this.entry = 'grid'; // how steps are written: 'grid' or 'text'
     this.track = 0;
     this.stepPage = 0;
@@ -161,9 +162,9 @@ export class App {
 
   /** SET, SONG, PART or TRACK: what the screen shows, the keys play and SAVE keeps, and what goes round. */
   setMode(mode) {
-    if (mode === this.mode && this.page !== 'mst') return;
+    if (mode === this.mode && !SONG_PAGES.includes(this.page)) return;
     this.codeView.leave();
-    if (this.page === 'mst') this.page = this.pageBack; // the master is a page of SONG
+    if (SONG_PAGES.includes(this.page)) this.page = this.pageBack;
     this.mode = mode;
     storage.set(MODE_KEY, mode);
     this.modes.release();
@@ -194,12 +195,14 @@ export class App {
     this.renderPages();
   }
 
-  /** The sound of the whole song: a page of SONG, in place of its parts. */
-  toggleMaster() {
-    if (this.shown === 'song' && this.page === 'mst') { this.setMode('song'); return; }
+  /** LEVELS or MASTER: a page of the whole song, in SONG in place of its parts. Again closes it. */
+  toggleSongPage(pg) {
+    const open = this.shown === 'song' && this.page === pg;
     this.setMode('song');
+    if (open) return;
     this.pageBack = this.page;
-    this.page = 'mst';
+    this.page = pg;
+    this.levelBank = 0;
     this.renderPages();
     this.renderKnobs();
   }
@@ -213,7 +216,7 @@ export class App {
   /** Phone layout on or off, following the window size. */
   applyPhone() {
     document.documentElement.classList.toggle('phone', this.phone);
-    if (this.phone && this.page === 'mst') this.page = this.pageBack;
+    if (this.phone && SONG_PAGES.includes(this.page)) this.page = this.pageBack;
     this.modes.renderMode();
     this.showEntry();
   }
@@ -362,6 +365,7 @@ export class App {
     this.synthWrap = h('div.code-wrap', this.synthView.el);
     this.presetBtn = h('button.head-key', { on: { click: () => (this.curTrack().midi ? this.pickMidiOut() : this.pickPreset()) } });
     this.encoders = h('div.encoders', ...this.knobs.map((k) => k.el));
+    this.dials = h('div.dials', ...this.knobs.map((k) => k.dial)); // on the screen, each right above its knob
     this.display = h('div.display', this.screenWrap, this.codeWrap, this.synthWrap);
     this.pageList = h('div.page-list', { role: 'group', 'aria-label': 'Pages' }, ...PAGES.filter((pg) => !['mst', 'hot'].includes(pg)).map((pg) => this.pageBtns[pg]));
 
@@ -525,6 +529,18 @@ export class App {
     this.modes?.layout();
   }
 
+  /** The tracks the LEVELS page shows, one for every knob. */
+  levelTracks() {
+    const from = this.levelBank * 8;
+    return this.project.tracks.map((_, ti) => ti).slice(from, from + 8);
+  }
+
+  setLevelBank(bank) {
+    this.levelBank = bank;
+    this.renderPages();
+    this.renderKnobs();
+  }
+
   knobSpecs() {
     const t = this.curTrack();
     // the sound of a track on MIDI out is made on the synth
@@ -532,6 +548,9 @@ export class App {
     if (this.page === 'src') return MACHINES[t.machine].params.map((s) => ({ spec: s, scope: 'param' }));
     if (this.page === 'mix') return MIX_PARAMS.map((s) => ({ spec: s, scope: 'mix' }));
     if (this.page === 'fx') return FX_PARAMS.map((s) => ({ spec: s, scope: 'mix' }));
+    if (this.page === 'levels') {
+      return this.levelTracks().map((ti) => ({ spec: { ...MIX_PARAMS[0], label: this.project.tracks[ti].name }, scope: 'level', ti }));
+    }
     if (this.page === 'mst') return MASTER_PARAMS.map((s) => ({ spec: s, scope: 'master' }));
     if (this.page === 'hot') return HOT.map((k) => ({ spec: { key: k.key, label: k.label, min: 0, max: 1, def: k.rest }, scope: 'hot', hot: k }));
     if (this.page === 'gen') {
@@ -590,6 +609,8 @@ export class App {
         // while a knob move is being recorded, the knob shows the value going into the steps
         if (this.recShow?.key === spec.key && performance.now() < this.recShow.until) { v = this.recShow.value; locked = true; }
         if (spec.key === 'transpose') stepUnit = 1 / 48;
+      } else if (scope === 'level') {
+        v = this.project.tracks[item.ti].mix.amp;
       } else if (scope === 'master') {
         v = this.project.master[spec.key];
       } else if (scope === 'hot') {
@@ -1273,8 +1294,8 @@ export class App {
   }
 
   setPage(pg) {
-    if (pg === 'mst') { if (this.page !== 'mst') this.toggleMaster(); return; }
-    if (this.page === 'mst') this.setMode('track');
+    if (pg === 'mst') { if (this.page !== 'mst') this.toggleSongPage('mst'); return; }
+    if (SONG_PAGES.includes(this.page)) this.setMode('track');
     if (pg !== this.page) this.screen.noteView = null; // the STEPS page opens on the track's own notes
     this.codeView.leave();
     this.page = pg;
@@ -1340,6 +1361,7 @@ export class App {
     const ti = this.track;
     const group = `knob${i}:${scope}:${spec.key}:${ti}`;
     if (scope === 'hot') { this.setHot(spec.key, u); return; }
+    if (scope === 'level') { this.store.edit('sound', (p) => { p.tracks[item.ti].mix.amp = raw; }, `knob${i}:level:${item.ti}`); return; }
     if (scope === 'gen') { this.genInput(spec, raw, group); return; }
     if (scope === 'lfo') {
       const n = Math.round(raw);
@@ -1544,7 +1566,7 @@ export class App {
     this.ownStep(part, i);
     this.pinId = part.id;
     this.selSteps = new Set([i]);
-    if (this.page === 'mst' || this.page === 'hot') this.page = 'trig';
+    if (SONG_PAGES.includes(this.page) || this.page === 'hot') this.page = 'trig';
     this.renderPages();
     this.renderSteps();
     this.renderKnobs();
@@ -2169,7 +2191,7 @@ export class App {
       if (mode && !e.repeat) { this.setMode(mode); return; }
       const editing = this.shown === 'track';
       if (e.key === 'Tab' && (editing || this.shown === 'part')) { e.preventDefault(); this.setEntry(this.entry === 'grid' ? 'text' : 'grid'); return; }
-      if (e.key.toLowerCase() === 'y' && !this.phone) { this.toggleMaster(); return; }
+      if (e.key.toLowerCase() === 'y' && !this.phone) { this.toggleSongPage('mst'); return; }
       if (e.key === 'Escape') { this.clearSelection(); return; }
       if (e.key.toLowerCase() === 'f' && !e.repeat) { this.fillOn(); return; }
       if (e.key.toLowerCase() === 'g' && !e.repeat) { this.stutterOn('keyboard'); return; }

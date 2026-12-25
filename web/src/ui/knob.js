@@ -1,6 +1,7 @@
 // Endless-encoder style knob: drag up/down (shift for fine), wheel, arrow
 // keys, double-click to reset. Works in the 0..1 unit range; the caller maps
-// it to real values. A knob with steps (`stepUnit`) moves one step per bit of
+// it to real values. Its name and value (`dial`) are an element of their own, which
+// the screen shows right above the knob. A knob with steps (`stepUnit`) moves one step per bit of
 // travel, so a note or a scale is as easy to land on as a level.
 
 import { h } from './dom.js';
@@ -46,8 +47,8 @@ export class Knob {
     this.tick = svg.querySelector('.knob-tick');
     this.label = h('div.knob-label', '');
     this.value = h('div.knob-value', '');
-    this.note = h('div.knob-note');
-    this.el = h('div.knob', { tabindex: 0 }, this.label, svg, this.value, this.note);
+    this.dial = h('div.dial', this.label, this.value);
+    this.el = h('div.knob', { tabindex: 0 }, svg);
     this.bind();
   }
 
@@ -57,9 +58,12 @@ export class Knob {
     this.label.textContent = label ?? '';
     this.value.textContent = text ?? '';
     this.bipolar = bipolar;
-    this.el.classList.toggle('disabled', disabled);
-    this.el.classList.toggle('locked', locked);
-    this.el.classList.toggle('step-mode', stepMode);
+    this.el.setAttribute('aria-label', `${label ?? ''} ${text ?? ''}`);
+    for (const el of [this.el, this.dial]) {
+      el.classList.toggle('disabled', disabled);
+      el.classList.toggle('locked', locked);
+      el.classList.toggle('step-mode', stepMode);
+    }
     this.draw(unit ?? 0);
   }
 
