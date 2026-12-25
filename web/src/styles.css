@@ -475,9 +475,15 @@ html.phone .rail { flex-direction: row; }
 html.phone .mode { flex: 1 1 0; max-height: none; min-height: 50px; padding: 4px 6px 4px 14px; }
 html.phone .mode::before { left: 5px; }
 html.phone .mode span { font-size: 14px; }
-html.phone .mode b { font-size: 11px; }
+html.phone .mode b { font-size: 12px; }
 html.phone .scr { padding: 8px; }
-html.phone .choose { font-size: 15px; }
+/* the names are on the mode keys, and the lit one opens its list: only the kit is left in the head */
+html.phone .choose:not(.kit), html.phone .scr-head .grow, html.phone .device:not([data-mode=song]) .scr-head { display: none; }
+html.phone .choose.kit { flex: 1 1 100%; height: 52px; padding: 0 40px 0 14px; font-size: 18px; }
+html.phone .choose.kit small { font-size: 13px; }
+html.phone .choose.kit::after { right: 16px; top: 23px; }
+html.phone .mode.on::after { content: ''; position: absolute; right: 10px; top: 50%; margin-top: -2px; border: 5px solid transparent; border-top-color: var(--text); border-bottom: 0; }
+html.phone .mode.on b { max-width: calc(100% - 16px); }
 html.phone .scr-body { gap: 8px; }
 html.phone .row-num { width: 2ch; margin-left: 5px; }
 html.phone .row-main { gap: 7px; padding-right: 6px; font-size: 13px; }
@@ -488,7 +494,6 @@ html.phone .row-state { margin-left: auto; }
 html.phone .tlabels { width: 78px; }
 html.phone .scr-status { white-space: normal; font-size: 11px; line-height: 14px; min-height: 28px; }
 html.phone .mode small { display: none; }
-html.phone .choose.kit { flex-shrink: 1; }
 html.phone .faders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 html.phone .fader { height: 46px; }
 html.phone .under { gap: 6px; }
@@ -507,8 +512,7 @@ html.phone .power-song + .power-sub::after { content: 'TAP TO PLAY'; }
   html.phone .panel { grid-template: 'rail rail' auto 'screen knobs' minmax(0, 1fr) 'screen sections' auto 'screen under' auto / minmax(0, 1fr) minmax(0, 1fr); }
   html.phone .faders { flex: 1; }
   html.phone .fader { height: auto; min-height: 46px; }
-  html.phone .mode { min-height: 40px; }
-  html.phone .mode b { display: none; }
+  html.phone .mode { min-height: 40px; flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; }
 }
 
 /* ------------------------------------------------------------- code views */

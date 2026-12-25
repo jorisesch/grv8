@@ -193,7 +193,7 @@ them, and lists them under the code with **USE ON T#**.
 
 ## On a phone
 
-On a phone-sized screen (up to 600 px wide, or a phone held sideways) GRV-8 is for playing only: SET, SONG and PART, FILL, the four faders, stop, play and tempo, and a mute per track. There is no TRACK, and no editing or saving. Tablets and desktops keep the full layout.
+On a phone-sized screen (up to 600 px wide, or a phone held sideways) GRV-8 is for playing only: SET, SONG and PART, FILL, the four faders, stop, play and tempo, and a mute per track. The names of the set, the song and the part are on the mode keys; tapping the lit one opens its list. There is no TRACK, and no editing or saving. Tablets and desktops keep the full layout.
 
 ## Generative tracks
 
