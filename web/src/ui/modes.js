@@ -565,7 +565,7 @@ export class Modes {
       el.classList.toggle('current', cur);
       el.classList.toggle('queued', up && seq.playing && (!!mix || seq.mixSoon || app.cue === s.k));
       el.querySelector('.row-state').textContent = up && mix ? `MIXING IN ${Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1)}/${mix.plan.bars}`
-        : cur ? (seq.playing ? 'PLAYING' : 'OPEN') : up ? (seq.mixSoon ? 'NEXT, WHEN THE PART ENDS' : 'NEXT') : '';
+        : cur ? (seq.playing ? 'PLAYING' : 'OPEN') : up ? (seq.playing && seq.comesNow ? 'NEXT, WHEN THE PART ENDS' : 'NEXT') : '';
     });
     app.follow(this.setList, at?.set.id, at?.i);
   }

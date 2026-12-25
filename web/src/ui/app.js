@@ -174,6 +174,7 @@ export class App {
     if (mode === this.mode && !SONG_PAGES.includes(this.page)) return;
     this.codeView.leave();
     if (SONG_PAGES.includes(this.page)) this.page = this.pageBack;
+    const was = this.mode;
     const steps = (m) => m === 'part' || m === 'track'; // between these two the part on the screen stays, also when it is still to come
     if (!steps(mode) || !steps(this.mode)) this.ahead = null;
     this.mode = mode;
@@ -181,7 +182,9 @@ export class App {
     storage.set(MODE_KEY, mode);
     this.modes.release();
     this.clearSelection();
+    const held = steps(was) && !steps(mode);
     this.syncPlayMode();
+    if (held && this.cue) this.seq.mixNext(); // the song that waited while the part was edited
     // a part added while the song plays is the one to write now, not the one playing
     const { fresh } = this;
     this.fresh = null;
