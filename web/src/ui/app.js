@@ -18,7 +18,7 @@ import {
   MAX_TRACKS, MIN_TRACKS, PART_COLORS, addTrack, clonePart, cloneStep, copyTrack, emptyProject, endTrack, fillParts, makePart, reachStep, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
 import {
-  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, resetSet, resetSong, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, moreToSave,
+  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, moreToSave,
 } from '../model/sets.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
@@ -2067,7 +2067,6 @@ export class App {
         item('NEW SET', 'empty, any songs in your order', () => this.newSet()),
         item('COPY SET', `your own set with the songs of ${set.name}`, () => this.copySet(set)),
         ...(set.own ? [item('RENAME SET', '', () => this.renameSet(set)), item('DELETE SET', 'the songs stay', () => this.deleteSet(set))] : []),
-        ...(!set.own && (set.edited || set.unsaved) ? [item('REMOVE MY CHANGES', `${set.name} as it came with GRV-8`, () => this.cleanSet(set))] : []),
       ],
       song: () => [
         item('NEW SONG', 'start empty', () => this.newSong()),
@@ -2077,7 +2076,6 @@ export class App {
           this.modes.render();
         }),
         item('RENAME SONG', '', () => this.askSongName()),
-        ...(songOf(project)?.changed ? [item('REMOVE MY CHANGES', `${project.name} as it came with GRV-8`, () => this.originalSong())] : []),
         item('SAVE TO A FILE', '', () => this.exportFile()),
         item('OPEN A FILE', '', () => this.fileInput.click()),
       ],
@@ -2132,21 +2130,6 @@ export class App {
     if (!name || name === this.project.name) return;
     if (songOf({ name })) { this.say('ANOTHER SONG HAS THAT NAME', true); return; }
     this.renameSong(name);
-  }
-
-  /** A built-in set with the songs and the order it came with. */
-  async cleanSet(set) {
-    if (!await pick(`REMOVE YOUR CHANGES TO ${set.name}?`, [{ label: 'REMOVE MY CHANGES', detail: `${set.name} is again as it came with GRV-8`, value: true }])) return;
-    resetSet(set.id);
-    this.setUndo = [];
-    this.modes.render();
-    this.say(`${set.name} IS AS IT CAME WITH GRV-8`);
-  }
-
-  async originalSong() {
-    const song = songOf(this.project);
-    if (!await pick(`REMOVE YOUR CHANGES TO ${song.name}?`, [{ label: 'REMOVE MY CHANGES', detail: `${song.name} is again as it came with GRV-8`, value: true }])) return;
-    if (resetSong(song.id)) this.loadSong(song.id, this.place);
   }
 
   // ------------------------------------------------------------------ files

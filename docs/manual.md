@@ -20,7 +20,7 @@ The panel only shows what a hardware panel could: a section key has one backligh
 
 ## Sets and songs
 
-The built-in sets are one table, `SETS` in [`web/src/model/songs.js`](../web/src/model/songs.js). Your own sets, changes to built-in sets and your songs are in localStorage (`grv8.sets.v1`, `grv8.songs.v1`), handled by [`web/src/model/sets.js`](../web/src/model/sets.js). A changed built-in set or song keeps its original: MORE > BACK TO THE ORIGINAL.
+The built-in sets are one table, `SETS` in [`web/src/model/songs.js`](../web/src/model/songs.js). Your own sets, changes to built-in sets and your songs are in localStorage (`grv8.sets.v1`, `grv8.songs.v1`), handled by [`web/src/model/sets.js`](../web/src/model/sets.js). Once you save a built-in set or song, it opens as you saved it; the app has no way back to how it came. SONG > MORE > SAVE AS A NEW SONG and SET > MORE > COPY SET keep both.
 
 * **A new song**: + NEW SONG at the top of the song list (tap the song's name in SONG), or SONG > MORE > NEW SONG. In SET, + ADD SONG > + NEW SONG asks for a name and puts it in the set at once. EMPTY has the eight starter sounds at 120 BPM; KEEP THESE SOUNDS keeps the open song's tracks, tempo and master (`emptyProject` in [`web/src/model/project.js`](../web/src/model/project.js)). The first SAVE asks for a name. A new song that was never saved is kept when another one opens (`keepDraft`); other unsaved changes go when the next song comes in.
 * **SAVE in PART and TRACK** writes only that part and the sounds, and says so when more of the song changed (`savePartOf`, `moreToSave`).
