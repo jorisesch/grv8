@@ -8,7 +8,7 @@ globalThis.Worker ??= class { terminate() {} };
 
 const build = (id) => SONGS.find((s) => s.id === id).build();
 
-test('DJ order runs every regular song once, album by album, and wraps round', () => {
+test('DJ order runs every regular song once, set by set, and wraps round', () => {
   const order = djOrder();
   assert.deepEqual(new Set(order), new Set(SONGS.filter(s => !s.channel).map(s => s.id)));
   assert.equal(new Set(order).size, order.length);
@@ -16,7 +16,7 @@ test('DJ order runs every regular song once, album by album, and wraps round', (
   assert.equal(nextSongId('not-a-song'), order[0]);
 });
 
-test('DJ advances through albums without getting trapped in a channel', () => {
+test('DJ advances through the sets; UMBRA and INFINITY keep playing themselves', () => {
   assert.equal(nextDjSong(build('first-light')).id, 'skyline');
   assert.equal(nextDjSong(build('afterglow')).id, 'wire');
   assert.equal(nextDjSong(build(djOrder().at(-1))).id, 'first-light');

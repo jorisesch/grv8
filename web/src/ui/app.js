@@ -17,7 +17,7 @@ import { noteName } from '../model/notation.js';
 import {
   MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, TRACK_LENGTHS, addTrack, captureScene, clonePart, cloneStep, copyTrack, emptyProject, fillParts, lengthAt, lengthStop, makePart, recallScene, removeTrack, restoreTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
-import { SONGS, songAlbums } from '../model/songs.js';
+import { SONGS, setOfSong, songSets } from '../model/songs.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
 import { infinityLabel } from '../model/songs-infinity.js';
@@ -84,7 +84,7 @@ export class App {
     this.renderMachine();
     this.bindSequencer();
     this.listening = bindListening(this.seq, () => this.stop());
-    // DJ follows album order or continues the selected channel.
+    // DJ follows the sets in order, or keeps an infinite song going.
     this.bindDj();
     this.seq.setPlayMode('dj', 0);
     this.bindKeys();
@@ -279,7 +279,7 @@ export class App {
       h('button.small', { on: { click: () => this.store.redo() }, title: 'Redo (ctrl+shift+z)' }, 'REDO'),
       h('button.small', { on: { click: () => this.exportFile() }, title: 'Save the project as a JSON file' }, 'SAVE'),
       h('button.small', { on: { click: () => fileInput.click() }, title: 'Load a project JSON file' }, 'LOAD'),
-      h('button.small', { on: { click: () => this.pickSong() }, title: 'Load one of the built-in songs' }, 'SONGS'),
+      h('button.small', { on: { click: () => this.pickSong() }, title: 'Pick a set and a song from it' }, 'SETS'),
       (this.kitBtn = h('button.small', { on: { click: () => this.pickKit() }, title: 'Swap every sound for a kit; the patterns stay. ORIGINAL brings the song\'s own sounds back.' }, 'KITS')),
       // The manual opens in a new tab. The iPad/Mac app has no tabs, so there it opens in place (it links back), and it must
       // name index.html: Capacitor serves the app's own index.html for any path without a file extension, such as manual/.
@@ -359,13 +359,13 @@ export class App {
     this.songList = h('div.song-list');
     this.playModes = h('div.play-modes', { role: 'group', 'aria-label': 'Play mode' },
       ...Object.entries({
-        dj: 'Mix songs in album order or continue the selected channel (J)',
+        dj: 'Mix the songs of the set one into the next, then the next set; UMBRA and INFINITY play forever (J)',
         song: 'Repeat the song arrangement',
         part: 'Repeat the selected part',
       }).map(([mode, title]) => h('button.small.toggle', {
         title, dataset: { mode }, on: { click: () => this.seq.setPlayMode(mode) },
       }, mode.toUpperCase())));
-    this.djLine = h('div.dj-line', { hidden: true });
+    this.djLine = h('div.dj-line');
     const side = h('aside.side',
       h('div.panel-title.edit-head.parts-head', 'PARTS', h('div.title-actions',
         action('NEW', 'New empty part', () => this.newPart()),
@@ -858,18 +858,19 @@ export class App {
     };
   }
 
-  /** The DJ line under SONG: the next song, or how far the mix is. */
+  /** The line under the play modes: the set and song you are in and what comes next, or how far the mix is. */
   renderDj() {
-    this.djLine.hidden = this.seq.playMode !== 'dj';
-    if (this.djLine.hidden) return;
     const mix = this.seq.mix;
     if (mix) {
       const bar = Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1);
       this.djLine.textContent = `MIXING INTO ${mix.b.infinity ? infinityLabel(mix.b.infinity) : mix.b.name} · BAR ${bar}/${mix.plan.bars}`;
       this.djLine.classList.add('mixing');
     } else {
-      const next = nextDjSong(this.project);
-      this.djLine.textContent = next ? `NEXT ${next.name}` : 'LOOPING THIS SONG';
+      const p = this.project;
+      const set = setOfSong(p)?.name;
+      const next = this.seq.playMode === 'dj' && nextDjSong(p);
+      // UMBRA and INFINITY are sets of one song with the same name: say it once
+      this.djLine.textContent = `${set && set !== p.name ? `${set} › ` : ''}${p.name}${next ? ` · NEXT ${next.name}` : this.seq.playMode === 'dj' ? ' · LOOPS' : ''}`;
       this.djLine.classList.remove('mixing');
     }
   }
@@ -1893,15 +1894,15 @@ export class App {
   }
 
   async pickSong() {
-    const albums = songAlbums();
-    // the dialog comes back as it was left; the first time, the album of the loaded song is open
-    if (!this.albumsOpen) {
-      const cur = albums.find((a) => a.songs.some((x) => x.name === this.project.name));
-      this.albumsOpen = new Set(cur ? [cur.name] : []);
+    const sets = songSets();
+    // the dialog comes back as it was left; the first time, the set of the loaded song is open
+    if (!this.setsOpen) {
+      const cur = setOfSong(this.project);
+      this.setsOpen = new Set(cur ? [cur.name] : []);
     }
-    const id = await pickGrouped(`LOAD A SONG  ·  ${SONGS.length} SONGS IN ${albums.length} ALBUMS`, albums.map((a) => ({
-      label: a.name, detail: a.about, items: a.songs.map((x) => ({ label: x.name, detail: x.style, value: x.id })),
-    })), this.albumsOpen);
+    const id = await pickGrouped(`PICK A SONG  ·  ${SONGS.length} SONGS IN ${sets.length} SETS`, sets.map((a) => ({
+      label: a.name, detail: a.about, count: a.songs.every((x) => x.channel) ? '∞' : undefined, items: a.songs.map((x) => ({ label: x.name, detail: x.style, value: x.id })),
+    })), this.setsOpen);
     if (id) this.loadSong(id);
   }
 
@@ -1935,13 +1936,15 @@ export class App {
     this.seq.stop();
     this.store.replace(song.build());
     this.seq.partId = this.project.parts[0].id;
-    // A picked song starts in song mode, so PLAY runs the whole arrangement.
-    this.seq.setPlayMode(this.seq.playMode === 'dj' ? 'dj' : 'song', 0);
+    // A picked song starts in song mode, so PLAY runs the whole arrangement. UMBRA and INFINITY
+    // need DJ mode to play forever.
+    this.seq.setPlayMode(song.channel || this.seq.playMode === 'dj' ? 'dj' : 'song', 0);
     this.track = 0;
     this.seq.fillIndex = 0;
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say(`LOADED ${song.name} IN SONG MODE: PLAY RUNS THE WHOLE SONG (SONG BUTTON LOOPS ONE PART)`, false, 4000);
+    this.say(song.channel ? `LOADED ${song.name}: IT PLAYS FOREVER, EACH EPISODE MIXES INTO THE NEXT`
+      : `LOADED ${song.name}: PLAY RUNS THE WHOLE SONG (PART LOOPS ONE PART)`, false, 4000);
     if (wasPlaying) this.play();
   }
 

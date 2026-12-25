@@ -1,4 +1,4 @@
-// DJ mode: the built-in songs play one after another, forever, in album order. Each song mixes
+// DJ mode: the built-in songs play one after another, forever, set by set. Each song mixes
 // into the next while its last part runs, the way a DJ would blend two records:
 //
 //   bars 1-4   A plays; B's hats, claps and percussion fade in on B's pattern
@@ -13,7 +13,7 @@
 
 import { MACHINES } from './machines.js';
 import { infinityContinues, infinityNext } from './songs-infinity.js';
-import { SONGS, songAlbums } from './songs.js';
+import { SONGS, songSets } from './songs.js';
 
 export const MIX_BARS = 16;
 export const CUT_BARS = 4;
@@ -21,9 +21,9 @@ export const SWAP_BAR = 8;
 /** Tempos further apart than this cut instead of gliding. */
 export const MAX_GLIDE = 20;
 
-/** Built-in song ids in the order DJ mode plays them: album by album, as the SONGS list shows. */
+/** Built-in song ids in the order DJ mode plays them: set by set, as the SONGS list shows. */
 export function djOrder() {
-  return songAlbums().flatMap((a) => a.songs.filter(s => !s.channel).map((s) => s.id));
+  return songSets().flatMap((a) => a.songs.filter(s => !s.channel).map((s) => s.id));
 }
 
 /** The song after `id` in DJ order (the first one when id is unknown), wrapping round. */

@@ -32,7 +32,7 @@ else installed and works offline.
 
 Every sound in GRV-8 is synthesized: the drum and synth machines in `synthdefs/groovebox.scd`
 and the 15 sampler sounds in `synthdefs/samples.scd`. No samples are taken from records. The
-built-in songs are original compositions; where a song or album is written in the style of
+built-in songs are original compositions; where a song or set is written in the style of
 an act, that act is named by an alias and nothing is copied from its records.
 
 ## Licence

@@ -49,7 +49,8 @@ export function pick(title, items) {
 }
 
 /**
- * A list in groups that fold open and shut. groups: [{ label, detail, items: [{ label, detail, value }] }].
+ * A list in groups that fold open and shut. groups: [{ label, detail, count, items: [{ label, detail, value }] }];
+ * `count` replaces the number of items shown on the right.
  * `open` is a Set of group labels shown open; it is changed in place, so the caller can keep it
  * and the dialog comes back the way it was left. An entry without items is picked itself:
  * { label, detail, value }. Resolves to the picked value or null.
@@ -66,7 +67,7 @@ export function pickGrouped(title, groups, openSet = new Set()) {
       }
       const items = h('div.dialog-group-items', ...g.items.map((it) => h('button.dialog-item', { on: { click: () => done(it.value) } },
         h('span.dialog-item-label', it.label), h('span.dialog-item-detail', it.detail ?? ''))));
-      const head = h('button.dialog-group', h('span.dialog-group-label', g.label), h('span.dialog-item-detail', g.detail ?? ''), h('span.dialog-group-count', String(g.items.length)));
+      const head = h('button.dialog-group', h('span.dialog-group-label', g.label), h('span.dialog-item-detail', g.detail ?? ''), h('span.dialog-group-count', String(g.count ?? g.items.length)));
       const show = () => { const on = openSet.has(g.label); items.hidden = !on; head.classList.toggle('open', on); };
       head.addEventListener('click', () => {
         openSet.has(g.label) ? openSet.delete(g.label) : openSet.add(g.label);

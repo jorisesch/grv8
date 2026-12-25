@@ -51,21 +51,21 @@ for (const song of SONGS) {
   });
 }
 
-test('every song is in exactly one album', async () => {
-  const { ALBUMS, SONGS, songAlbums } = await import('../src/model/songs.js');
-  const listed = ALBUMS.flatMap((a) => a.songs);
-  assert.equal(new Set(listed).size, listed.length, 'no song is in two albums');
+test('every song is in exactly one set', async () => {
+  const { SETS, SONGS, songSets } = await import('../src/model/songs.js');
+  const listed = SETS.flatMap((a) => a.songs);
+  assert.equal(new Set(listed).size, listed.length, 'no song is in two sets');
   assert.deepEqual([...listed].sort(), SONGS.map((x) => x.id).sort());
-  const albums = songAlbums();
-  assert.equal(albums.length, ALBUMS.length);
-  assert.equal(albums.reduce((n, a) => n + a.songs.length, 0), SONGS.length);
+  const sets = songSets();
+  assert.equal(sets.length, SETS.length);
+  assert.equal(sets.reduce((n, a) => n + a.songs.length, 0), SONGS.length);
 });
 
-test('Umbra album tracks are editable standalone projects alongside the endless channel', async () => {
-  const { songAlbums } = await import('../src/model/songs.js');
-  const album = songAlbums().find(a => a.name === 'UMBRA');
-  assert.equal(album.songs.length, 5);
-  for (const song of album.songs) {
+test('Penumbra set songs are editable standalone projects apart from the endless one', async () => {
+  const { songSets } = await import('../src/model/songs.js');
+  const set = songSets().find(a => a.name === 'PENUMBRA');
+  assert.equal(set.songs.length, 5);
+  for (const song of set.songs) {
     const p = song.build();
     assert.equal(p.name, song.name);
     assert.ok(!p.infinity);
@@ -77,11 +77,27 @@ test('Umbra album tracks are editable standalone projects alongside the endless 
   assert.ok(songFromSearch('?song=umbra').build().infinity);
 });
 
-test('Event Horizon and Blindfold open from their album and song links', async () => {
-  const { songAlbums } = await import('../src/model/songs.js');
-  for (const [album, id, title] of [['TRANCE', 'event-horizon', 'EVENT HORIZON'], ['MASKED BALL', 'blindfold', 'BLINDFOLD']]) {
+test('Event Horizon and Blindfold open from their set and song links', async () => {
+  const { songSets } = await import('../src/model/songs.js');
+  for (const [set, id, title] of [['TRANCE', 'event-horizon', 'EVENT HORIZON'], ['MASKED BALL', 'blindfold', 'BLINDFOLD']]) {
     const song = songFromSearch('?song=' + id);
-    assert.ok(songAlbums().find(a => a.name === album).songs.includes(song));
+    assert.ok(songSets().find(a => a.name === set).songs.includes(song));
     assert.equal(song.build().name, title);
   }
+});
+
+test('UMBRA and INFINITY are sets of one song that plays forever', async () => {
+  const { setOfSong, songSets } = await import('../src/model/songs.js');
+  const { nextDjSong } = await import('../src/model/dj.js');
+  for (const name of ['UMBRA', 'INFINITY']) {
+    const set = songSets().find((s) => s.name === name);
+    assert.deepEqual(set.songs.map((s) => s.name), [name]);
+    let p = set.songs[0].build();
+    for (let i = 1; i <= 3; i++) {
+      p = nextDjSong(p).build();
+      assert.equal(p.infinity.episode, i);
+      assert.equal(setOfSong(p).name, name);
+    }
+  }
+  assert.equal(setOfSong({ name: 'MY SESSION' }), null);
 });

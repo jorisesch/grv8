@@ -5,9 +5,9 @@ The illustrated manual for players is at [www.esch.nyc/grv8/manual](https://www.
 
 ## Songs
 
-The SONGS dialog groups the songs into albums that fold open and shut (by style or mood). The grouping is one table, `ALBUMS` in `web/src/model/songs.js`.
+A **set** is a collection of songs, by style or mood. The SETS dialog lists the sets, which fold open and shut. The grouping is one table, `SETS` in `web/src/model/songs.js`.
 
-**SONGS** in the top bar loads a built-in song (undo brings yours back) and switches SONG mode on, so PLAY runs the whole arrangement; press SONG to loop one part instead. They live in
+**SETS** in the top bar loads a built-in song (undo brings yours back). PLAY runs the whole arrangement; press PART to loop one part instead. UMBRA and INFINITY are sets of one song that plays forever, so picking one also switches DJ on. They live in
 [`web/src/model/songs.js`](../web/src/model/songs.js), [`songs-more.js`](../web/src/model/songs-more.js), [`songs-edm.js`](../web/src/model/songs-edm.js) and [`songs-prog.js`](../web/src/model/songs-prog.js) as plain notation, and are a good place to copy ideas from:
 
 **NEW** in the top bar starts a clean song: one empty 16-step part, no chain, fills or scenes. **EMPTY** uses the eight starter sounds at 120 BPM; **KEEP THESE SOUNDS** keeps the open song's tracks, tempo and master and clears every note. Undo brings the old song back. (`emptyProject` in [`web/src/model/project.js`](../web/src/model/project.js).)
@@ -48,7 +48,7 @@ Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move t
 * **REC** records knob moves: while the song plays, turn a SRC, MIX or FX knob and the value is written into every trig of that track as it passes. TOOLS → CLEAR LOCKS removes them again.
 * **TOOLS** (next to the parts) works on the selected track in the current part: euclidean rhythm, random pattern, shift left / right, reverse, thin out, clear, and double the part length. All of it can be undone.
 * **Parts**: click a part to play it next (it switches at the end of the current one). **FILL** swaps in the fill part's steps while held, in time with the bar; a tap plays the fill to the end of the bar. **SONG** plays the chain; click a chip's ×N to change its repeats.
-* **DJ** (next to SONG, or key **J**) mixes generated episodes within the selected channel. Ordinary songs loop their arrangement. Turn DJ off to repeat the same episode. Turn SONG off to loop a single part. Only selecting another song or channel changes what plays.
+* **DJ** (next to SONG, or key **J**) plays the songs of a set in order, each mixed into the next, then carries on with the next set. UMBRA and INFINITY mix one episode of themselves into the next, forever. Choose SONG to repeat the current song or episode, or PART to loop a part. The line under the play modes shows the set, the song and what comes next.
 * **INFINITY** and **UMBRA** generate fresh episodes with gradual tempo changes and related keys. INFINITY explores several styles. UMBRA opens with granular pads and rotates through three PENUMBRA kits over synthesized 909 drums.
 * After an hour of playback without user input, GRV-8 asks “Are you still there?” Playback continues while the question is open. Yes resets the hour and No stops playback.
 * **Fills**: FILL PART ± marks the current part as a fill; a song can have several, and the button next to it picks which one FILL plays. Press **F** on a track to light it: with F lit on some tracks, FILL changes only those tracks and the rest carry on. With no F lit, FILL changes every track. Hold that button for a new drum fill, led by the kick: it is added to the song as one more fill part (FILL 4, FILL 5, ...) and nothing is replaced. Every built-in song keeps the fill and the build it was written with, and adds two drum fills (FILL 2, FILL 3) and a second build (BUILD 2, played the second time the chain builds); which moves a song gets is in [`web/src/model/song-moves.js`](../web/src/model/song-moves.js).

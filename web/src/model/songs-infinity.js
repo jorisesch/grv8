@@ -1,4 +1,4 @@
-// INFINITY: the last album, two channels of generated music. Each time it comes round it is written
+// INFINITY and UMBRA: two sets of one generated song each, which plays forever. Each time it comes round it is written
 // afresh from a seed (a house, techno, acid, EBM or melodic track, now and then on the 808, with a
 // lead voice, hook, key and form of its own), its hats, percussion, bass and lead evolve while
 // they play (G), and DJ mode mixes it into the next one. The
