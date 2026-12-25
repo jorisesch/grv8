@@ -152,7 +152,7 @@ export class Modes {
     this.saves = h('b'); // what SAVE keeps
     this.save = h('button.deck-key', { title: 'Keep what you changed on this device', on: { click: () => app.save() } }, h('span', 'SAVE'), this.saves);
     this.undo = h('button.deck-key', { title: 'Take back the last change (Ctrl/Cmd+Z)', on: { click: () => app.undo() } }, h('span', 'UNDO'));
-    this.deck = h('div.deck', { role: 'group', 'aria-label': 'Save, undo, stop and play' }, this.save, this.undo);
+    this.deck = h('div.deck', { role: 'group', 'aria-label': 'Play, stop, save and undo' }, this.save, this.undo);
     this.under = h('div.under'); // on a phone, everything to press while playing
 
     // the hot controls on the whole mix
@@ -185,7 +185,7 @@ export class Modes {
     const { app } = this;
     if (app.phone) this.under.append(app.stopBtn, app.playBtn, app.bpmEl, app.stutterBtn, app.fillBtn);
     else {
-      this.deck.append(app.stopBtn, app.playBtn);
+      this.deck.prepend(app.playBtn, app.stopBtn);
       this.keyRow.append(app.stutterBtn, app.fillBtn);
       this.el.append(app.bpmEl);
     }

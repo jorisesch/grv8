@@ -14,7 +14,7 @@ A set holds songs, a song holds parts, a part holds tracks. **SET**, **SONG**, *
 | PART | its tracks, sixteen steps wide | the part | open a track | the part, with the sound of its tracks |
 | TRACK | one track, sixteen steps large | the part | the steps | the part the track sits in |
 
-Always there: SAVE, UNDO, stop, play and the tempo at the right; eight knobs under the screen, each right below its name and value; STEPS, SOUND, MIX, FX, LFO and GEN, which pick what the knobs turn (from any mode they open that page of the open track); STUTTER, FILL and the faders FILTER, ECHO, WASH and RISE; the section keys 1-16 to 49-64.
+Always there: play, stop, SAVE, UNDO and the tempo at the right; eight knobs under the screen, each right below its name and value; STEPS, SOUND, MIX, FX, LFO and GEN, which pick what the knobs turn (from any mode they open that page of the open track); STUTTER, FILL and the faders FILTER, ECHO, WASH and RISE; the section keys 1-16 to 49-64.
 
 The panel only shows what a hardware panel could: a section key has one backlight (pale = shown, dark red = in use, off = past the end, pulsing on the beat = playing). The names on the sixteen keys are for the browser only.
 
