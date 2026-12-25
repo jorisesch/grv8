@@ -86,8 +86,9 @@ export class Sequencer extends EventTarget {
     this.rec = null;       // { track, values, until }: knob moves being recorded
     this.genHomes = new GenHomes(); // what tracks with GEN on drift around
     this.tied = [];        // per track: { note, until } of the last note, for slides
-    // DJ mode (see model/dj.js): { next() -> project, picked() -> bool, started(plan), handover(project, plan) }.
-    // Without a pick only the 'dj' play mode goes on to the next song; a picked one comes in every play mode.
+    // DJ mode (see model/dj.js): { next() -> project, picked() -> bool, waits() -> bool, started(plan), handover(project, plan) }.
+    // Without a pick only the 'dj' play mode goes on to the next song. A picked one also comes in while
+    // a song goes round, but never into a part that is held to be edited (waits).
     this.dj = null;
     this.mixSoon = false;  // NEXT SONG was asked for: the mix starts when this part ends
     this.mix = null;       // while a song mixes into the next: { plan, b, step, tied }
@@ -159,11 +160,14 @@ export class Sequencer extends EventTarget {
     this.emit('queue', { partId: null });
   }
 
-  /** Is a next song asked for by hand? It wins over going round, whatever goes round. */
+  /** Is a part held, so that the next song waits? */
+  get waits() { return !!this.dj?.waits?.(); }
+
+  /** Is a next song asked for by hand? */
   get picked() { return !!this.dj?.picked?.(); }
 
-  /** The next song mixes in when this part ends: it was asked for, or it was picked and the part would go round for ever. */
-  get comesNow() { return this.mixSoon || (this.picked && !this.songMode); }
+  /** The next song mixes in when this part ends: it was asked for, or it was picked in a song without an order. */
+  get comesNow() { return !this.waits && (this.mixSoon || (this.picked && !this.songMode)); }
 
   /** How many more parts play before a picked song mixes in at the end of the form. */
   get partsLeft() { return this.songMode ? Math.max(0, this.project.song.length - 1 - this.songIndex) : 0; }
@@ -271,7 +275,7 @@ export class Sequencer extends EventTarget {
   advance() {
     this.stepIndex = 0;
     const asked = this.comesNow && !this.queued && !this.mix;
-    this.mixSoon = false;
+    if (!this.waits) this.mixSoon = false;
     if (asked) this.startMix(this.partId);
     const gone = this.slotGone;
     const prevIdx = gone ? this.songIndex - 1 : this.songIndex;

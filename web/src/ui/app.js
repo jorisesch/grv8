@@ -177,6 +177,7 @@ export class App {
     const steps = (m) => m === 'part' || m === 'track'; // between these two the part on the screen stays, also when it is still to come
     if (!steps(mode) || !steps(this.mode)) this.ahead = null;
     this.mode = mode;
+    if (this.message && !this.message.error) this.message = null; // what was said about a press in the last mode
     storage.set(MODE_KEY, mode);
     this.modes.release();
     this.clearSelection();
@@ -858,7 +859,7 @@ export class App {
       this.seq.mixNext(false);
       this.say(`${song.name} IS PLAYING`);
     } else if (this.nextUp()?.place?.k === k) {
-      this.cue = k; // asked for by hand, so it comes also when another mode is opened
+      this.cue = k; // asked for by hand, so SONG lets it in too
       this.seq.mixNext();
       this.say(`${song.name} MIXES IN WHEN THIS PART ENDS`, false, 2600);
     } else {
@@ -978,6 +979,7 @@ export class App {
   bindDj() {
     this.seq.dj = {
       picked: () => !!this.cue,
+      waits: () => this.mode === 'part' || this.mode === 'track', // the part goes round for as long as it is edited
       next: () => {
         this.djNext = this.nextUp();
         const b = this.djNext?.build();
