@@ -63,10 +63,10 @@ a.small { display: inline-flex; align-items: center; text-decoration: none; }
   background: linear-gradient(180deg, var(--body-hi), var(--body) 80px);
 }
 .panel {
-  height: 100%; min-height: 600px; display: grid; gap: 10px 12px;
-  grid-template: 'rail screen' minmax(0, 1fr) 'side under' auto 'knobs knobs' auto 'sections sections' auto 'keys keys' auto / 150px minmax(0, 1fr);
+  --rail: 132px; height: 100%; min-height: 600px; display: grid; gap: 10px 12px;
+  grid-template: 'rail screen deck' minmax(0, 1fr) 'side screen tempo' 62px 'knobs knobs knobs' auto 'sections sections sections' auto 'keys keys keys' auto / var(--rail) minmax(0, 1fr) var(--rail);
 }
-.mode, .under-key, .head-key, .choose, .row-main, .row-rep, .pad {
+.mode, .deck-key, .under-key, .head-key, .choose, .row-main, .row-rep, .pad {
   border: 1px solid #0008; border-radius: 3px; background: linear-gradient(180deg, var(--key-hi), var(--key)); box-shadow: 0 2px 0 #0009;
   font-weight: 800; letter-spacing: 0.05em; color: var(--text); min-width: 0;
 }
@@ -74,10 +74,17 @@ a.small { display: inline-flex; align-items: center; text-decoration: none; }
 .panel b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* the modes */
-.rail { grid-area: rail; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.mode { position: relative; flex: 0 1 92px; min-height: 52px; padding: 6px 10px 6px 18px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; text-align: left; }
+.rail, .deck { grid-area: rail; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.mode, .deck-key, .deck .transport { position: relative; flex: 1 1 0; max-height: 128px; min-height: 52px; padding: 6px 10px 6px 18px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; text-align: left; }
+.deck { grid-area: deck; }
+.deck .transport { width: auto; height: auto; }
+html:not(.phone) .under { display: none; }
+.panel > .bpm { grid-area: tempo; height: auto; margin: 0; justify-content: center; }
 .mode::before { content: ''; position: absolute; left: 7px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: #3a3a3e; }
 .mode span { font-size: 18px; letter-spacing: 0.1em; }
+.deck-key, .deck .transport { padding: 6px; align-items: center; text-align: center; }
+.deck-key span { font-size: 18px; letter-spacing: 0.1em; }
+.deck-key b { font: 600 12px var(--mono); letter-spacing: 0; color: var(--soft); }
 .mode b { max-width: 100%; font: 600 12px var(--mono); letter-spacing: 0; color: var(--soft); }
 .mode small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 10px var(--mono); letter-spacing: 0; }
 .mode.on { background: #2a1b17; border-color: var(--accent); }
@@ -210,7 +217,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .screen-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: top; touch-action: none; }
 
 /* what the eight knobs under them turn: six keys, the open one lit */
-.page-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.page-list { display: contents; }
 .page {
   min-width: 50px; padding: 6px 10px; border-radius: 2px; border: 1px solid #0008;
   background: linear-gradient(180deg, var(--key-hi), var(--key)); color: var(--dim);
@@ -222,16 +229,18 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .page.on::before { background: var(--accent); box-shadow: 0 0 5px var(--accent); }
 .page.live { color: var(--accent); }
 .page:active { transform: translateY(1px); box-shadow: 0 1px 0 #0009; }
-.page-list .page { height: 44px; font-size: 13px; color: var(--soft); }
+.page-list .page { min-width: 0; height: 48px; padding: 0; font-size: 13px; color: var(--soft); }
 .page-list .page::before { display: none; }
 .page-list .page.on { color: #111; background: #ececec; }
 
 /* ------------------------------------------------------------- under the screen */
 
-.below { grid-area: under; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.under { display: flex; gap: 8px; min-width: 0; }
+/* under the knobs: what they turn, STUTTER and FILL; every key sits below its own knob (13px of padding, half the gap) */
+.key-row { --gap: 8px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--gap); padding: 0 calc(13px + var(--gap) / 2); }
+.key-row .under-key { width: auto; height: 48px; padding: 0 2px; }
+.under { grid-area: under; display: flex; gap: 8px; min-width: 0; }
 .under-key { flex: 0 1 112px; height: 52px; padding: 0 8px; font-size: 13px; letter-spacing: 0.06em; white-space: nowrap; }
-.under-key:active, .mode:active, .head-key:active { transform: translateY(1px); }
+.under-key:active, .deck-key:active, .mode:active, .head-key:active { transform: translateY(1px); }
 .transport {
   width: 42px; height: 32px; border-radius: 3px; border: 1px solid #0006;
   background: linear-gradient(180deg, var(--key-hi), var(--key)); box-shadow: 0 2px 0 #0008, 0 1px 0 rgba(255,255,255,0.06) inset;
@@ -252,7 +261,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 }
 .transport.play.on .icon-play { border-left-color: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
 .transport { flex: 0 1 84px; min-width: 52px; height: 52px; }
-.transport.stop { margin-left: auto; }
+
 .icon-play { border-left-width: 16px; border-top-width: 10px; border-bottom-width: 10px; }
 .icon-stop { width: 16px; height: 16px; }
 .bpm {
@@ -376,6 +385,13 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 
 @keyframes blink { 50% { opacity: 0.35; } }
 
+/* a tablet on its side: the head of TRACK on one line */
+@media (max-width: 1240px) {
+  html:not(.phone) .scr-head { gap: 6px; }
+  html:not(.phone) .head-key { padding: 0 9px; }
+  html:not(.phone) .seg.length .head-key { width: 40px; padding: 0; }
+  html:not(.phone) .seg.length b { padding: 0 8px; }
+}
 /* a small tablet: the names in the head stay readable, the keys beside them get narrower */
 @media (max-width: 1100px) {
   html:not(.phone) .scr-head { gap: 5px; }
@@ -386,50 +402,62 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
   html:not(.phone) .choose::after { right: 8px; }
 }
 
+@media (max-width: 1060px) and (min-width: 961px) {
+  html:not(.phone) .panel { --rail: 100px; }
+  html:not(.phone) :is(.mode, .deck-key) span { font-size: 16px; letter-spacing: 0.06em; }
+  html:not(.phone) .bpm small { display: none; }
+}
+@media (max-width: 960px) {
+  /* two lines in TRACK (how steps are written, the length) and SONG (swing, master) */
+  html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head { flex-wrap: wrap; }
+  html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head :is(.seg, .swing, .master) { order: 2; }
+  html:not(.phone) [data-mode=track] .scr-head .more { order: 3; margin-left: auto; }
+  html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head .break { display: block; flex: 0 0 100%; height: 0; order: 1; }
+  html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head .choose { max-width: 210px; }
+}
+
 /* a tablet held upright: two rows of eight keys, and less to a line */
 @media (max-width: 960px) {
-  html:not(.phone) .panel { grid-template: 'rail screen' minmax(0, 1fr) 'side under' auto 'knobs knobs' auto 'sections sections' auto 'keys keys' auto / 124px minmax(0, 1fr); }
+  html:not(.phone) .panel { --rail: 106px; }
+  html:not(.phone) :is(.mode, .deck-key) span { font-size: 16px; letter-spacing: 0.06em; }
+  html:not(.phone) .mode { padding-left: 15px; }
   html:not(.phone) .pads, html:not(.phone) .step-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   html:not(.phone) .logo { font-size: 14px; letter-spacing: 0.08em; }
   html:not(.phone) .scr-head { gap: 6px; }
   html:not(.phone) .code:not(.stepping) .code-hint { display: none; }
-  /* two lines in TRACK (how steps are written, the length) and SONG (swing, master) */
-  html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head { flex-wrap: wrap; }
-  html:not(.phone) .scr-head :is(.seg, .swing, .master) { order: 2; }
-  html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head .break { display: block; flex: 0 0 100%; height: 0; order: 1; }
-  html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head .choose { max-width: 210px; }
   html:not(.phone) .head-key { padding: 0 9px; }
   html:not(.phone) .choose { font-size: 15px; padding: 0 26px 0 10px; }
   html:not(.phone) .choose::after { right: 8px; }
+  html:not(.phone) .key-row { --gap: 5px; }
+  html:not(.phone) .page-list .page { font-size: 11px; letter-spacing: 0.02em; }
+  html:not(.phone) .bpm { padding: 0 4px; }
   html:not(.phone) .bpm small { display: none; }
-  html:not(.phone) .under { gap: 6px; }
-  html:not(.phone) .under-key { font-size: 12px; letter-spacing: 0.02em; }
+  html:not(.phone) .key-row .under-key { font-size: 11px; letter-spacing: 0; }
+  html:not(.phone) .under-key.fill:not(.stutter) { font-size: 14px; }
   html:not(.phone) .tlabels { width: 70px; }
   html:not(.phone) .tbtn { width: 32px; }
-  html:not(.phone) .page-list { gap: 8px; }
 }
 /* a low window: everything a little flatter, the screen keeps its height */
 @media (max-height: 760px) and (min-width: 961px) {
   .panel { gap: 7px 12px; min-height: 540px; }
   .pad, .step-keys .step { height: 56px; }
   .fader { height: 40px; }
-  .mode { flex-basis: 78px; }
   .mode small { display: none; }
   .knob svg { width: 36px; height: 36px; }
-  .page-list .page { height: 38px; }
+  .page-list .page, .key-row .under-key { height: 40px; }
 }
 
 /* ------------------------------------------------------------- phone */
 /* A phone is for playing only: SET, SONG and PART, with nothing that writes. The lists are the keys. */
 
 html.phone, html.phone body { overflow: hidden; }
-html.phone .edit, html.phone .keys, html.phone .side, html.phone .device:not([data-mode=part]) .sections, html.phone .mode[data-mode=track], html.phone .tmach, html.phone .tbtn:nth-of-type(n+2) { display: none !important; }
+html.phone .edit, html.phone .deck, html.phone .key-row, html.phone .keys, html.phone .side, html.phone .device:not([data-mode=part]) .sections, html.phone .mode[data-mode=track], html.phone .tmach, html.phone .tbtn:nth-of-type(n+2) { display: none !important; }
 html.phone .device {
   padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
 }
 html.phone .panel { min-height: 0; gap: 8px; grid-template: 'rail' auto 'screen' minmax(0, 1fr) 'knobs' auto 'sections' auto 'under' auto / minmax(0, 1fr); }
 html.phone .rail { flex-direction: row; }
-html.phone .mode { flex: 1 1 0; min-height: 50px; padding: 4px 6px 4px 14px; }
+html.phone .mode { flex: 1 1 0; max-height: none; min-height: 50px; padding: 4px 6px 4px 14px; }
 html.phone .mode::before { left: 5px; }
 html.phone .mode span { font-size: 14px; }
 html.phone .mode b { font-size: 11px; }

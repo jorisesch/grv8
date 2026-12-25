@@ -78,7 +78,11 @@ export class Modes {
     this.track = choose('Go to another track', () => app.pickTrack());
     const backTo = h('b');
     this.back = { value: backTo, el: h('button.head-key.back', { title: 'Back to all tracks of the part', on: { click: () => app.setMode('part') } }, '‹ ', backTo) };
-    const more = (mode, title) => on(mode, key('MORE', title, () => app.pickMore(mode)));
+    const more = (mode, title) => {
+      const el = on(mode, key('MORE', title, () => app.pickMore(mode)));
+      el.classList.add('more');
+      return el;
+    };
     // the steps as a grid or as text; GEN on or its pattern locked
     const either = (label, ...choices) => h('div.seg', { role: 'group', 'aria-label': label }, ...choices);
     this.grid = h('button.head-key', { title: 'Steps as a picture (Tab)', on: { click: () => app.setEntry('grid') } }, 'GRID');
@@ -118,7 +122,7 @@ export class Modes {
       add('part', '+ ADD TRACK', 'Add a track to this song. Every part gets it, empty until you write it', () => app.addTrack()),
       this.status, app.dials);
     // the eight knobs, right under their names on the screen, and in TRACK the keys that say what they turn
-    this.desk = h('div.desk', this.screen, app.encoders, on('track', app.pageList));
+    this.desk = h('div.desk', this.screen, app.encoders, this.keyRow = h('div.key-row', app.pageList));
     bindDrag(app, {
       list: this.setList,
       what: (i) => { const s = app.setAt()?.set.slots[i]; return s && { name: s.song.name, color: 'var(--accent)', ref: s.k }; },
@@ -140,11 +144,12 @@ export class Modes {
       hold: (ref) => app.pickEntry(entryOf(ref)),
     });
 
-    // under the screen
-    this.save = h('button.under-key.edit', { title: 'Keep what you changed on this device', on: { click: () => app.save() } });
-    this.undo = h('button.under-key.edit', { title: 'Take back the last change (Ctrl/Cmd+Z)', on: { click: () => app.undo() } }, 'UNDO');
-    const row = h('div.under', this.save, this.undo, app.stopBtn, app.playBtn, app.bpmEl, app.stutterBtn, app.fillBtn);
-    this.under = h('section.below', row);
+    // right of the screen, like the modes on the left
+    this.saves = h('b'); // what SAVE keeps
+    this.save = h('button.deck-key', { title: 'Keep what you changed on this device', on: { click: () => app.save() } }, h('span', 'SAVE'), this.saves);
+    this.undo = h('button.deck-key', { title: 'Take back the last change (Ctrl/Cmd+Z)', on: { click: () => app.undo() } }, h('span', 'UNDO'));
+    this.deck = h('div.deck', { role: 'group', 'aria-label': 'Save, undo, stop and play' }, this.save, this.undo);
+    this.under = h('div.under'); // on a phone, everything to press while playing
 
     // the hot controls on the whole mix
     this.faders = hotSpecs.map((spec) => this.fader(spec));
@@ -166,8 +171,20 @@ export class Modes {
       on('set song part', h('div.key-foot', this.keyHint)),
       on('track', app.steps));
 
-    this.el = h('div.panel', this.rail, app.side, this.desk, this.under, this.knobRow, app.stepPages, this.keys);
+    this.el = h('div.panel', this.rail, app.side, this.desk, this.deck, this.under, this.knobRow, app.stepPages, this.keys);
+    this.arrange();
     window.addEventListener('blur', () => this.release());
+  }
+
+  /** STOP, PLAY, tempo, STUTTER and FILL: round the screen, or in one row on a phone. */
+  arrange() {
+    const { app } = this;
+    if (app.phone) this.under.append(app.stopBtn, app.playBtn, app.bpmEl, app.stutterBtn, app.fillBtn);
+    else {
+      this.deck.append(app.stopBtn, app.playBtn);
+      this.keyRow.append(app.stutterBtn, app.fillBtn);
+      this.el.append(app.bpmEl);
+    }
   }
 
   /** A key that works while it is held, also with several fingers. */
@@ -332,7 +349,7 @@ export class Modes {
       this.modeBtns[m].el.setAttribute('aria-pressed', String(m === mode));
     }
     this.layout();
-    this.save.textContent = `SAVE ${mode === 'track' ? 'PART' : mode.toUpperCase()}`;
+    this.saves.textContent = mode === 'track' ? 'PART' : mode.toUpperCase();
     this.render();
   }
 

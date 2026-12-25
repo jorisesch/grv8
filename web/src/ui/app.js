@@ -217,6 +217,7 @@ export class App {
   applyPhone() {
     document.documentElement.classList.toggle('phone', this.phone);
     if (this.phone && SONG_PAGES.includes(this.page)) this.page = this.pageBack;
+    this.modes.arrange();
     this.modes.renderMode();
     this.showEntry();
   }
@@ -330,7 +331,7 @@ export class App {
     this.stopBtn = h('button.transport.stop', { title: 'Stop', on: { click: () => this.stop() } }, h('i.icon-stop'));
     this.fileInput = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, on: { change: (e) => { this.importFile(e.target.files[0]); e.target.value = ''; } } });
     this.swingEl = h('button.head-key.swing', { title: 'How late every second step of the whole song comes. Drag up or down, double-tap to type' });
-    this.bpmEl = h('div.bpm', { title: 'Drag or scroll to change tempo, double-click to type' });
+    this.bpmEl = h('div.bpm', { title: 'Tempo of the song. Drag up or down to change it, double-tap to type' });
     this.bindBpm();
     // The manual opens in a new tab. The iPad/Mac app has no tabs, so there it opens in place (it links back), and it must
     // name index.html: Capacitor serves the app's own index.html for any path without a file extension, such as manual/.
@@ -345,7 +346,7 @@ export class App {
 
     // one track: the picture, its pages, encoders
     this.pageBtns = Object.fromEntries(PAGES.map((pg) => [pg, h('button.page', {
-      on: { click: () => this.setPage(pg) },
+      on: { click: () => { if (this.shown !== 'track') this.setMode('track'); this.setPage(pg); } }, // from any mode: this page of the open track
       title: { trig: 'Sixteen steps of this track, large: tap to add or remove, drag to change (Q)', src: 'The sound (W)', mix: 'Level, pan, sends (E)', fx: 'Insert effects for this track (R)', lfo: 'Two LFOs for this track (T)', gen: 'Generate: Euclidean rhythm, dice, scale, and how much it changes by itself (U)', hot: 'Hot knobs on the whole mix: filter, echo, wash, rise (I). Lit while one is turned up.' }[pg],
     }, pg === 'trig' ? 'STEPS' : pg.toUpperCase())]));
     this.recBtn = h('button.head-key.rec', { on: { click: () => this.toggleRec() }, title: 'Record knob moves: while playing, SRC, MIX and FX knobs are written into the steps as they pass' }, 'REC');
@@ -521,7 +522,7 @@ export class App {
   }
 
   renderPages() {
-    for (const pg of PAGES) this.pageBtns[pg].classList.toggle('on', this.page === pg && this.view !== 'synth');
+    for (const pg of PAGES) this.pageBtns[pg].classList.toggle('on', this.shown === 'track' && this.page === pg && this.view !== 'synth');
     this.screenWrap.hidden = this.view !== 'grid';
     this.codeWrap.hidden = this.view !== 'code';
     this.synthWrap.hidden = this.view !== 'synth';
