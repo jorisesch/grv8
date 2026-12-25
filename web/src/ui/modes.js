@@ -27,7 +27,6 @@ export const MODES = ['set', 'song', 'part', 'track'];
 export const PLAYS = { set: 'dj', song: 'song', part: 'part', track: 'part' };
 export const KEYS = 16;
 const BANKS = 4;
-const DOUBLE_TAP = 350;
 
 const TITLES = {
   set: 'The songs of the set, in order. PLAY goes through all of them and starts again (Z)',
@@ -179,7 +178,7 @@ export class Modes {
 
     this.el = h('div.panel', this.rail, app.side, this.desk, this.deck, this.under, this.knobRow, app.stepPages, this.keys);
     this.arrange();
-    window.addEventListener('blur', () => { this.release(); this.fillKeyUp(); if (this.peek) this.endPeek(); });
+    window.addEventListener('blur', () => { this.release(); app.dropHot(); this.fillKeyUp(); if (this.peek) this.endPeek(); });
   }
 
   /** A mode key. A phone has the names only there, so pressing the lit one opens the list of its sets, songs or parts. */
@@ -210,7 +209,8 @@ export class Modes {
   }
 
   /**
-   * Strip i as a wide fader for the effect it has. It moves with the finger and never jumps to it.
+   * Strip i as a wide fader for the effect it has. It moves with the finger and never jumps to it;
+   * let go, it slides back.
    * Holding its name, without moving, opens the list of effects.
    */
   fader(i) {
@@ -221,11 +221,10 @@ export class Modes {
     const el = h('div.fader', { tabindex: '0', role: 'slider', 'aria-valuemin': '0', 'aria-valuemax': '100' }, bar, name, text);
     const f = { el, bar, text, name, get spec() { return app.hotSpecs[i]; } };
     let from = null;
-    let lastTap = 0;
     let timer = null;
-    const list = () => { from = null; clearTimeout(timer); app.pickEffect(i); };
+    const list = () => { const { spec } = f; from = null; clearTimeout(timer); app.releaseHot(spec.key); app.pickEffect(i); };
     el.addEventListener('pointerdown', (e) => {
-      if (from) return;
+      clearTimeout(timer); // a new finger takes over from one that was never seen to leave
       el.setPointerCapture(e.pointerId);
       const { spec } = f;
       from = { id: e.pointerId, x: e.clientX, unit: app.hot[spec.key], moved: false, spec };
@@ -242,13 +241,10 @@ export class Modes {
     });
     const end = (e) => {
       if (e.pointerId !== from?.id) return;
-      const { moved, spec } = from;
+      const { spec } = from;
       from = null;
       clearTimeout(timer);
-      if (spec.spring) { app.setHot(spec.key, spec.rest); return; }
-      const now = performance.now();
-      if (!moved && now - lastTap < DOUBLE_TAP) app.setHot(spec.key, spec.rest);
-      lastTap = moved ? 0 : now;
+      app.releaseHot(spec.key);
     };
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, end);
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch') list(); });
@@ -260,7 +256,7 @@ export class Modes {
       e.preventDefault();
       app.setHot(spec.key, Math.min(1, Math.max(0, app.hot[spec.key] + d)));
     });
-    el.addEventListener('blur', () => { if (f.spec.spring) app.setHot(f.spec.key, f.spec.rest); });
+    el.addEventListener('blur', () => { if (!from) app.releaseHot(f.spec.key); });
     return f;
   }
 
@@ -455,10 +451,9 @@ export class Modes {
     return seq.songMode && !seq.slotGone && !seq.mix && project.song[seq.songIndex]?.part === seq.partId ? seq.songIndex : -1;
   }
 
-  /** Lets go of everything that is held. */
+  /** Lets go of a held fill. The strips let go by themselves. */
   release() {
     if (this.fillPresses.size) { this.fillPresses.clear(); this.app.fillOff(); }
-    this.app.dropHot();
   }
 
   // ------------------------------------------------------------------ rendering

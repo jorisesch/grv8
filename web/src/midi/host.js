@@ -102,10 +102,10 @@ export class Host {
     if (u !== k.unit) this.app.knobInput(i, u);
   }
 
-  /** A hand left knob i: on the HOT page RISE springs back, as it does on the screen. */
+  /** A hand left knob i: on the HOT page its effect slides back, as it does on the screen. */
   releaseKnob(i) {
     const item = this.app.knobSpecs()[i];
-    if (item?.scope === 'hot' && item.hot.spring) this.app.setHot(item.hot.key, item.hot.rest);
+    if (item?.scope === 'hot') this.app.releaseHot(item.hot.key);
   }
 
   setHot(key, unit) { this.app.setHot(key, unit); }

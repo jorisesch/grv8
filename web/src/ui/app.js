@@ -52,23 +52,25 @@ const LOOPS = [['1/8', 2], ['1/16', 1], ['1/32', 1 / 2], ['1/64', 1 / 4]]; // wh
 const loopAt = (u) => (u < 0.04 ? null : LOOPS[Math.min(3, Math.floor(u * 4))]);
 /**
  * The effects on the whole mix. Four of them sit on the strips (and on the knobs of the HOT page), see `strips`.
+ * They last as long as a hand is on them: let go, and they slide back to `rest` (see releaseHot).
  * `control` is the gb_master argument; the filter maps 0..1 to -1..1.
  */
 const HOT = [
   {
     key: 'filter', control: 'hotFilter', label: 'FILTER', rest: 0.5, bipolar: true,
-    title: 'One-knob filter on the whole mix: left closes a low pass, right opens a high pass, the middle is off. Double-click to reset.',
+    title: 'One-knob filter on the whole mix: left closes a low pass, right opens a high pass, the middle is off. Slides back when you let go.',
     text: (u) => {
       const a = (Math.abs(u * 2 - 1) - 0.04) / 0.96;
       if (a <= 0) return 'OFF';
       return u < 0.5 ? `LP ${hz(18000 * (150 / 18000) ** a)}` : `HP ${hz(30 * (7000 / 30) ** a)}`;
     },
   },
-  { key: 'echo', control: 'hotEcho', label: 'ECHO', rest: 0, text: pct, title: 'Throws the whole mix into the tempo delay and stretches its tail. Double-click to reset.' },
-  { key: 'wash', control: 'hotWash', label: 'WASH', rest: 0, text: pct, title: 'Dissolves the mix into a big reverb. Double-click to reset.' },
-  { key: 'rise', control: 'hotRise', label: 'RISE', rest: 0, spring: true, text: pct, title: 'Build-up: the bass thins out while noise climbs. Springs back to zero when you let go, for the drop.' },
-  { key: 'stutter', label: 'STUTTER', rest: 0, spring: true, text: (u) => loopAt(u)?.[0] ?? 'OFF', title: 'Repeats the last moment of the mix, shorter and faster to the right. Stops when you let go (G).' },
+  { key: 'echo', control: 'hotEcho', label: 'ECHO', rest: 0, text: pct, title: 'Throws the whole mix into the tempo delay and stretches its tail. Slides back when you let go.' },
+  { key: 'wash', control: 'hotWash', label: 'WASH', rest: 0, text: pct, title: 'Dissolves the mix into a big reverb. Slides back when you let go.' },
+  { key: 'rise', control: 'hotRise', label: 'RISE', rest: 0, text: pct, title: 'Build-up: the bass thins out while noise climbs. Slides back when you let go, for the drop.' },
+  { key: 'stutter', label: 'STUTTER', rest: 0, text: (u) => loopAt(u)?.[0] ?? 'OFF', title: 'Repeats the last moment of the mix, shorter and faster to the right. Stops when you let go (G).' },
 ];
+const HOT_BACK = 180; // ms an effect takes to slide back when it is let go
 const STRIPS_KEY = 'grv8.strips.v1';
 const STRIPS = ['filter', 'echo', 'wash', 'rise'];
 const RETRIGS = [1, 2, 3, 4, 6, 8];
@@ -373,11 +375,12 @@ export class App {
       onInput: (u) => this.knobInput(i, u),
       onReset: () => this.knobReset(i),
     }));
-    // on the HOT page, RISE springs back to zero when let go, as it does in the phone strip
+    // on the HOT page the effects slide back when let go, as they do on the strips
     this.knobs.forEach((k, i) => {
-      const back = () => { if (this.page === 'hot' && this.hotSpecs[i]?.spring) this.setHot(this.hotSpecs[i].key, this.hotSpecs[i].rest); };
+      const back = () => { if (this.page === 'hot' && this.hotSpecs[i]) this.releaseHot(this.hotSpecs[i].key); };
       k.el.addEventListener('pointerup', back);
       k.el.addEventListener('pointercancel', back);
+      k.el.addEventListener('lostpointercapture', back);
     });
     this.screenWrap = h('div.screen', this.screen.canvas);
     this.codeWrap = h('div.code-wrap', this.codeView.el);
@@ -425,6 +428,7 @@ export class App {
     this.steps = h('div.steps', stepKeyRow, h('div.key-foot', this.stepHint, this.stepTools));
 
     // hot controls: four big performance controls on the whole mix. They are not saved with the song.
+    this.hotBack = new Map(); // the effects that are sliding back, each with its timer
     this.hot = Object.fromEntries(HOT.map((k) => [k.key, k.rest]));
     // which effect each strip has: the same for every song, kept on this device
     const strips = (storage.get(STRIPS_KEY) ?? '').split(' ');
@@ -1060,7 +1064,31 @@ export class App {
     return Object.fromEntries(HOT.filter((k) => k.control).map((k) => [k.control, k.bipolar ? this.hot[k.key] * 2 - 1 : this.hot[k.key]]));
   }
 
+  /** A hand on effect `key`: it goes where the hand says, also when it was sliding back. */
   setHot(key, unit) {
+    clearTimeout(this.hotBack.get(key));
+    this.hotBack.delete(key);
+    this.moveHot(key, unit);
+  }
+
+  /** The hand let go: the effect slides back to rest, and its sound with it. STUTTER stops at once. */
+  releaseHot(key) {
+    if (this.hotBack.has(key)) return;
+    const { rest } = HOT.find((k) => k.key === key);
+    const from = this.hot[key];
+    if (from === rest) return;
+    if (key === 'stutter') { this.setHot(key, rest); return; }
+    const start = performance.now();
+    const move = () => {
+      const left = Math.max(0, 1 - (performance.now() - start) / HOT_BACK) ** 2;
+      this.moveHot(key, rest + (from - rest) * left);
+      if (left) this.hotBack.set(key, setTimeout(move, 16));
+      else this.hotBack.delete(key);
+    };
+    move();
+  }
+
+  moveHot(key, unit) {
     const k = HOT.find((x) => x.key === key);
     // a small notch in the middle of the filter so "off" is easy to find
     if (k.bipolar && Math.abs(unit - 0.5) < 0.02) unit = 0.5;
@@ -1077,14 +1105,14 @@ export class App {
   /** The effects on the four strips, from left to right. */
   get hotSpecs() { return this.strips.map((key) => HOT.find((k) => k.key === key)); }
 
-  /** Lets go of the effects that only last as long as a hand is on them. */
-  dropHot() { for (const k of HOT) if (k.spring) this.setHot(k.key, k.rest); }
+  /** Lets go of all the effects. */
+  dropHot() { for (const k of HOT) this.releaseHot(k.key); }
 
   /** Another effect for strip i. One that sits on another strip changes places with it. */
   async pickEffect(i) {
     const key = await pick(`EFFECT ON STRIP ${i + 1}`, HOT.map((k) => {
       const at = this.strips.indexOf(k.key);
-      return { label: `${at === i ? '● ' : ''}${k.label}`, detail: at === i ? 'on this strip' : at >= 0 ? `on strip ${at + 1}, changes places` : k.spring ? 'stops when you let go' : 'stays where you leave it', value: k.key };
+      return { label: `${at === i ? '● ' : ''}${k.label}`, detail: at === i ? 'on this strip' : at >= 0 ? `on strip ${at + 1}, changes places` : '', value: k.key };
     }));
     const was = this.strips[i];
     if (!key || key === was) return;
@@ -1898,7 +1926,7 @@ export class App {
     // STUTTER from a key: its middle speed, a sixteenth
     this.stutterOn = () => this.setHot('stutter', 0.4);
     this.stutterOff = () => this.setHot('stutter', 0);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.stutterOff(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.dropHot(); });
     this.seq.addEventListener('transport', () => { if (!this.seq.playing) this.stutterOff(); });
   }
 
