@@ -309,7 +309,7 @@ export class App {
     } else if (steps.some((st) => st?.locks)) {
       text = 'RED BAR = THAT STEP HAS ITS OWN KNOB VALUES. HOLD A STEP TO SEE OR SET THEM';
     } else {
-      text = 'HOLD A STEP (OR RIGHT-CLICK) TO GIVE IT ITS OWN KNOB VALUES';
+      text = 'HOLD A STEP: ITS OWN KNOB VALUES. HOLD TRACK: THE KEYS PICK ANOTHER TRACK';
     }
     this.stepTools.hidden = !sel.length;
     this.stepHint.textContent = text;
@@ -1167,6 +1167,12 @@ export class App {
     if (i != null) this.selectTrack(i, true);
   }
 
+  /** The track before or after, round at the ends. The page stays, and the sixteen steps too where that track has them. */
+  stepTrack(by) {
+    const n = this.project.tracks.length;
+    this.selectTrack((this.track + by + n) % n, true);
+  }
+
   selectTrack(i, audition = false) {
     if (this.track !== i) { this.selSteps.clear(); this.codeView.leave(); }
     this.track = i;
@@ -1328,6 +1334,7 @@ export class App {
     this.page = pg;
     this.showEntry();
     this.renderKnobs();
+    this.modes.renderStatus();
   }
 
   /** The source of the open track's sound, in place of the picture. */

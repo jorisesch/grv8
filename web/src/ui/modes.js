@@ -51,15 +51,19 @@ export class Modes {
   get project() { return this.app.project; }
   get mode() { return this.app.shown; }
 
+  /** What the sixteen keys stand for: the mode, or tracks for as long as TRACK is held. */
+  get keysFor() { return this.peek ? 'part' : this.mode; }
+
   // ------------------------------------------------------------------ layout
 
   build(hotSpecs) {
     const { app } = this;
     this.modeBtns = Object.fromEntries(MODES.map((mode) => {
       const value = h('b');
-      const el = h('button.mode', { title: TITLES[mode], dataset: { mode }, on: { click: () => app.setMode(mode) } }, h('span', mode.toUpperCase()), value, mode === 'song' ? this.kitLine = h('small') : null);
+      const el = h('button.mode', { title: TITLES[mode], dataset: { mode }, on: mode === 'track' ? {} : { click: () => app.setMode(mode) } }, h('span', mode.toUpperCase()), value, mode === 'song' ? this.kitLine = h('small') : null);
       return [mode, { el, value }];
     }));
+    this.bindTrackKey(this.modeBtns.track.el);
     this.rail = h('nav.rail', { 'aria-label': 'Mode' }, ...MODES.map((m) => this.modeBtns[m].el));
 
     // the line over the list: what this is (press it for another one), and what can be done with it
@@ -76,8 +80,8 @@ export class Modes {
     this.kit = { value: kitText, el: h('button.choose.kit', { title: 'The sounds of this song, the same in every part. Swap them all for another kit; the patterns stay', on: { click: () => app.pickKit() } }, h('small', 'KIT'), kitText) };
     this.part = choose('Go to another part of this song', () => app.pickPart());
     this.track = choose('Go to another track', () => app.pickTrack());
-    const backTo = h('b');
-    this.back = { value: backTo, el: h('button.head-key.back', { title: 'Back to all tracks of the part', on: { click: () => app.setMode('part') } }, '‹ ', backTo) };
+    const beside = (label, title, by) => h('button.head-key', { title, 'aria-label': title, on: { click: () => app.stepTrack(by) } }, label);
+    this.trackSeg = h('div.seg.beside', { role: 'group', 'aria-label': 'Track before or after' }, beside('‹', 'The track before', -1), beside('›', 'The track after', 1));
     const more = (mode, title) => {
       const el = on(mode, key('MORE', title, () => app.pickMore(mode)));
       el.classList.add('more');
@@ -98,7 +102,7 @@ export class Modes {
     this.banks = ['1-8', '9-16'].map((name, i) => h('button.head-key', { title: `Tracks ${name}`, on: { click: () => app.setLevelBank(i) } }, name));
     this.bankSeg = either('Which tracks', ...this.banks);
     this.head = h('header.scr-head',
-      on('set', this.set.el), on('song', this.song.el), on('song', this.kit.el), on('part', this.part.el), on('track', this.back.el), on('track', this.track.el),
+      on('set', this.set.el), on('song', this.song.el), on('song', this.kit.el), on('part', this.part.el), on('track', this.trackSeg), on('track', this.track.el),
       on('track', app.machineBtn), on('track', app.presetBtn), on('track', app.recBtn),
       this.entrySeg, app.lenBox, this.genSeg, h('span.break'),
       h('span.grow'),
@@ -167,13 +171,13 @@ export class Modes {
     new ResizeObserver(() => this.pads.forEach(({ el, name }) => this.fitName(el, name))).observe(this.pads[0].el);
     this.keyHint = h('div.key-hint');
     this.keys = h('footer.keys',
-      on('set song part', h('div.pads', ...[0, 1, 2, 3].map((g) => h('div.step-group', ...this.pads.slice(g * 4, g * 4 + 4).map((p) => p.el))))),
-      on('set song part', h('div.key-foot', this.keyHint)),
-      on('track', app.steps));
+      this.padBox = h('div.pads', ...[0, 1, 2, 3].map((g) => h('div.step-group', ...this.pads.slice(g * 4, g * 4 + 4).map((p) => p.el)))),
+      this.padFoot = h('div.key-foot', this.keyHint),
+      app.steps);
 
     this.el = h('div.panel', this.rail, app.side, this.desk, this.deck, this.under, this.knobRow, app.stepPages, this.keys);
     this.arrange();
-    window.addEventListener('blur', () => this.release());
+    window.addEventListener('blur', () => { this.release(); if (this.peek) this.endPeek(); });
   }
 
   /** STOP, PLAY, tempo, STUTTER and FILL: round the screen, or in one row on a phone. */
@@ -255,8 +259,9 @@ export class Modes {
 
   /** What the keys stand for in this mode, all banks together. */
   keyed() {
-    if (this.mode === 'set') return this.app.setAt()?.set.slots ?? [];
-    return this.mode === 'song' ? this.entries() : this.mode === 'part' ? this.project.tracks : [];
+    const { keysFor } = this;
+    if (keysFor === 'set') return this.app.setAt()?.set.slots ?? [];
+    return keysFor === 'song' ? this.entries() : keysFor === 'part' ? this.project.tracks : [];
   }
 
   /** How many of the four section keys have something for the sixteen keys. */
@@ -265,14 +270,59 @@ export class Modes {
   pickBank(b) { this.bank[this.mode] = b; this.renderPads(); }
 
   /** The place in keyed() of key k. */
-  at(k) { return this.bank[this.mode] * KEYS + k; }
+  at(k) { return this.bank[this.keysFor] * KEYS + k; }
 
   padDown(k, pointer) {
     const item = this.keyed()[this.at(k)];
     if (!item) return;
-    if (this.mode === 'set') this.app.playSlot(item.k);
+    if (this.peek) { this.peek.on.add(pointer); this.peek.used = true; this.app.openTrack(this.at(k)); }
+    else if (this.mode === 'set') this.app.playSlot(item.k);
     else if (this.mode === 'part') { this.app.selectTrack(this.at(k), true); this.opening = pointer; }
     else this.partDown(item, pointer);
+  }
+
+  /**
+   * TRACK, tapped: that mode. Held: the sixteen keys pick a track, whatever they did before, and TRACK
+   * opens it; they pick another for as long as TRACK is down.
+   */
+  bindTrackKey(el) {
+    let timer = null;
+    let at = 0;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button || this.app.phone || this.peek) return;
+      el.setPointerCapture(e.pointerId);
+      at = performance.now();
+      this.peek = null;
+      timer = setTimeout(() => { this.peek = { held: true, used: false, on: new Set() }; this.showKeys(); }, 160);
+    });
+    const up = (e) => {
+      clearTimeout(timer);
+      timer = null;
+      if (e.type === 'pointerup' && at && !this.peek?.used && performance.now() - at < 600) this.app.setMode('track');
+      at = 0;
+      if (!this.peek?.held) return;
+      this.peek.held = false;
+      if (!this.peek.on.size) this.endPeek(); // or once the finger is off the other key
+    };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, up);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('click', (e) => { if (!e.detail) this.app.setMode('track'); }); // from the keyboard
+  }
+
+  endPeek() {
+    // after the click that follows this press, or it would land on a step
+    setTimeout(() => { this.peek = null; this.showKeys(); });
+  }
+
+  /** The sixteen keys as steps, or as songs, parts or tracks. */
+  showKeys() {
+    const steps = this.keysFor === 'track';
+    this.padBox.hidden = steps;
+    this.padFoot.hidden = steps;
+    this.app.steps.hidden = !steps;
+    this.modeBtns.track.el.classList.toggle('held', !!this.peek);
+    this.renderPads();
+    this.app.renderStepPages();
   }
 
   /** A part's key: a fill plays at once for as long as it is held, any other part comes next. */
@@ -287,6 +337,7 @@ export class Modes {
   }
 
   fillUp(pointer) {
+    if (this.peek?.on.delete(pointer)) { if (!this.peek.held) this.endPeek(); return; }
     // the steps come up once the finger is off the key, or it would be on one of them
     if (this.opening === pointer) { this.opening = null; setTimeout(() => this.app.openTrack(this.app.track, false)); return; }
     if (!this.fillPresses.delete(pointer)) return;
@@ -348,6 +399,7 @@ export class Modes {
       this.modeBtns[m].el.classList.toggle('on', m === mode);
       this.modeBtns[m].el.setAttribute('aria-pressed', String(m === mode));
     }
+    this.showKeys();
     this.layout();
     this.saves.textContent = mode === 'track' ? 'PART' : mode.toUpperCase();
     this.render();
@@ -391,7 +443,6 @@ export class Modes {
     this.kitLine.textContent = `KIT ${kitName(project)}`;
     this.part.value.textContent = part?.name ?? '';
     this.track.value.textContent = track?.name ?? '';
-    this.back.value.textContent = part?.name ?? '';
     const gen = !!track?.gen?.on;
     this.genOn.classList.toggle('on', gen);
     this.genLock.classList.toggle('on', !gen);
@@ -506,14 +557,14 @@ export class Modes {
   }
 
   renderPads() {
-    const { mode, seq, project, app } = this;
+    const { keysFor: mode, seq, project, app } = this;
     if (mode === 'track') return;
     const all = this.keyed();
     this.bank[mode] = Math.min(this.bank[mode], this.bankCount() - 1);
     app.renderStepPages();
     this.keyHint.textContent = mode === 'set' ? 'KEYS: PLAY A SONG OF THE SET NEXT'
       : mode === 'song' ? 'KEYS: PLAY A PART NEXT. RED KEYS ARE FILLS, THEY PLAY AT ONCE: TAP OR HOLD'
-        : app.phone ? 'KEYS: HEAR A TRACK' : 'KEYS: OPEN A TRACK';
+        : this.peek ? 'KEYS: PICK A TRACK. LET GO OF TRACK AND THEY ARE THE STEPS AGAIN' : app.phone ? 'KEYS: HEAR A TRACK' : 'KEYS: OPEN A TRACK';
     const at = mode === 'set' ? app.setAt() : null;
     const next = mode === 'set' ? app.nextUp()?.place : null;
     const anySolo = project.tracks.some((t) => t.solo);
@@ -639,7 +690,7 @@ export class Modes {
   /** A step played: the tracks that hit flash, and a tapped fill goes out at the end of its bar. */
   step(hits) {
     this.renderHeld();
-    if (this.mode !== 'part') return;
+    if (this.keysFor !== 'part') return;
     for (const ti of hits ?? []) {
       const el = this.pads[ti - this.bank.part * KEYS]?.el;
       el?.classList.add('hit');

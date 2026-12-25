@@ -90,6 +90,7 @@ html:not(.phone) .under { display: none; }
 .mode.on { background: #2a1b17; border-color: var(--accent); }
 .mode.on::before { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .mode.on b { color: var(--text); }
+.mode.held { border-color: var(--text); }
 
 .side { grid-area: side; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
 .brand { display: flex; align-items: center; justify-content: space-between; }
@@ -122,7 +123,6 @@ html:not(.phone) .under { display: none; }
 .head-key { flex: none; height: 44px; padding: 0 13px; font-size: 12px; white-space: nowrap; }
 .head-key.rec.on { color: #111; background: var(--accent); box-shadow: 0 0 10px rgba(255,79,46,0.5); }
 button.machine { flex: 0 1 auto; min-width: 90px; height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; background: #070707; border: 1px solid var(--line); border-radius: 3px; padding: 0 12px; font: 700 13px var(--mono); }
-.head-key.back { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .grow { flex: 1; }
 .scr-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
 .scr-status { flex: none; min-height: 18px; font: 700 12px/18px var(--mono); letter-spacing: 0.02em; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -205,7 +205,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .seg .head-key { border-radius: 0; }
 .seg .head-key.on { color: #111; background: #ececec; }
 .seg .head-key.gen.on { background: #58d6a8; }
-.seg.length .head-key { width: 44px; padding: 0; font-size: 20px; }
+.seg.length .head-key, .seg.beside .head-key { width: 44px; padding: 0; font-size: 20px; }
 .seg.length b { padding: 0 12px; font: 700 13px var(--mono); white-space: nowrap; }
 .head-key.swing { min-width: 98px; touch-action: none; cursor: ns-resize; }
 .scr-head > .head-key.on { color: #111; background: #ececec; }
@@ -394,17 +394,26 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 @media (max-width: 1240px) {
   html:not(.phone) .scr-head { gap: 6px; }
   html:not(.phone) .head-key { padding: 0 9px; }
-  html:not(.phone) .seg.length .head-key { width: 40px; padding: 0; }
+  html:not(.phone) :is(.seg.length, .seg.beside) .head-key { width: 40px; padding: 0; }
   html:not(.phone) .seg.length b { padding: 0 8px; }
 }
 /* a small tablet: the names in the head stay readable, the keys beside them get narrower */
 @media (max-width: 1100px) {
   html:not(.phone) .scr-head { gap: 5px; }
   html:not(.phone) .head-key { padding: 0 8px; }
-  html:not(.phone) .seg.length .head-key { width: 40px; padding: 0; }
+  html:not(.phone) :is(.seg.length, .seg.beside) .head-key { width: 40px; padding: 0; }
   html:not(.phone) .seg.length b { padding: 0 6px; }
   html:not(.phone) .choose { flex-shrink: 0; font-size: 16px; padding: 0 26px 0 10px; }
   html:not(.phone) .choose::after { right: 8px; }
+}
+
+/* TRACK has the most in its head: a long name gets smaller letters, and is cut last */
+@media (max-width: 1160px) and (min-width: 961px) {
+  html:not(.phone) [data-mode=track] .scr-head .choose { flex-shrink: 1; min-width: 60px; font-size: 14px; letter-spacing: 0; padding: 0 22px 0 8px; }
+  html:not(.phone) [data-mode=track] .scr-head .choose::after { right: 6px; }
+  html:not(.phone) [data-mode=track] .scr-head .machine { min-width: 0; padding: 0 8px; }
+  html:not(.phone) [data-mode=track] .scr-head .head-key { padding: 0 7px; }
+  html:not(.phone) [data-mode=track] .scr-head .seg.beside .head-key { width: 38px; padding: 0; }
 }
 
 @media (max-width: 1060px) and (min-width: 961px) {
@@ -415,7 +424,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 @media (max-width: 960px) {
   /* two lines in TRACK (how steps are written, the length) and SONG (swing, master) */
   html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head { flex-wrap: wrap; }
-  html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head :is(.seg, .swing, .master) { order: 2; }
+  html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head :is(.seg:not(.beside), .swing, .master) { order: 2; }
   html:not(.phone) [data-mode=track] .scr-head .more { order: 3; margin-left: auto; }
   html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head .break { display: block; flex: 0 0 100%; height: 0; order: 1; }
   html:not(.phone) :is([data-mode=track], [data-mode=song]) .scr-head .choose { max-width: 210px; }
@@ -514,7 +523,6 @@ html.phone .power-song + .power-sub::after { content: 'TAP TO PLAY'; }
 .code-head [hidden], .synth-list[hidden] { display: none; }
 .code-head .small { height: 38px; padding: 0 14px; font-size: 12px; }
 .code-step { font: 600 10px var(--mono); color: var(--accent); min-width: 6ch; }
-.head-key.back { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .grow { flex: 1; }
 .hint { font-size: 9px; color: var(--faint); letter-spacing: 0.14em; font-weight: 700; }
 .code-editor { position: relative; flex: 1; min-height: 0; border-radius: 2px; background: #0a0a0a; border: 1px solid #1d1d20; }
