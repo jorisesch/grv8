@@ -1435,16 +1435,28 @@ export class App {
     this.say(t.keep ? `${t.name} IS KEPT: DICE LEAVES IT AS IT IS` : `DICE CHANGES ${t.name} AGAIN`, false, 3000);
   }
 
-  /** DICE: new steps for every track of the open part at once, in one key. Each roll is one UNDO. */
+  /**
+   * DICE in SONG: new steps at once for every track of the part you hear, which then plays one round more,
+   * so you hear all of it before the song goes on. Each roll is one UNDO.
+   */
   dicePart() {
-    const part = this.editPart();
+    const { seq } = this;
+    const part = seq.heardPart();
     if (!this.project.tracks.some(rollRole)) { this.say('DICE HAS NO TRACK TO CHANGE: ALL ARE KEPT, OR EFFECTS AND SAMPLES', true, 3500); return; }
     this.selSteps.clear();
     let rolled = [];
     this.store.edit('steps', (p) => { rolled = dicePart(p, part); });
+    if (rolled.length) {
+      if (seq.playing) seq.oneMore();
+      this.touched = part.id; // PART opens it
+      this.touchedSlot = this.project.song[seq.songIndex]?.part === part.id ? this.project.song[seq.songIndex] : null;
+    }
+    this.renderBpm();
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say(rolled.length ? `NEW STEPS IN ${part.name}. UNDO BRINGS THE OLD ONES BACK` : `NOTHING IN ${part.name} FOR DICE TO CHANGE`, !rolled.length, 3000);
+    this.modes.showDice();
+    const more = seq.playing && seq.songMode && !seq.queued ? ' IT PLAYS ONCE MORE.' : '';
+    this.say(rolled.length ? `NEW STEPS IN ${part.name}.${more} UNDO BRINGS THE OLD ONES BACK` : `NOTHING IN ${part.name} FOR DICE TO CHANGE`, !rolled.length, 3000);
   }
 
   async pickTrack() {
@@ -2545,7 +2557,7 @@ export class App {
       const editing = this.shown === 'track';
       if (e.key === 'Tab' && (editing || this.shown === 'part')) { e.preventDefault(); this.setEntry(this.entry === 'grid' ? 'text' : 'grid'); return; }
       if (e.key.toLowerCase() === 'y' && !this.phone) { this.toggleSongPage('mst'); return; }
-      if (e.key.toLowerCase() === 'd') { if (!e.repeat && this.mode === 'part' && !this.phone) this.dicePart(); return; }
+      if (e.key.toLowerCase() === 'd') { if (!e.repeat && this.mode === 'song' && !this.phone) this.dicePart(); return; }
       if (e.key === 'Escape') { this.clearSelection(); return; }
       if (e.key.toLowerCase() === 'f') { if (!e.repeat) this.modes.fillKeyDown(); return; }
       if (e.key.toLowerCase() === 'g') { if (!e.repeat) this.stutterOn(); return; }

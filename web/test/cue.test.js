@@ -105,3 +105,31 @@ test('PART honors a part cued from the grid and then repeats it', () => {
   s.advance();
   assert.equal(s.partId, 'BUILD');
 });
+
+test('a part with something new to hear plays one round more, then the form goes on', () => {
+  const s = seqFor(['INTRO', 'BUILD', 'DROP']);
+  s.setPlayMode('song', 1);
+  s.partId = 'BUILD';
+  s.oneMore();
+  s.oneMore(); // twice in one round is still one round more
+  s.advance();
+  assert.equal(s.partId, 'BUILD');
+  assert.equal(s.songIndex, 1);
+  s.advance();
+  assert.equal(s.partId, 'DROP');
+  s.oneMore();
+  s.cue('INTRO', 0);
+  s.advance();
+  assert.equal(s.partId, 'INTRO', 'a part that was picked still comes next');
+  s.advance();
+  assert.equal(s.partId, 'BUILD');
+});
+
+test('the part you hear is the one that plays, and when stopped the one PLAY starts with', () => {
+  const s = seqFor(['INTRO', 'BUILD', 'DROP']);
+  s.setPlayMode('song', 2);
+  s.partId = 'BUILD';
+  assert.equal(s.heardPart().id, 'BUILD');
+  s.playing = false;
+  assert.equal(s.heardPart().id, 'DROP');
+});

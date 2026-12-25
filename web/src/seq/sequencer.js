@@ -78,6 +78,7 @@ export class Sequencer extends EventTarget {
     this.songIndex = 0;
     this.songRepeat = 0;
     this.slotGone = false; // the slot that plays was taken out of the form: songIndex is what follows it
+    this.extra = false;    // the part plays one round more than the form says (see oneMore)
     this.fillHeld = false;
     this.fillUntil = 0;    // FILL tapped: the fill runs until this.pos reaches this step
     this.stepIndex = 0;
@@ -129,6 +130,7 @@ export class Sequencer extends EventTarget {
 
   stop() {
     this.playing = false;
+    this.extra = false;
     this.slotGone = false;
     this.queued = null;
     this.queuedSong = null;
@@ -150,6 +152,22 @@ export class Sequencer extends EventTarget {
     this.queued = partId;
     this.queuedSong = songIdx;
     this.emit('queue', { partId: this.queued });
+  }
+
+  /**
+   * The part that plays has something new to hear: after this round it plays once more in full, whatever
+   * the form says. A part picked to come next still comes, and a next song on its way in steps back.
+   */
+  oneMore() {
+    if (!this.playing) return;
+    this.cancelMix();
+    this.extra = true;
+  }
+
+  /** The part you hear, or when stopped the one PLAY starts with. */
+  heardPart() {
+    const start = !this.playing && this.songMode ? this.project.song[this.songIndex]?.part : null;
+    return this.part(start ?? this.partId) ?? this.project.parts[0];
   }
 
   /** Takes back what was queued: the part that plays carries on. */
@@ -266,6 +284,9 @@ export class Sequencer extends EventTarget {
 
   advance() {
     this.stepIndex = 0;
+    const more = this.extra && !this.queued;
+    this.extra = false;
+    if (more) return;
     const asked = this.comesNow && !this.queued && !this.mix;
     if (asked) this.startMix(this.partId);
     const gone = this.slotGone;
