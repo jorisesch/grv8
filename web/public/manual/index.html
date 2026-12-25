@@ -265,14 +265,14 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <thead><tr><th>Mode</th><th>What you see, hear and play</th></tr></thead>
     <tbody>
       <tr><td><span class="key">Set</span></td><td>The songs of the set. They play in order, each mixed into the next. The sixteen keys pick a song.</td></tr>
-      <tr><td><span class="key">Song</span></td><td>The parts of the song. The song goes round. The keys play its parts and fills.</td></tr>
+      <tr><td><span class="key">Song</span></td><td>The parts of the song and, below a line, the song that comes next. The set plays on. The keys play the parts.</td></tr>
       <tr><td><span class="key">Part</span></td><td>The tracks of the part. The part goes round. The keys open a track.</td></tr>
       <tr><td><span class="key">Track</span></td><td>One track of the part, sixteen steps at a time. The part goes round. The keys are the steps.</td></tr>
     </tbody>
   </table></div>
   <p>The rest of the panel is the same in every mode:</p>
   <ul class="list">
-    <li><b>Right:</b> play, stop, <span class="key">Save</span>, <span class="key">Undo</span> and the tempo. Save keeps what the mode is about, and says so under its name.</li>
+    <li><b>Right:</b> play, stop, <span class="key">Save</span>, <span class="key">Undo</span> and the tempo. Save keeps what the mode is about, and says so under its name. It flashes for as long as there is a change you have not saved.</li>
     <li><b>Under the screen:</b> eight knobs, each right below its name and value, and the keys that pick what they turn: <span class="key">Steps</span> <span class="key">Sound</span> <span class="key">Mix</span> <span class="key">FX</span> <span class="key">LFO</span> <span class="key">Gen</span>. From any mode, one of these opens that page of the track you had open.</li>
     <li><b>For playing:</b> <span class="key">Fill</span> and the four faders FILTER, ECHO, WASH and RISE. Tap a name to put another effect there, such as STUTTER.</li>
     <li><b><span class="key">1-16</span> <span class="key">17-32</span> <span class="key">33-48</span> <span class="key">49-64</span></b> pick which sixteen the keys below them stand for: steps in PART and TRACK, songs in SET, parts in SONG. Pale is what you see, dark red is in use too, unlit is empty, and the one that plays pulses on the beat.</li>
@@ -290,7 +290,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <li><b>Write the kick.</b> You are in TRACK with the kick open. Tap keys 1, 5, 9 and 13, and press <span class="key">▶</span>: it plays while you go on.</li>
     <li><b>Next track.</b> Hold <span class="key">Track</span> and tap one of the sixteen keys, or press <span class="key">›</span> at the top left. For a bassline, tap in the picture: higher is a higher note, always in the scale.</li>
     <li><b>Shape the sound</b> with <span class="key">Sound</span> and the knobs. Tap the box beside the track's name for another machine, or <span class="key">Preset</span> for a ready-made sound.</li>
-    <li><b>More parts.</b> In <span class="key">Song</span>, press <span class="key">+ Add part</span>: <b>Copy</b> to change a part a little, <b>New</b> for an empty one, <b>Repeat</b> to play the same part once more, <b>New drum fill</b> for a fill. Then press <span class="key">Part</span>: it opens the part you just made.</li>
+    <li><b>More parts.</b> In <span class="key">Song</span>, press <span class="key">+ Add part</span>: <b>Copy</b> to change a part a little, <b>New</b> for an empty one, <b>Repeat</b> to play the same part once more. Then press <span class="key">Part</span>: it opens the part you just made.</li>
     <li><b>Put them in order</b> by dragging the rows, and tap ×1 to let a part play 2, 4 or 8 times.</li>
     <li><b>Balance.</b> <span class="key">Levels</span> in SONG has the volume of all tracks side by side.</li>
     <li><b>Save.</b> <span class="key">Save</span> asks for a name the first time.</li>
@@ -327,11 +327,11 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 <section id="parts">
   <div class="num">05</div>
   <h2>SONG: parts and fills</h2>
-  <p class="intro">The song is one list of parts in the order they play. Fills sit below them, because they have no place in the order: they play when you press them.</p>
-  <figure><a class="zoom" href="img/song.jpg"><img class="shot" src="img/song.jpg" width="1180" height="820" alt="SONG: the parts of ROOFTOPS as a list from INTRO to OUTRO with the fills below, and a key for each of them." loading="lazy"></a><figcaption><b>SONG</b>: the parts in order, then the fills.</figcaption></figure>
+  <p class="intro">The song is one list of parts in the order they play. Below the line at the end is the next song of the set, only to look at: the music goes on into it, just as in SET. A song that is alone in its set, or in no set, goes round. To stay in one part, go to PART or TRACK. The fills have a row of their own over the list, because they have no place in the order: they play when you press them.</p>
+  <figure><a class="zoom" href="img/song.jpg"><img class="shot" src="img/song.jpg" width="1180" height="820" alt="SONG: the parts of ROOFTOPS as a list, the fills in a row over it, and a key for each part." loading="lazy"></a><figcaption><b>SONG</b>: the fills, and the parts in order.</figcaption></figure>
   <ul class="list">
     <li>Tap a part, or its key, to play it <b>next</b>: it starts when the current one ends, so you always land on the beat. The song goes on from there.</li>
-    <li>A <b>fill</b> has a red key and plays at once: hold it, or tap it for a fill to the end of the bar.</li>
+    <li>A <b>fill</b> plays at once: tap it in the row over the parts, or hold <span class="key">Fill</span> and press key 1, 2 or 3. Hold a fill in the row for COPY, RENAME and DELETE.</li>
     <li><b>Drag</b> a row to move it. <b>×1</b> is how many times in a row it plays; tap to change it. <b>×</b> deletes it.</li>
     <li><b>Hold</b> a row for REPEAT, COPY, RENAME and DELETE.</li>
     <li><span class="key">+ Add part</span> adds a new part, a repeat, a copy or a drum fill. A song holds up to 64 parts.</li>
@@ -354,7 +354,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   </table></div>
   <figure><a class="zoom" href="img/levels.jpg"><img class="shot" src="img/levels.jpg" width="1180" height="820" alt="LEVELS: a tall bar for each of the eight tracks, with a knob below each." loading="lazy"></a><figcaption><b>LEVELS</b>: all tracks side by side. Drag a bar or turn its knob.</figcaption></figure>
   <h3>Saving</h3>
-  <p><span class="key">Save</span> in SONG keeps the whole song: it opens like this from now on. That goes for a built-in song too, and there is no way back to how it came, so to keep both choose <span class="key">More</span> › <b>Save as a new song</b>. In PART and TRACK, Save keeps only the part you have open, with the sound of its tracks, and tells you when more of the song has changed. A new song you never saved is kept among your songs when you open another one; other changes that were not saved are gone when the next song comes in.</p>
+  <p><span class="key">Save</span> in SONG keeps the whole song: it opens like this from now on. That goes for a built-in song too, and there is no way back to how it came, so to keep both choose <span class="key">More</span> › <b>Save as a new song</b>. In PART and TRACK, Save keeps only the part you have open, with the sound of its tracks, and tells you when more of the song has changed. A new song you never saved is kept among your songs when you open another one; other changes that were not saved are gone when the next song comes in. Save flashes, in every mode, for as long as there is something to save. It stops when you save, or undo everything. In SET, Save keeps the set and also the song that is open.</p>
 </section>
 
 <!-- ============================================================ -->
@@ -447,7 +447,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <div class="table"><table>
     <tbody>
       <tr><td><span class="key">Fill</span> <kbd>F</kbd></td><td>Hold it to swap in the fill part's steps, in time with the bar. A tap plays the fill to the end of the bar.</td></tr>
-      <tr><td>Fill 2, fill 3</td><td>Hold <span class="key">Fill</span>, in any mode, and the sixteen keys are the fills of the song. Press one and it takes over at once. <span class="key">Fill</span> alone then plays that one. On a keyboard: hold <kbd>F</kbd> and press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd>. On a phone: tap the fill at the end of the list in SONG.</td></tr>
+      <tr><td>Fill 2, fill 3</td><td>Hold <span class="key">Fill</span>, in any mode, and the sixteen keys are the fills of the song. Press one and it takes over at once. <span class="key">Fill</span> alone then plays that one. On a keyboard: hold <kbd>F</kbd> and press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd>. In SONG you can also tap a fill in the row over the parts.</td></tr>
       <tr><td>FILTER</td><td>Left closes a low pass, right opens a high pass, the middle is off.</td></tr>
       <tr><td>ECHO</td><td>Throws the mix into the tempo delay.</td></tr>
       <tr><td>WASH</td><td>Dissolves the mix into a big reverb.</td></tr>
@@ -459,7 +459,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   </table></div>
   <p>Drag the faders sideways, from anywhere on them. Let go and they slide back to where they do nothing: FILTER to the middle, the others to the left. They are not saved with the song.</p>
   <h3>Fills</h3>
-  <p>A song can have several fills, and each has its own red key in SONG. Every built-in song has the fill it was written with, two drum fills (FILL 2, FILL 3) and a second build (BUILD 2). <span class="key">+ Add part</span> › <b>New drum fill</b> writes a new one, led by the kick. In PART, <span class="key">More</span> › <b>Make it a fill</b> turns any part into one.</p>
+  <p>A song can have several fills, and they stand in a row over the parts in SONG: tap one to play it, hold it to copy, rename or delete it. Every built-in song has the fill it was written with, two drum fills (FILL 2, FILL 3) and a second build (BUILD 2). <span class="key">+</span> at the end of the row writes a new one, led by the kick. In PART, <span class="key">More</span> › <b>Make it a fill</b> turns any part into one.</p>
 </section>
 
 <!-- ============================================================ -->
@@ -627,7 +627,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
   </ul>
       <p>Songs are saved in the browser on each device. <span class="key">More</span> in SONG has <b>Save to a file</b> and <b>Open a file</b> to move them.</p>
     </div>
-    <figure><a class="zoom" href="img/phone.jpg"><img class="shot" src="img/phone.jpg" width="393" height="852" alt="GRV-8 on a phone, in SONG: the parts as a list, the faders, stop, play, tempo and FILL." loading="lazy"></a><figcaption>SONG on a phone.</figcaption></figure>
+    <figure><a class="zoom" href="img/phone.jpg"><img class="shot" src="img/phone.jpg" width="393" height="852" alt="GRV-8 on a phone, in SONG: the fills in a row, the parts as a list with the next song below a line, the faders, stop, play, tempo and FILL." loading="lazy"></a><figcaption>SONG on a phone.</figcaption></figure>
   </div>
 </section>
 

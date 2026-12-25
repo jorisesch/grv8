@@ -3,8 +3,9 @@
 //
 //          screen                      keys                   plays
 //   SET    the songs of the set        play a song next       the set, round and round
-//   SONG   the parts in their order,   play a part next, or   this song, round and round
-//          then the fills              a fill at once
+//   SONG   the fills, then the parts   play a part next       the set, from this song on
+//          in their order, then the
+//          next song, only to look at
 //   PART   the tracks of the part      open a track           this part
 //   TRACK  one track, sixteen steps    the steps              this part
 //          at a time, large
@@ -15,7 +16,7 @@
 // Everything on the screen is a list from top to bottom, except the beats.
 
 import { h } from './dom.js';
-import { bindDrag } from './drag.js';
+import { MENU_MS, bindDrag, eatClick } from './drag.js';
 import { fillParts, trackLen } from '../model/project.js';
 import { kitName } from '../model/presets.js';
 import { infinityLabel } from '../model/songs-infinity.js';
@@ -23,14 +24,14 @@ import { infinityLabel } from '../model/songs-infinity.js';
 /** Pages of the whole song: SONG shows them in place of its parts. */
 export const SONG_PAGES = ['levels', 'mst'];
 export const MODES = ['set', 'song', 'part', 'track'];
-/** What the sequencer does in each mode: mix through the set, repeat the form, repeat the part. */
-export const PLAYS = { set: 'dj', song: 'song', part: 'part', track: 'part' };
+/** What the sequencer does in each mode: mix through the set, or repeat the part. */
+export const PLAYS = { set: 'dj', song: 'dj', part: 'part', track: 'part' };
 export const KEYS = 16;
 const BANKS = 4;
 
 const TITLES = {
   set: 'The songs of the set, in order. PLAY goes through all of them and starts again (Z)',
-  song: 'The parts of this song and the order they play in. PLAY repeats this song (X)',
+  song: 'The parts of this song and the order they play in. PLAY goes through them and on to the next song of the set (X)',
   part: 'The tracks of one part. PLAY repeats the part (C)',
   track: 'One track: its steps and its sound. PLAY repeats the part (V)',
 };
@@ -119,8 +120,9 @@ export class Modes {
     this.status = h('div.scr-status', { role: 'status' });
     // one more of what the list holds, always in the same place under it
     const add = (mode, label, title, click) => on(mode, h('button.add.edit', { title, on: { click } }, label));
-    this.addPart = add('song', '+ ADD PART', 'A new part, one to repeat, a copy, or a fill', () => app.addPart());
-    this.screen = h('main.scr', this.head, body,
+    this.addPart = add('song', '+ ADD PART', 'A new part, one to repeat, or a copy', () => app.addPart());
+    this.fillRow = h('div.fill-row', { role: 'group', 'aria-label': 'Fills' });
+    this.screen = h('main.scr', this.head, this.fillRow, body,
       add('set', '+ ADD SONG', 'Put songs into this set', () => app.addSongsToSet()),
       this.addPart,
       add('part', '+ ADD TRACK', 'Add a track to this song. Every part gets it, empty until you write it', () => app.addTrack()),
@@ -136,7 +138,7 @@ export class Modes {
     const entryOf = (ref) => this.entries().find((e) => (e.slot ?? e.part?.id) === ref);
     bindDrag(app, {
       list: this.partList,
-      rows: '.row.slot', // the fills below the order stay below it
+      rows: '.row.slot', // what is not in the order stays below it
       what: (i) => { const e = this.entries()[i]; return e && { name: e.name, color: e.part?.color, ref: e.slot ?? e.part.id, only: !e.slot }; },
       // the song can have changed under the finger
       land: (ref, gap, name) => {
@@ -275,7 +277,7 @@ export class Modes {
 
   /**
    * The parts as SONG lists them: the order, where a part can be in several places, then what only
-   * its key plays, the fills last. The sixteen keys follow this list, number by number.
+   * its key plays. The sixteen keys follow this list, number by number. The fills have a row of their own.
    */
   entries() {
     const { parts, song, fills = [] } = this.project;
@@ -285,8 +287,10 @@ export class Modes {
       return { slot, at, part, name: part?.name ?? '??', repeats: first < at ? first : -1 };
     });
     const spare = parts.filter((p) => !fills.includes(p.id) && !song.some((e) => e.part === p.id));
-    return [...order, ...[...spare, ...fillParts(this.project)].map((part) => ({ part, name: part.name, fill: fills.includes(part.id) }))];
+    return [...order, ...spare.map((part) => ({ part, name: part.name }))];
   }
+
+  fillEntries() { return fillParts(this.project).map((part) => ({ part, name: part.name, fill: true })); }
 
   /** What the keys stand for in this mode, all banks together. */
   keyed() {
@@ -427,6 +431,7 @@ export class Modes {
   /** That place in the order comes next, and the song goes on from there. The same key again takes it back. */
   tapSlot({ at, name }) {
     const { seq, app } = this;
+    if (this.leaving()) return;
     if (seq.playing && seq.queuedSong === at) { this.stay(); return; }
     const again = seq.playing && this.nowAt() === at;
     app.jumpSong(at);
@@ -435,8 +440,15 @@ export class Modes {
 
   /** The same for a part that is not in the order: a fill while stopped, or one left out. */
   tapPart(id) {
+    if (this.leaving()) return;
     if (this.seq.playing && this.seq.queued === id) this.stay();
     else this.app.cuePart(id);
+  }
+
+  /** Is this song on its way out? Then its parts are no longer picked. */
+  leaving() {
+    if (this.seq.mix) this.app.say(`${songName(this.seq.mix.b)} IS MIXING IN: WAIT UNTIL IT IS THERE`, true);
+    return !!this.seq.mix;
   }
 
   stay() {
@@ -449,7 +461,8 @@ export class Modes {
   /** The place in the order that plays, or is open; -1 when it is none of them. */
   nowAt() {
     const { seq, project } = this;
-    return seq.songMode && !seq.slotGone && !seq.mix && project.song[seq.songIndex]?.part === seq.partId ? seq.songIndex : -1;
+    if (seq.mix) return project.song.findLastIndex((e) => e.part === seq.partId); // it goes round under the mix
+    return seq.songMode && !seq.slotGone && project.song[seq.songIndex]?.part === seq.partId ? seq.songIndex : -1;
   }
 
   /** Lets go of a held fill. The strips let go by themselves. */
@@ -489,6 +502,7 @@ export class Modes {
     const steps = mode === 'track' && app.page === 'trig' && app.view !== 'synth';
     this.partList.hidden = mode !== 'song' || !!page;
     this.addPart.hidden = this.partList.hidden;
+    this.fillRow.hidden = this.partList.hidden;
     app.trackList.hidden = mode !== 'part' || text;
     app.display.hidden = !(mode === 'track' || page || (mode === 'part' && text));
     app.encoders.hidden = !(mode === 'track' || page) || app.view === 'synth';
@@ -504,8 +518,15 @@ export class Modes {
     this.master.classList.toggle('on', page === 'mst');
   }
 
+  /** SAVE flashes for as long as something is not saved. */
+  renderSave() {
+    const { app, mode } = this;
+    this.save.classList.toggle('unsaved', app.unsaved || (mode === 'set' && !!app.setAt()?.set.unsaved));
+  }
+
   render() {
     const { app, project } = this;
+    this.renderSave();
     const at = app.setAt();
     const part = app.editPart();
     const track = app.curTrack();
@@ -532,7 +553,7 @@ export class Modes {
   renderLists() {
     if (this.app.dragging) return; // the dragged row has to stay in the page; drawn when it is let go
     if (this.mode === 'set') this.renderSet();
-    if (this.mode === 'song') this.renderParts();
+    if (this.mode === 'song') { this.renderFills(); this.renderParts(); }
   }
 
   /** A row of a list: a wide button to play it, then smaller ones. */
@@ -569,27 +590,25 @@ export class Modes {
   renderParts() {
     const { app, seq, project } = this;
     const all = this.entries();
-    const key = all.map((e) => [e.slot ? 1 : 0, e.fill, e.name, e.part?.id, e.part?.color, e.part?.length]);
-    this.rebuild(this.partList, JSON.stringify(key), () => {
+    const ahead = app.nextSong();
+    const key = all.map((e) => [e.slot ? 1 : 0, e.name, e.part?.id, e.part?.color, e.part?.length]);
+    this.rebuild(this.partList, JSON.stringify([key, ahead]), () => {
       const made = all.map((e, i) => {
         const { part, name, slot } = e;
         const long = part ? bars(part) : '';
         const el = this.row({
-          title: e.fill ? 'A fill: plays at once, to the end of the bar. Hold its key to keep it going' : 'This part comes next, and the song goes on from there. Drag it to move it. Hold it to repeat, copy or delete it',
-          on: { click: () => { this.partDown(this.entries()[i], 'row'); setTimeout(() => this.fillUp('row'), 60); } },
+          title: 'This part comes next, and the song goes on from there. Drag it to move it. Hold it to repeat, copy or delete it',
+          on: { click: () => this.partDown(this.entries()[i], 'row') },
         }, i + 1, name, e.repeats >= 0 ? `REPEAT OF ${e.repeats + 1}` : long, part?.color ?? '#555',
         slot && h('button.row-rep', { title: 'How many times in a row it plays', on: { click: () => app.cycleRepeat(e.at) } }),
         h('button.row-x.edit', { title: `Delete ${name}`, 'aria-label': `Delete ${name}`, on: { click: () => app.deleteEntry(this.entries()[i]) } }, '×'),
         h('span.grip.edit', { title: 'Drag to move' }, '≡'));
         el.classList.toggle('slot', !!slot);
-        el.classList.toggle('fill', !!e.fill);
         return el;
       });
-      const heads = new Map(); // row -> what stands over it
-      const head = (i, text, small) => heads.set(i, h('h2.divide', text, h('small', small)));
-      head(all.findIndex((e) => !e.slot && !e.fill), 'NOT IN THE ORDER', 'PLAYS FROM ITS KEY, OR DRAG IT UP');
-      head(all.findIndex((e) => e.fill), 'FILLS', 'PLAY AT ONCE');
-      return made.flatMap((el, i) => (heads.has(i) ? [heads.get(i), el] : [el]));
+      const spare = all.findIndex((e) => !e.slot);
+      if (spare >= 0) made.splice(spare, 0, h('h2.divide', 'NOT IN THE ORDER', h('small', 'PLAYS FROM ITS KEY, OR DRAG IT UP')));
+      return ahead ? [...made, this.aheadBox(ahead)] : made;
     });
     const now = this.nowAt();
     const open = now < 0 ? app.editPart()?.id : null;
@@ -601,10 +620,49 @@ export class Modes {
       el.classList.toggle('current', cur);
       el.classList.toggle('queued', next);
       el.querySelector('.row-state').textContent = next ? 'NEXT' : '';
-      if (e.slot) el.querySelector('.row-rep').textContent = cur && seq.playing ? `${seq.songRepeat + 1}/${e.slot.repeat}` : `×${e.slot.repeat}`;
+      if (e.slot) el.querySelector('.row-rep').textContent = cur && seq.playing && !seq.mix ? `${seq.songRepeat + 1}/${e.slot.repeat}` : `×${e.slot.repeat}`;
     });
+    const { mix } = seq;
+    const state = this.partList.querySelector('.ahead-state');
+    if (state) state.textContent = mix ? `MIXING IN ${Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1)}/${mix.plan.bars}` : '';
     app.follow(this.partList, project, now);
     this.renderHeld();
+  }
+
+  /** Below the line: the song that comes after this one, to look at only. */
+  aheadBox({ name, about, parts }) {
+    return h('section.ahead', { 'aria-label': `Next song: ${name}` },
+      h('h2.ahead-head', h('small', 'NEXT SONG'), h('b', name), h('small.ahead-about', about), h('small.ahead-state')),
+      ...parts.map((p, i) => h('div.ahead-row', { style: { '--part': p.color } }, h('span.row-num', String(i + 1)), h('b', p.name), h('small', p.long), h('span.grow'), h('small', `×${p.repeat}`))));
+  }
+
+  /** The fills, in a row over the parts: they have no place in the order. A tap plays one, a hold opens its menu. */
+  renderFills() {
+    const { app, seq } = this;
+    const all = this.fillEntries();
+    this.fillRow.classList.toggle('none', !all.length);
+    this.rebuild(this.fillRow, JSON.stringify(all.map((e) => [e.name, e.part.id])), () => [
+      h('small', 'FILLS'),
+      h('div.fill-chips', ...all.map((e, i) => {
+        const el = h('button.chip', { title: 'Plays at once, to the end of the bar. Hold it to copy, rename or delete it' }, e.name);
+        const entry = () => this.fillEntries()[i];
+        let timer = null;
+        el.addEventListener('pointerdown', (ev) => {
+          if (ev.button || app.phone) return;
+          timer = setTimeout(() => { window.addEventListener('pointerup', eatClick, { capture: true, once: true }); app.pickEntry(entry()); }, MENU_MS);
+        });
+        for (const type of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(type, () => clearTimeout(timer));
+        el.addEventListener('contextmenu', (ev) => { ev.preventDefault(); if (ev.pointerType !== 'touch' && !app.phone) { clearTimeout(timer); app.pickEntry(entry()); } });
+        el.addEventListener('click', () => { this.partDown(entry(), 'row'); setTimeout(() => this.fillUp('row'), 60); });
+        return el;
+      })),
+      h('button.chip.plus.edit', { title: 'A new drum fill of one bar', 'aria-label': 'New drum fill', on: { click: () => app.newFill() } }, '+'),
+    ]);
+    const open = this.nowAt() < 0 ? app.editPart()?.id : null;
+    this.fillRow.querySelectorAll('.fill-chips .chip').forEach((el, i) => {
+      el.classList.toggle('on', all[i].part.id === open);
+      el.classList.toggle('queued', seq.playing && seq.queuedSong == null && seq.queued === all[i].part.id);
+    });
   }
 
   partRows() { return [...this.partList.children].filter((el) => el.classList.contains('row')); }
@@ -639,7 +697,7 @@ export class Modes {
     this.bank[mode] = Math.min(this.bank[mode], this.bankCount() - 1);
     app.renderStepPages();
     this.keyHint.textContent = mode === 'set' ? 'KEYS: PLAY A SONG OF THE SET NEXT'
-      : mode === 'song' ? 'KEYS: PLAY A PART NEXT. RED KEYS ARE FILLS, THEY PLAY AT ONCE: TAP OR HOLD'
+      : mode === 'song' ? 'KEYS: PLAY A PART NEXT. HOLD FILL AND THEY ARE THE FILLS'
         : mode === 'fill' ? 'KEYS: PLAY A FILL. FILL ALONE PLAYS THE LAST ONE PICKED' : this.peek ? 'KEYS: PICK A TRACK. LET GO OF TRACK AND THEY ARE THE STEPS AGAIN' : app.phone ? 'KEYS: HEAR A TRACK' : 'KEYS: OPEN A TRACK';
     const at = mode === 'set' ? app.setAt() : null;
     const next = mode === 'set' ? app.nextUp()?.place : null;
@@ -659,7 +717,6 @@ export class Modes {
       } else if (item && mode === 'song') {
         s.name = item.name;
         s.color = item.part?.color;
-        s.fill = !!item.fill;
         s.on = item.slot ? item.at === slotNow : item.part.id === open;
         s.next = seq.playing && (item.slot ? seq.queuedSong === item.at : seq.queuedSong == null && seq.queued === item.part.id);
         s.state = s.next ? 'NEXT' : '';
@@ -693,10 +750,9 @@ export class Modes {
     if (this.mode !== 'song' && !fills) { this.pads.forEach(({ el }) => el.classList.remove('held')); return; }
     const { seq } = this;
     const filling = seq.playing && (seq.fillHeld || seq.pos < seq.fillUntil) ? seq.fillPart()?.id : null;
-    const all = this.entries();
-    const held = (e) => !!filling && !!e?.fill && e.part.id === filling;
-    this.pads.forEach(({ el }, k) => el.classList.toggle('held', fills ? !!filling && this.keyed()[this.at(k)]?.id === filling : held(all[this.at(k)])));
-    this.partRows().forEach((el, i) => el.classList.toggle('held', held(all[i])));
+    const all = this.fillEntries();
+    this.pads.forEach(({ el }, k) => el.classList.toggle('held', fills && !!filling && this.keyed()[this.at(k)]?.id === filling));
+    this.fillRow.querySelectorAll('.fill-chips .chip').forEach((el, i) => el.classList.toggle('held', !!filling && all[i]?.part.id === filling));
   }
 
   renderHot() {
@@ -740,6 +796,14 @@ export class Modes {
   /** Where the part is, as a line through the lanes. */
   renderPlayhead(at) { this.app.trackList.style.setProperty('--at', at < 0 ? '-1' : at.toFixed(4)); }
 
+  /** SONG in a set: what plays, and what comes when the song is over. */
+  songStatus(part, next, left) {
+    const { app, seq } = this;
+    if (!seq.playing) return `THE PARTS PLAY IN THIS ORDER, THEN ${next}${app.phone ? '' : '. HOLD A PART TO REPEAT OR COPY IT'}`;
+    const when = left ? `AFTER ${left} MORE PART${left > 1 ? 'S' : ''}` : `WHEN ${part} ENDS`;
+    return `NOW IN ${part}. ${next} COMES ${when}`;
+  }
+
   /** What plays, and what a press does, in a sentence. A message takes its place for a moment. */
   renderStatus() {
     const { app, seq, project, mode } = this;
@@ -753,7 +817,7 @@ export class Modes {
     const part = name(seq.partId);
     const loop = `${name(app.editPart()?.id)} ${seq.playing ? 'GOES ROUND' : 'IS OPEN'}`;
     const up = seq.playing && (app.cue || seq.mixSoon);
-    const next = mode === 'set' || up ? app.nextUp()?.name : null;
+    const next = mode === 'set' || mode === 'song' || up ? app.nextUp()?.name : null;
     const left = seq.partsLeft;
     this.modeBtns.set.el.classList.toggle('waiting', !!(up && next && seq.waits && !seq.mix));
     // a repeated part is one part: say where else a change will be heard (a phone changes nothing)
@@ -771,6 +835,7 @@ export class Modes {
             : reach ? reach
             : mode === 'set' && seq.playing && !project.song.length ? `${songName(project)} HAS NO ORDER YET, SO ${part} GOES ROUND. TAP A SONG TO PLAY IT NEXT`
             : mode === 'set' ? `${songName(project)}${next ? `, THEN ${next}. ${seq.playing ? 'TAP A SONG TO PLAY IT NEXT' : 'TAP A SONG TO OPEN IT'}` : ' PLAYS ROUND AND ROUND'}`
+              : mode === 'song' && next && project.song.length ? this.songStatus(part, next, left)
               : mode === 'song' ? (project.song.length ? `THE SONG GOES ROUND IN THIS ORDER${seq.playing ? `, NOW IN ${part}` : app.phone ? '' : '. HOLD A PART TO REPEAT OR COPY IT'}` : `${part} GOES ROUND UNTIL THERE IS AN ORDER`)
                 : `${loop}${shared || (mode === 'part' ? app.phone ? '' : '. TAP A TRACK TO OPEN IT' : '')}`;
   }

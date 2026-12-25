@@ -10,7 +10,7 @@ A set holds songs, a song holds parts, a part holds tracks. **SET**, **SONG**, *
 | Mode | Screen | Plays | The sixteen keys | SAVE keeps |
 | --- | --- | --- | --- | --- |
 | SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | play a song next; twice: mix it in when the part ends. It comes in SONG too; in PART and TRACK it waits (SET pulses) until you go back | the set |
-| SONG | its parts in order, then its fills | the song, round and round | a part plays next, a fill (red key) at once | the song |
+| SONG | its fills in a row, its parts in order, then (below a line, only to look at) the next song of the set | on through the set, as in SET; a song alone in its set, or in none, goes round | a part plays next | the song |
 | PART | its tracks, sixteen steps wide | the part | open a track | the part, with the sound of its tracks |
 | TRACK | one track, sixteen steps large | the part | the steps | the part the track sits in |
 
@@ -23,6 +23,7 @@ The panel only shows what a hardware panel could: a section key has one backligh
 The built-in sets are one table, `SETS` in [`web/src/model/songs.js`](../web/src/model/songs.js). Your own sets, changes to built-in sets and your songs are in localStorage (`grv8.sets.v1`, `grv8.songs.v1`), handled by [`web/src/model/sets.js`](../web/src/model/sets.js). Once you save a built-in set or song, it opens as you saved it; the app has no way back to how it came. SONG > MORE > SAVE AS A NEW SONG and SET > MORE > COPY SET keep both.
 
 * **A new song**: + NEW SONG at the top of the song list (tap the song's name in SONG), or SONG > MORE > NEW SONG. In SET, + ADD SONG > + NEW SONG asks for a name and puts it in the set at once. EMPTY has the eight starter sounds at 120 BPM; KEEP THESE SOUNDS keeps the open song's tracks, tempo and master (`emptyProject` in [`web/src/model/project.js`](../web/src/model/project.js)). The first SAVE asks for a name. A new song that was never saved is kept when another one opens (`keepDraft`); other unsaved changes go when the next song comes in.
+* **NOT SAVED**: SAVE flashes in every mode for as long as the open song (in SET also the set) has changes that were not saved. They are gone when the next song comes in. It stops after SAVE and after undoing everything, and survives a reload (`grv8.unsaved.v1`). In SET, SAVE keeps the set and the open song.
 * **SAVE in PART and TRACK** writes only that part and the sounds, and says so when more of the song changed (`savePartOf`, `moreToSave`).
 * **Adding**: the bar under each list, + ADD SONG, + ADD PART, + ADD TRACK. Your own songs are at the top of the song list.
 * **UMBRA** and **INFINITY** are sets of one song that write fresh episodes for ever, with gradual tempo changes and related keys. In a set with other songs they play one episode and move on.
@@ -32,11 +33,11 @@ The built-in songs live in `web/src/model/songs*.js` as plain notation, and are 
 
 ## Parts
 
-* The song is one list: the parts in their order, then the fills, which have no place in it. Drag a row to move it, tap ×1 for how many times in a row it plays, × deletes it. Hold a row (or right-click) for REPEAT, COPY, RENAME and DELETE. At most 64 parts.
+* The song is one list: the parts in their order. The fills, which have no place in it, stand in a row over it: tap one to play it, hold it (or right-click) for COPY, RENAME and DELETE, + writes a new one. Below the line at the end is the next song. What you changed and did not save is gone when that one comes in; SAVE flashes until then. Drag a row to move it, tap ×1 for how many times in a row it plays, × deletes it. Hold a row (or right-click) for REPEAT, COPY, RENAME and DELETE. At most 64 parts.
 * **REPEAT** is the same part again: change one and all change. **COPY** starts the same and then goes its own way.
 * A tapped part plays when the current one ends and the song goes on from there. A part added while the song plays is the one PART opens next.
 * **FORM** puts the parts in a ready-made order by their names (INTRO, VERSE, BUILD, DROP, BREAK, OUTRO and similar): classic, short, big build, double drop, breakdown, journey or DJ tool. See [`web/src/model/forms.js`](../web/src/model/forms.js).
-* **Fills**: every built-in song keeps the fill and the build it was written with, and adds two drum fills (FILL 2, FILL 3) and a second build (BUILD 2); which moves a song gets is in [`web/src/model/song-moves.js`](../web/src/model/song-moves.js). + ADD PART > NEW DRUM FILL writes one led by the kick; PART > MORE > MAKE IT A FILL turns any part into one.
+* **Fills**: every built-in song keeps the fill and the build it was written with, and adds two drum fills (FILL 2, FILL 3) and a second build (BUILD 2); which moves a song gets is in [`web/src/model/song-moves.js`](../web/src/model/song-moves.js). + at the end of the FILLS row writes one led by the kick; PART > MORE > MAKE IT A FILL turns any part into one.
 * **For the whole song**, in SONG: KIT, LEVELS (the volume of all tracks side by side) and MASTER (key Y). MORE > SWING OF THE SONG sets how late every second step comes.
 
 ## On an iPad

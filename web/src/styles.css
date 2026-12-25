@@ -66,7 +66,7 @@ a.small { display: inline-flex; align-items: center; text-decoration: none; }
   --rail: 132px; height: 100%; min-height: 600px; display: grid; gap: 10px 12px;
   grid-template: 'rail screen deck' minmax(0, 1fr) 'side screen tempo' 62px 'knobs knobs knobs' auto 'sections sections sections' auto 'keys keys keys' auto / var(--rail) minmax(0, 1fr) var(--rail);
 }
-.mode, .deck-key, .under-key, .head-key, .choose, .row-main, .row-rep, .pad {
+.mode, .deck-key, .under-key, .head-key, .choose, .row-main, .row-rep, .pad, .chip {
   border: 1px solid #0008; border-radius: 3px; background: linear-gradient(180deg, var(--key-hi), var(--key)); box-shadow: 0 2px 0 #0009;
   font-weight: 800; letter-spacing: 0.05em; color: var(--text); min-width: 0;
 }
@@ -85,6 +85,11 @@ html:not(.phone) .under { display: none; }
 .deck-key, .deck .transport { padding: 6px; align-items: center; text-align: center; }
 .deck-key span { font-size: 18px; letter-spacing: 0.1em; }
 .deck-key b { font: 600 12px var(--mono); letter-spacing: 0; color: var(--soft); }
+/* SAVE flashes while something is not saved, like a backlight that goes on and off */
+.deck-key.unsaved { animation: unsaved 1s step-end infinite; }
+.deck-key.unsaved span, .deck-key.unsaved b { color: inherit; }
+@keyframes unsaved { 0% { background: #ffb02e; border-color: #ffb02e; color: #141414; } 50% { background: #1c1c1e; border-color: #ffb02e; color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { .deck-key.unsaved { animation: none; background: #ffb02e; color: #141414; } }
 .mode b { max-width: 100%; font: 600 12px var(--mono); letter-spacing: 0; color: var(--soft); }
 .mode small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 10px var(--mono); letter-spacing: 0; }
 .mode.on { background: #2a1b17; border-color: var(--accent); }
@@ -152,9 +157,23 @@ button.machine { flex: 0 1 auto; min-width: 90px; height: 44px; overflow: hidden
 .row.current b { color: #fff; }
 .row.queued { box-shadow: inset 0 0 0 1px var(--accent); }
 .row.queued .row-state { animation: blink 0.5s steps(1) infinite; }
-.row.fill .row-detail { color: var(--accent); }
-.row.held { background: var(--accent); }
-.row.held * { color: #141414; }
+.fill-row { flex: none; display: flex; align-items: center; gap: 8px; }
+.fill-row[hidden] { display: none; }
+.fill-row > small { flex: none; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; color: var(--soft); }
+.fill-chips { flex: 0 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chip { flex: none; height: 40px; min-width: 52px; padding: 0 13px; border-left: 4px solid var(--accent); font-size: 12px; font-weight: 800; white-space: nowrap; -webkit-touch-callout: none; }
+.chip.plus { border-left-width: 1px; border-left-color: var(--line); font-size: 18px; }
+.chip.on { background: color-mix(in srgb, var(--accent) 26%, #161618); }
+.chip.queued { box-shadow: inset 0 0 0 1px var(--accent); }
+.chip.held { background: var(--accent); color: #141414; }
+/* below the line: the next song, to look at only */
+.ahead { flex: none; margin-top: 10px; padding-top: 10px; border-top: 2px solid #55555c; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.ahead-head { margin: 0 0 4px; padding: 0 10px 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 14px; letter-spacing: 0.06em; }
+.ahead-head small { flex: none; font-size: 11px; color: var(--soft); }
+.ahead-head .ahead-about { flex: 0 1 auto; }
+.ahead-head .ahead-state { font-weight: 800; color: var(--accent); }
+.ahead-row { height: 32px; padding-right: 14px; display: flex; align-items: center; gap: 10px; border-left: 4px solid var(--part); background: #0e0e10; font-size: 13px; opacity: 0.5; }
+.ahead-row small { font-size: 11px; color: var(--soft); }
 /* a row under the finger, and the gap it would land in */
 .row.lifted { opacity: 0.35; }
 .row.drop-before { box-shadow: 0 -3px 0 var(--accent); }
@@ -491,7 +510,8 @@ html.phone .row-num { width: 2ch; margin-left: 5px; }
 html.phone .row-main { gap: 7px; padding-right: 6px; font-size: 13px; }
 html.phone .row-rep { min-width: 36px; pointer-events: none; }
 html.phone .part-list .row-detail, html.phone .set-list .row-detail { display: none; }
-html.phone .part-list .row.fill .row-detail { display: block; }
+html.phone .fill-row.none { display: none; }
+html.phone .chip { height: 44px; }
 html.phone .row-state { margin-left: auto; }
 html.phone .tlabels { width: 78px; }
 html.phone .scr-status { white-space: normal; font-size: 11px; line-height: 14px; min-height: 28px; }
