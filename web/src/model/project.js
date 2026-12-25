@@ -74,7 +74,7 @@ export function copyTrack(project, index) {
     if (!taken.has(trackSlug(copy))) break;
   }
   copy.mute = true;
-  copy.solo = false;
+  delete copy.solo;
   project.tracks.push(copy);
   for (const part of project.parts) {
     part.tracks.push(structuredClone(part.tracks[index]));
@@ -339,6 +339,7 @@ export function validateProject(p) {
   if (/^UMBRA II( GRAIN| SYNC)?$/.test(p.kit?.name)) p.kit.name = p.kit.name.replace('UMBRA II', 'PENUMBRA');
   // Older projects: no insert effects, LFOs or list of fills yet.
   for (const t of p.tracks) {
+    for (const k of ['solo', 'fillArm']) if (!t[k]) delete t[k];
     t.mix = { ...mixDefaults(), ...t.mix };
     // MIDI out: the channel (1 to 16) of an external synth this track plays on
     if (t.midi && !(Number.isInteger(t.midi.ch) && t.midi.ch >= 1 && t.midi.ch <= 16)) delete t.midi;

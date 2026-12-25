@@ -132,7 +132,7 @@ export class Screen {
     const [x0, y, h] = [40, 6, 198 + this.spare];
     const cw = (W - x0 - 12) / 16;
     const drag = this.drag?.ti === ti ? this.drag : null;
-    const playing = app.seq.playing && app.seq.partId === part.id ? app.playStep % (first < tl ? tl : part.length) : -1;
+    const playing = app.seq.playing && app.playPart === part.id ? app.playStep % (first < tl ? tl : part.length) : -1;
     const lane = { page: 'trig', x0, y, h, cw, len: 16, tl, ti, first, pitched, partId: part.id };
     this.lane = lane;
     c.fillStyle = '#0c0c0c';
@@ -677,7 +677,7 @@ export class Screen {
     const notes = steps.filter((s) => s?.notes?.length).map((s) => s.notes[0]);
     const lo = Math.min(...notes);
     const hi = Math.max(...notes);
-    const playing = app.seq.playing && app.seq.partId === part.id ? app.playStep % tl : -1;
+    const playing = app.seq.playing && app.playPart === part.id ? app.playStep % tl : -1;
     for (let i = 0; i < tl; i++) {
       const x = x0 + i * cw;
       if (i % 4 === 0) { c.fillStyle = i % 16 === 0 ? '#2a2a2a' : '#141414'; c.fillRect(x, y0 + 1, 1, gh - 1); }

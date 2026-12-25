@@ -29,8 +29,9 @@ import { randomFill } from '../model/drum-moves.js';
 import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
 import { keyOf, pc, songKey } from '../model/key.js';
 import { onHold } from './drag.js';
+import { whatChanged } from '../model/changes.js';
 import { ROOTS, SCALES, floorNote, genDefaults, genOf, generate, lockPattern, rootOf, setSongKey, withKey } from '../model/gen.js';
-import { askText, pick, pickGrouped } from './dialog.js';
+import { askText, pick, pickGrouped, closeDialogs } from './dialog.js';
 import { NO_ROOM, addSongs, keepOpenSong, newSet, pickFromSongs } from './sets.js';
 import { MODES, Modes, PLAYS, SONG_PAGES, songName } from './modes.js';
 import { usesSamples } from '../engine/samples.js';
@@ -82,6 +83,12 @@ const HOT_BACK = 180; // ms an effect takes to slide back when it is let go
 const STRIPS_KEY = 'grv8.strips.v1';
 const STRIPS = ['filter', 'echo', 'wash', 'rise'];
 const RETRIGS = [1, 2, 3, 4, 6, 8];
+
+/** Turns a track's M, S or FILL on or off. Off leaves no trace but M's, so on and off again is no change to the song. */
+function flip(track, key) {
+  if (key === 'mute' || !track[key]) track[key] = !track[key];
+  else delete track[key];
+}
 
 export class App {
   constructor(root, store) {
@@ -197,6 +204,8 @@ export class App {
     const was = this.mode;
     const steps = (m) => m === 'part' || m === 'track'; // between these two the part on the screen stays, also when it is still to come
     if (!steps(mode) || !steps(this.mode)) this.ahead = null;
+    // a part that was only opened to look at or work on is not one to play next
+    if (!steps(mode) && steps(was) && this.seq.queued && this.seq.queuedSong == null) this.seq.unqueue();
     // what you change has to stay: a song on its way in steps back, and waits as it does for any open part
     const held = steps(mode) && !this.phone && this.seq.mix ? this.djNext.name : null;
     if (held) { this.seq.cancelMix(); this.renderBpm(); }
@@ -755,7 +764,7 @@ export class App {
     const steps = this.shown === 'part' || this.shown === 'track';
     const pages = steps ? Math.ceil(this.shownLen() / 16) : modes.bankCount();
     const on = steps ? this.stepPage : modes.bank[modes.mode];
-    const now = steps && this.seq.playing && this.playStep >= 0 && part.id === this.seq.partId ? Math.floor((this.playStep % part.length) / 16) : -1;
+    const now = steps && this.seq.playing && this.playStep >= 0 && part.id === this.playPart ? Math.floor((this.playStep % part.length) / 16) : -1;
     this.stepPages.style.setProperty('--beat', `${(60 / this.project.bpm).toFixed(3)}s`);
     this.sections.forEach((el, pg) => {
       el.classList.toggle('lit', pg < pages);
@@ -802,11 +811,18 @@ export class App {
     el.addEventListener('click', () => {
       if (held) { held = false; return; }
       if (this.shown === 'set' || this.shown === 'song') { this.modes.pickBank(pg); return; }
-      this.stepPage = pg;
-      this.renderSteps();
+      this.showSection(pg);
       const len = this.shownLen();
       if (pg * 16 >= len) this.say(this.shown === 'track' ? `${this.curTrack().name} IS ${len} STEPS, THIS IS A REPEAT. ADD A NOTE OR HOLD THE KEY TO MAKE IT ${pg * 16 + 16}` : `${this.editPart().name} IS ${len} STEPS, THIS IS A REPEAT`, false, 3500);
     });
+  }
+
+  /** Shows another sixteen steps. A step that is no longer on the screen is no longer selected, or the knobs would still turn it. */
+  showSection(pg) {
+    const moved = pg !== this.stepPage;
+    this.stepPage = pg;
+    if (moved && this.selSteps.size) this.clearSelection();
+    else this.renderSteps();
   }
 
   /** The length in words, over the steps: − and + take away or add sixteen. */
@@ -826,10 +842,9 @@ export class App {
     const len = (pg + 1) * 16;
     const old = trackLen(part, ti);
     const lost = part.tracks[ti].slice(len, old).some(Boolean);
-    this.stepPage = pg;
     if (len !== old) this.store.edit('steps', () => endTrack(part, ti, len));
     for (const i of [...this.selSteps]) if (i >= len) this.selSteps.delete(i);
-    this.renderSteps();
+    this.showSection(pg);
     this.say(`${this.curTrack().name} IS ${len} STEPS${lost ? '. UNDO BRINGS THE NOTES AFTER IT BACK' : len > old ? `, ${old + 1}-${len} REPEAT ${old - 15}-${old}` : ''}`, false, 3500);
   }
 
@@ -858,9 +873,9 @@ export class App {
     // a looping track shows its own steps going round; its repeats, where the part is
     const tlen = part ? trackLen(part, this.track) : 16;
     const at = part && this.playStep >= 0 ? this.playStep % (this.stepPage * 16 < tlen ? tlen : part.length) : -1;
-    const k = this.seq.playing && this.seq.partId === part?.id && Math.floor(at / 16) === this.stepPage ? at % 16 : -1;
+    const k = this.seq.playing && this.playPart === part?.id && Math.floor(at / 16) === this.stepPage ? at % 16 : -1;
     this.stepKeys.forEach((key, i) => key.el.classList.toggle('play', i === k));
-    const step = part && this.playStep >= 0 && this.seq.partId === part.id ? this.playStep % part.length : -1;
+    const step = part && this.playStep >= 0 && this.playPart === part.id ? this.playStep % part.length : -1;
     this.modes.renderPlayhead(Math.floor(step / 16) === this.stepPage ? (step % 16) / 16 : -1);
   }
 
@@ -1065,7 +1080,7 @@ export class App {
   /** The first SAVE of a song asks what it is called, so that it never lands on top of another. */
   async nameNewSong() {
     const name = (await askText('NAME OF THE SONG', this.project.name))?.trim().toUpperCase().slice(0, 24);
-    if (!name) return false;
+    if (!name) return false; // also when the next song came in meanwhile
     if (songOf({ name })) { this.say(`THERE IS A ${name} ALREADY: PICK ANOTHER NAME`, true, 4000); return false; }
     if (name !== this.project.name) this.renameSong(name);
     return true;
@@ -1084,8 +1099,10 @@ export class App {
       }
     }
     if (!this.store.undoStack.length) { this.say('NOTHING TO UNDO'); return; }
+    const was = structuredClone(this.project);
     this.store.undo();
-    this.say(`UNDONE IN ${songName(this.project)}`, false, 1200);
+    const what = whatChanged(was, this.project);
+    this.say(what ? `UNDONE: ${what}` : `UNDONE IN ${songName(this.project)}`, false, 2000);
   }
 
   /** The open song goes by another name, and keeps its place in the set. */
@@ -1114,6 +1131,7 @@ export class App {
         this.modes.render();
       },
       handover: (b) => {
+        closeDialogs(); // they are about the song that goes
         this.setPlace(this.djNext.place);
         this.cue = null;
         keepDraft(this.project);
@@ -1310,8 +1328,14 @@ export class App {
 
   stop() {
     this.pendingPlay = null;
+    const open = this.ahead;
+    const slot = this.seq.queuedSong;
     this.seq.stop(); this.playStep = -1;
     this.ahead = null;
+    if (open) { // the part on the screen is the one PLAY starts with
+      if (slot != null) this.seq.songIndex = slot;
+      this.cuePart(open, slot);
+    }
     this.cue = null;
     this.renderPlayhead(); this.codeView.markStep(-1);
   }
@@ -1319,14 +1343,18 @@ export class App {
   bindSequencer() {
     const { seq } = this;
     seq.addEventListener('step', (e) => {
-      const { step, hits } = e.detail;
+      const { step, partId } = e.detail;
       this.playStep = step;
+      this.playPart = partId;
+      // the lights belong to the tracks on the screen: a part that still waits has none
+      const waits = (this.mode === 'part' || this.mode === 'track') && this.editPart()?.id !== partId;
+      const hits = waits ? null : e.detail.hits;
       if (this.seq.evolved) { this.seq.evolved = false; this.store.changed('steps'); }
       const now = performance.now();
       hits?.forEach((ti) => { this.flash[ti] = now; this.trackRows[ti].led.classList.add('hit'); });
       setTimeout(() => hits?.forEach((ti) => { this.trackRows[ti]?.led.classList.remove('hit'); }), 90);
       this.modes.step(hits);
-      this.codeView.markStep(step);
+      this.codeView.markStep(waits ? -1 : step);
       if (this.seq.mix) {
         const bar = Math.floor(this.seq.mix.step / 16);
         if (bar !== this.djBar) { this.djBar = bar; this.modes.render(); this.bpmEl.innerHTML = `<b>${this.seq.tempo().toFixed(1)}</b><small>BPM</small>`; }
@@ -1409,7 +1437,7 @@ export class App {
   /** M on a row. A phone has no S, so there it first ends a solo that keeps tracks quiet. */
   tapMute(i) {
     if (!this.phone || !this.project.tracks.some((t) => t.solo)) { this.toggleMute(i); return; }
-    this.store.edit('tracks', (p) => { for (const t of p.tracks) t.solo = false; });
+    this.store.edit('tracks', (p) => { for (const t of p.tracks) delete t.solo; });
     this.say('SOLO OFF');
   }
   /** What keeps tracks quiet, for the sign on the screen: a solo first, then the mutes. Null when nothing does. */
@@ -1424,13 +1452,13 @@ export class App {
   endQuiet() {
     const q = this.quiet();
     if (!q) return;
-    this.store.edit('tracks', (p) => { for (const t of p.tracks) t[q.key] = false; });
+    this.store.edit('tracks', (p) => { for (const t of p.tracks) if (t[q.key]) flip(t, q.key); });
     this.say(q.key === 'solo' ? 'SOLO OFF' : `${q.names} ${q.names.includes(',') ? 'PLAY' : 'PLAYS'} AGAIN`);
   }
 
-  toggleSolo(i) { this.store.edit('tracks', (p) => { p.tracks[i].solo = !p.tracks[i].solo; }); }
+  toggleSolo(i) { this.store.edit('tracks', (p) => { flip(p.tracks[i], 'solo'); }); }
   toggleArm(i) {
-    this.store.edit('tracks', (p) => { p.tracks[i].fillArm = !p.tracks[i].fillArm; });
+    this.store.edit('tracks', (p) => { flip(p.tracks[i], 'fillArm'); });
     const lit = this.project.tracks.filter((t) => t.fillArm).map((t) => t.name);
     this.say(lit.length ? `THE FILL KEY CHANGES ONLY ${lit.join(', ')}. THE OTHER TRACKS CARRY ON` : 'THE FILL KEY CHANGES EVERY TRACK', false, 3200);
   }
@@ -2508,8 +2536,7 @@ export class App {
         this.screen.scrollNotes(e.key === 'ArrowUp' ? 1 : -1);
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        this.stepPage = (this.stepPage + (e.key === 'ArrowRight' ? 1 : 3)) % 4;
-        this.renderSteps();
+        this.showSection((this.stepPage + (e.key === 'ArrowRight' ? 1 : 3)) % 4);
       }
     });
     window.addEventListener('keyup', (e) => {

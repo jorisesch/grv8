@@ -112,7 +112,7 @@ export class CodeView {
     // the step spans of each track line, for the playhead
     this.rows = [...this.hl.querySelectorAll('.hl-row')].map((row) => [...row.querySelectorAll('.st')]).filter((r) => r.length);
     this.lit = [];
-    this.markStep(this.app.playStep ?? -1);
+    this.markStep(this.app.playPart === this.app.editPart()?.id ? this.app.playStep : -1);
     this.renderCursor();
   }
   renderLive() { this.liveBtn.classList.toggle('on', this.live); }
