@@ -133,6 +133,11 @@ button.machine { flex: 0 1 auto; min-width: 90px; height: 44px; overflow: hidden
 .grow { flex: 1; }
 .scr-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
 .scr-status { flex: none; min-height: 18px; font: 700 12px/18px var(--mono); letter-spacing: 0.02em; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scr-foot { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.scr-foot .scr-status { flex: 1; min-width: 0; }
+.quiet { position: relative; flex: none; height: 32px; padding: 0 12px; border: 1px solid #e6e6e6; border-radius: 2px; color: #111; background: #e6e6e6; font: 800 12px/1 var(--mono); white-space: nowrap; }
+.quiet.solo { border-color: #ffb02e; background: #ffb02e; }
+.quiet::after { content: ''; position: absolute; inset: -6px -8px; } /* a finger needs more than it shows */
 .scr-status.news { color: #f0f0f0; }
 .scr-status.error { color: var(--accent); }
 

@@ -102,6 +102,8 @@ export class Modes {
     // a song with more than eight tracks: the first eight or the rest
     this.banks = ['1-8', '9-16'].map((name, i) => h('button.head-key', { title: `Tracks ${name}`, on: { click: () => app.setLevelBank(i) } }, name));
     this.bankSeg = either('Which tracks', ...this.banks);
+    // a solo or a mute is easy to forget: it shows in every mode, and one tap ends it
+    this.quiet = h('button.quiet', { hidden: true, on: { click: () => app.endQuiet() } });
     this.head = h('header.scr-head',
       on('set', this.set.el), on('song', this.song.el), on('song', this.kit.el), on('part', this.part.el), on('track', this.trackSeg), on('track', this.track.el),
       on('track', app.machineBtn), on('track', app.presetBtn), on('track', app.recBtn),
@@ -126,7 +128,7 @@ export class Modes {
       add('set', '+ ADD SONG', 'Put songs into this set', () => app.addSongsToSet()),
       this.addPart,
       add('part', '+ ADD TRACK', 'Add a track to this song. Every part gets it, empty until you write it', () => app.addTrack()),
-      this.status, app.dials);
+      h('div.scr-foot', this.status, this.quiet), app.dials);
     // the eight knobs, right under their names on the screen, and in TRACK the keys that say what they turn
     this.desk = h('div.desk', this.screen, app.encoders, this.keyRow = h('div.key-row', app.pageList));
     bindDrag(app, {
@@ -440,6 +442,7 @@ export class Modes {
 
   /** The same for a part that is not in the order: a fill while stopped, or one left out. */
   tapPart(id) {
+    this.app.touched = id;
     if (this.leaving()) return;
     if (this.seq.playing && this.seq.queued === id) this.stay();
     else this.app.cuePart(id);
@@ -455,6 +458,7 @@ export class Modes {
     const { seq, app, project } = this;
     seq.unqueue();
     seq.refindSlot();
+    app.touched = seq.partId;
     app.say(`STAYING IN ${project.parts.find((p) => p.id === seq.partId)?.name}`);
   }
 
@@ -528,6 +532,11 @@ export class Modes {
   render() {
     const { app, project } = this;
     this.renderSave();
+    const quiet = app.quiet();
+    this.quiet.hidden = !quiet;
+    this.quiet.classList.toggle('solo', quiet?.key === 'solo');
+    this.quiet.textContent = quiet ? `${quiet.text} ×` : '';
+    this.quiet.title = quiet ? `${quiet.names}. Tap: every track plays again` : '';
     const at = app.setAt();
     const part = app.editPart();
     const track = app.curTrack();

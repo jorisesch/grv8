@@ -288,9 +288,9 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <ol class="list">
     <li><b>Start.</b> Press <span class="key">Song</span>, tap the song's name at the top, and then <span class="key">+ New song</span>. <b>Empty</b> gives you one empty part, eight starter sounds and 120 BPM. <b>Keep these sounds</b> takes the tracks, the tempo and the master of the open song, without its notes.</li>
     <li><b>Write the kick.</b> You are in TRACK with the kick open. Tap keys 1, 5, 9 and 13, and press <span class="key">▶</span>: it plays while you go on.</li>
-    <li><b>Next track.</b> Hold <span class="key">Track</span> and tap one of the sixteen keys, or press <span class="key">›</span> at the top left. For a bassline, tap in the picture: higher is a higher note, always in the scale.</li>
+    <li><b>Next track.</b> Hold <span class="key">Track</span> and tap one of the sixteen keys, or press <span class="key">›</span> at the top left. For a bassline, tap in the picture: higher is a higher note, always in the scale. The key of the song stands at the bottom right of the picture; tap it to choose another.</li>
     <li><b>Shape the sound</b> with <span class="key">Sound</span> and the knobs. Tap the box beside the track's name for another machine, or <span class="key">Preset</span> for a ready-made sound.</li>
-    <li><b>More parts.</b> In <span class="key">Song</span>, press <span class="key">+ Add part</span>: <b>Copy</b> to change a part a little, <b>New</b> for an empty one, <b>Repeat</b> to play the same part once more. Then press <span class="key">Part</span>: it opens the part you just made.</li>
+    <li><b>More parts.</b> In <span class="key">Song</span>, press <span class="key">+ Add part</span>: <b>Copy</b> to change a part a little, <b>New</b> for an empty one, <b>Repeat</b> to play the same part once more. Then press <span class="key">Part</span>: it opens the part you made or tapped last.</li>
     <li><b>Put them in order</b> by dragging the rows, and tap ×1 to let a part play 2, 4 or 8 times.</li>
     <li><b>Balance.</b> <span class="key">Levels</span> in SONG has the volume of all tracks side by side.</li>
     <li><b>Save.</b> <span class="key">Save</span> asks for a name the first time.</li>
@@ -366,12 +366,14 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <div class="table"><table>
     <tbody>
       <tr><td>Tap a row, or its key</td><td>Opens the track in TRACK.</td></tr>
-      <tr><td><span class="key">M</span></td><td>Mute. <kbd>Shift</kbd> + a number key does the same.</td></tr>
+      <tr><td><span class="key">M</span></td><td>Mute, in every part. <kbd>Shift</kbd> + a number key does the same.</td></tr>
       <tr><td><span class="key">S</span></td><td>Solo.</td></tr>
       <tr><td><span class="key">Fill</span></td><td>Lit on some tracks: the FILL key changes only those, and the rest carry on. Lit on none: it changes every track.</td></tr>
       <tr><td><span class="key">+ Add track</span></td><td>A new track, in every part. A song has up to 16.</td></tr>
     </tbody>
   </table></div>
+  <p><b>Hold a row</b> to clear that track in this part only, or to copy, rename or delete it in every part.</p>
+  <p>While something is soloed or muted, a sign at the bottom right of the screen says so in every mode. Tap it and every track plays again.</p>
   <p>The name at the top goes to another part. While the song plays, you see the new part at once and hear it when the old one ends. <span class="key">More</span> copies, renames, clears or deletes the part, or makes it a fill. <span class="key">Grid</span> <span class="key">Text</span> switches the whole part to <a href="#code">text</a>.</p>
 </section>
 
@@ -392,8 +394,11 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p><b>Tap</b> an empty spot to add a note, or a note to remove it. <b>Drag</b> a note to change its pitch (<kbd>Shift</kbd> moves an octave). <b>Chords:</b> tap above or below a note to add another to the same step; dragging moves only the note you grab, the NOTE knob moves the whole chord. The scale is SCALE and ROOT on the GEN page; pick ALL 12 for every semitone.</p>
   <p><b>Other octaves:</b> drag an empty spot or the note names up or down, scroll, or press <kbd>↑</kbd> <kbd>↓</kbd>. An arrow at the edge marks a note that is out of view.</p>
 
+  <h3>The key of the song</h3>
+  <p>The rows of a melodic track are the notes of the song's key, which stands at the bottom right of the picture. Tap it to choose another; it holds for every track, and the notes you have stay as they are. AUTO follows the notes, and never moves the rows while a track is open.</p>
   <h3>Length</h3>
-  <p>A track is 16, 32, 48 or 64 steps long in each part. <span class="key">−</span> <span class="key">+</span> beside LENGTH take sixteen away or add sixteen empty ones; holding <span class="key">17-32</span> or another of those keys makes the track end there. A note written further on makes the track that long by itself. The part is as long as its longest track, and shorter tracks go round inside it: their repeats are drawn fainter.</p>
+  <p>A track is 16, 32, 48 or 64 steps long in each part. <span class="key">−</span> <span class="key">+</span> beside LENGTH take sixteen away or add sixteen that repeat the last ones; holding <span class="key">17-32</span> or another of those keys and letting go makes the track end there. A note written further on makes the track that long by itself. The part is as long as its longest track, and shorter tracks go round inside it: their repeats are drawn fainter.</p>
+  <p>To copy sixteen steps over another sixteen, hold their key and tap the other one: hold <span class="key">1-16</span>, tap <span class="key">33-48</span>. With a mouse: <span class="key">More</span> › <b>Pattern tools</b> › <b>Copy to</b>.</p>
   <p>To repeat everything and vary the second half, use <span class="key">More</span> › <b>Pattern tools</b> › <b>Double part length</b>.</p>
 
   <h3>One step at a time</h3>

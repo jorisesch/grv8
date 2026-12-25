@@ -11,7 +11,7 @@
 
 import { euclid } from './patterns.js';
 import { cloneStep } from './project.js';
-import { pc, songKey } from './key.js';
+import { keyOf, pc } from './key.js';
 
 export const SCALES = [
   ['MINOR', [0, 2, 3, 5, 7, 8, 10]],
@@ -30,6 +30,12 @@ export function genDefaults() {
   return { on: false, hits: 4, rot: 0, seed: 0, range: 12, scale: 0, root: 0, amount: 0.3 };
 }
 export const genOf = (track) => ({ ...genDefaults(), ...(track.gen ?? {}) });
+
+/** Gives the song a key, `{ root, scale }`, or null for AUTO. It counts for every track, so roots and scales of their own go. */
+export function setSongKey(project, key) {
+  if (key) project.key = key; else delete project.key;
+  for (const t of project.tracks) if (t.gen) { delete t.gen.root; if (key) t.gen.scale = key.scale; else delete t.gen.scale; }
+}
 
 /** A small seeded random generator (mulberry32): the same seed gives the same numbers. */
 export function seeded(seed) {
@@ -53,7 +59,7 @@ export function floorNote(track, steps) {
  * The GEN settings with the song's root filled in as `key`, for ROOT at AUTO. Only for passing on
  * to scaleNotes, generate and evolve: the track itself keeps ROOT at AUTO.
  */
-export function withKey(gen, project, track, key = gen.root > 0 ? null : songKey(project)) {
+export function withKey(gen, project, track, key = gen.root > 0 ? null : keyOf(project)) {
   if (gen.root > 0 || !key) return gen;
   const root = MAJOR_SCALES.includes(SCALES[gen.scale]?.[0]) ? key.major : key.minor;
   return { ...gen, key: pc(root - Math.round(track.mix?.transpose ?? 0)) };

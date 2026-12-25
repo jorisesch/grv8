@@ -282,7 +282,7 @@ test('every track is 16, 32, 48 or 64 steps long', async () => {
 });
 
 test('a note in a higher section makes a track that long, and the longer track sounds the same', async () => {
-  const { endTrack, reachStep, stepAt, trackLen } = await import('../src/model/project.js');
+  const { copyBar, endTrack, reachStep, stepAt, trackLen } = await import('../src/model/project.js');
   const part = demoProject().parts[0];
   const on = () => part.tracks[2].flatMap((s, i) => (s ? [i] : []));
   part.tracks[2] = part.tracks[2].map((_, i) => (i === 3 ? { vel: 0.8, prob: 1, len: 1 } : null));
@@ -299,7 +299,18 @@ test('a note in a higher section makes a track that long, and the longer track s
   assert.equal(part.length, 16);
   assert.deepEqual(on(), [3]);
   endTrack(part, 2, 64);
-  assert.deepEqual([part.length, on()], [64, [3]]);
+  assert.deepEqual([part.length, on()], [64, [3, 19, 35, 51]], 'a longer loop repeats the last sixteen');
+  part.tracks[2][20] = { vel: 0.8, prob: 1, len: 1 };
+  endTrack(part, 2, 32);
+  endTrack(part, 2, 48);
+  assert.deepEqual(on(), [3, 19, 20, 35, 36], 'the last sixteen, not the first');
+  copyBar(part, 2, 1, 0);
+  assert.deepEqual(on(), [3, 4, 19, 20, 35, 36]);
+  part.tracks[2][3].vel = 0.1;
+  assert.equal(part.tracks[2][19].vel, 0.8, 'a copy goes its own way');
+  endTrack(part, 2, 16);
+  copyBar(part, 2, 0, 2);
+  assert.deepEqual([part.length, on()], [48, [3, 4, 19, 20, 35, 36]], 'copying past the end makes the track longer');
 });
 
 test('GEN: a pattern from a few numbers, the same every time, in the scale', async () => {

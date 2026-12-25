@@ -196,7 +196,7 @@ export function moreToSave(project) {
   const shape = (p) => {
     const name = (id) => p.parts.find((x) => x.id === id)?.name;
     return JSON.stringify([
-      p.bpm, p.swing ?? 0, Object.entries(p.master ?? {}).sort(), p.song.map((e) => [name(e.part), e.repeat]), (p.fills ?? []).map(name).sort(),
+      p.bpm, p.swing ?? 0, p.key ?? null, Object.entries(p.master ?? {}).sort(), p.song.map((e) => [name(e.part), e.repeat]), (p.fills ?? []).map(name).sort(),
       p.parts.map((x) => [x.name, x.length, x.tracks.map((row, i) => [trackLen(x, i), row.slice(0, trackLen(x, i))])]),
     ]);
   };

@@ -15,7 +15,7 @@ import {
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
-  MAX_TRACKS, MIN_TRACKS, PART_COLORS, addTrack, clonePart, cloneStep, copyTrack, emptyProject, endTrack, fillParts, makePart, reachStep, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
+  MAX_TRACKS, MIN_TRACKS, PART_COLORS, addTrack, clonePart, cloneStep, copyBar, copyTrack, emptyProject, endTrack, fillParts, makePart, reachStep, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
   validateProject,
 } from '../model/project.js';
 import {
@@ -27,8 +27,9 @@ import { infinityLabel } from '../model/songs-infinity.js';
 import { FORMS, addSlot, buildForm, chainBars, moveSlot } from '../model/forms.js';
 import { randomFill } from '../model/drum-moves.js';
 import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
-import { songKey } from '../model/key.js';
-import { ROOTS, SCALES, floorNote, genDefaults, genOf, generate, lockPattern, rootOf, withKey } from '../model/gen.js';
+import { keyOf, pc, songKey } from '../model/key.js';
+import { onHold } from './drag.js';
+import { ROOTS, SCALES, floorNote, genDefaults, genOf, generate, lockPattern, rootOf, setSongKey, withKey } from '../model/gen.js';
 import { askText, pick, pickGrouped } from './dialog.js';
 import { NO_ROOM, addSongs, keepOpenSong, newSet, pickFromSongs } from './sets.js';
 import { MODES, Modes, PLAYS, SONG_PAGES, songName } from './modes.js';
@@ -94,6 +95,7 @@ export class App {
     this.track = 0;
     this.stepPage = 0;
     this.ahead = null; // a part picked while another one plays: on the screen already, not heard yet
+    this.touched = null; // the part last tapped or made: PART opens it
     this.selSteps = new Set();
     this.hoverStep = null;
     this.playStep = -1;
@@ -141,11 +143,12 @@ export class App {
   }
 
   /** PART and TRACK: opens another part. While a part plays, the new one is on the screen at once and heard when the old one ends. */
-  openPart(id) {
+  openPart(id, songIdx = null) {
     const { seq } = this;
+    this.touched = id;
     this.selSteps.clear();
     if (seq.playing && id === seq.partId) { seq.unqueue(); this.leaveAhead(); this.renderAll(); return; }
-    this.cuePart(id);
+    this.cuePart(id, songIdx);
     if (!seq.playing) return;
     this.ahead = id;
     this.renderAll();
@@ -189,15 +192,15 @@ export class App {
     const steps = (m) => m === 'part' || m === 'track'; // between these two the part on the screen stays, also when it is still to come
     if (!steps(mode) || !steps(this.mode)) this.ahead = null;
     this.mode = mode;
+    this.heldKey = null;
     if (this.message && !this.message.error) this.message = null; // what was said about a press in the last mode
     storage.set(MODE_KEY, mode);
     this.modes.release();
     this.clearSelection();
     this.syncPlayMode();
-    // a part added while the song plays is the one to write now, not the one playing
-    const { fresh } = this;
-    this.fresh = null;
-    if (fresh && (mode === 'part' || mode === 'track') && this.project.parts.some((p) => p.id === fresh)) this.openPart(fresh);
+    // the part to write is the one last tapped or made, whatever plays
+    const { touched } = this;
+    if (steps(mode) && !steps(was) && this.project.parts.some((p) => p.id === touched)) this.openPart(touched);
     this.modes.renderMode();
     this.showEntry();
     this.renderKnobs();
@@ -413,7 +416,7 @@ export class App {
     const size = (label, title, by) => h('button.head-key', { title, 'aria-label': title, on: { click: () => this.setLength(this.editLen() / 16 - 1 + by) } }, label);
     this.lenText = h('b');
     this.lenLess = size('−', 'Sixteen steps shorter', -1);
-    this.lenMore = size('+', 'Sixteen steps longer, empty', 1);
+    this.lenMore = size('+', 'Sixteen steps longer: they repeat the last sixteen', 1);
     this.lenBox = h('div.seg.length', { role: 'group', 'aria-label': 'Length of this track' }, this.lenLess, this.lenText, this.lenMore);
     // four keys for sixteen each: of the steps in PART and TRACK, of the songs or parts in SET and SONG
     this.sections = Array.from({ length: 4 }, (_, pg) => {
@@ -525,8 +528,9 @@ export class App {
       arm.classList.add('arm');
       const steps = h('span'); // how long it is, and what else to know
       const lane = h('div.lane');
-      const row = h('div.track-row', { title: 'Open this track', on: { click: (e) => { if (!e.target.closest('.tbtn')) this.openTrack(i); } } },
+      const row = h('div.track-row', { title: 'Open this track. Hold it to clear, copy, rename or delete it', on: { click: (e) => { if (!e.target.closest('.tbtn')) this.openTrack(i); } } },
         h('span.tnum', String(i + 1)), led, h('div.tlabels', name, h('div.tmach', steps)), lane, mute, solo, arm);
+      onHold(row, () => this.pickTrackMenu(i), (e) => !this.phone && !e.target.closest('.tbtn'));
       return { row, led, name, steps, lane, mute, solo, arm };
     });
     this.trackList.replaceChildren(...this.trackRows.map((r) => r.row));
@@ -752,21 +756,42 @@ export class App {
       el.classList.toggle('on', pg === on);
       el.classList.toggle('playing', pg === now);
       el.disabled = !steps && pg >= pages;
-      el.title = this.shown === 'track' ? 'Tap: show these sixteen steps. Hold: the track ends here'
+      el.title = this.shown === 'track' ? 'Tap: show these sixteen steps. Hold and let go: the track ends here. Hold and tap another: copy these steps there'
         : steps ? 'Show these sixteen steps of every track' : `The ${this.shown === 'set' ? 'songs' : 'parts'} the keys play`;
     });
   }
 
-  /** A section key: a tap shows its sixteen; in TRACK, holding it makes the track end there. */
+  /**
+   * A section key: a tap shows its sixteen. In TRACK, holding it and letting go makes the track end
+   * there; tapping another one while it is held copies its sixteen to that one.
+   */
   bindSection(el, pg) {
     let timer = null;
-    let held = false;
+    let held = false; // this press was more than a tap: no click after it
     el.addEventListener('pointerdown', (e) => {
       held = false;
       if (e.button || this.shown !== 'track') return;
-      timer = setTimeout(() => { held = true; this.setLength(pg); }, 550);
+      const from = this.heldSection;
+      if (from && from.pg !== pg) { held = true; from.used = true; this.copySection(from.pg, pg); return; }
+      const mine = { pg, long: false, used: false };
+      this.heldSection = mine;
+      timer = setTimeout(() => {
+        if (mine.used) return;
+        mine.long = held = true;
+        const end = pg * 16 + 16;
+        this.say(`${end === this.editLen() ? '' : `LET GO: ${this.curTrack().name} ENDS AT ${end}. `}TAP ANOTHER 16 TO COPY ${end - 15}-${end} THERE`, false, 6000);
+      }, 550);
     });
-    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(type, () => clearTimeout(timer));
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+      el.addEventListener(type, (e) => {
+        clearTimeout(timer);
+        const mine = this.heldSection;
+        if (mine?.pg !== pg) return;
+        this.heldSection = null;
+        if (mine.used) held = true;
+        else if (mine.long && type === 'pointerup' && this.shown === 'track' && el.contains(document.elementFromPoint(e.clientX, e.clientY))) this.setLength(pg);
+      });
+    }
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('click', () => {
       if (held) { held = false; return; }
@@ -799,7 +824,19 @@ export class App {
     if (len !== old) this.store.edit('steps', () => endTrack(part, ti, len));
     for (const i of [...this.selSteps]) if (i >= len) this.selSteps.delete(i);
     this.renderSteps();
-    this.say(`${this.curTrack().name} IS ${len} STEPS${lost ? '. UNDO BRINGS THE NOTES AFTER IT BACK' : len > old ? ', THE NEW ONES EMPTY' : ''}`, false, 3500);
+    this.say(`${this.curTrack().name} IS ${len} STEPS${lost ? '. UNDO BRINGS THE NOTES AFTER IT BACK' : len > old ? `, ${old + 1}-${len} REPEAT ${old - 15}-${old}` : ''}`, false, 3500);
+  }
+
+  /** Copies sixteen steps of the open track over another sixteen, and shows those. */
+  copySection(from, to) {
+    const part = this.editPart();
+    const name = (pg) => `${pg * 16 + 1}-${pg * 16 + 16}`;
+    this.selSteps.clear();
+    this.store.edit('steps', () => copyBar(part, this.track, from, to));
+    this.stepPage = to;
+    this.renderSteps();
+    this.codeView.syncFromPart(true);
+    this.say(`${this.curTrack().name}: ${name(to)} IS A COPY OF ${name(from)} NOW`, false, 3000);
   }
 
   /** Before writing at step i of a track: makes it long enough. Call inside store.edit. */
@@ -901,6 +938,8 @@ export class App {
   /** Another song takes the place of this one. That is not a change, so UNDO does not go back over it. */
   openSong(project) {
     this.store.preview = false;
+    this.heldKey = null;
+    this.touched = null;
     this.store.replace(project, false);
     this.markSaved();
   }
@@ -1072,6 +1111,8 @@ export class App {
         this.setPlace(this.djNext.place);
         this.cue = null;
         keepDraft(this.project);
+        this.heldKey = null;
+        this.touched = null;
         this.store.replace(b, false);
         this.markSaved();
         this.track = 0;
@@ -1307,6 +1348,29 @@ export class App {
     if (!this.phone) this.setMode('track');
   }
 
+  /** A track row of PART, held: what can be done with the track, in this part first. */
+  async pickTrackMenu(i) {
+    const t = this.project.tracks[i];
+    const part = this.editPart();
+    const run = await pick(`${t.name} IN ${part.name}`, [
+      { label: 'CLEAR', detail: `takes its steps out of ${part.name} only`, value: () => this.clearTrack(i, part) },
+      { label: 'COPY', detail: 'a new track with this sound and these steps, in all parts, muted at first', value: () => { this.selectTrack(i); this.copyTrack(); } },
+      { label: 'RENAME', detail: 'in all parts', value: () => { this.selectTrack(i); return this.renameTrack(); } },
+      { label: 'DELETE', detail: 'from all parts', value: () => { this.selectTrack(i); this.removeTrack(); } },
+    ]);
+    if (run && this.project.tracks[i] === t) await run();
+  }
+
+  clearTrack(i, part) {
+    const { name } = this.project.tracks[i];
+    if (!part.tracks[i].some(Boolean)) { this.say(`${name} IS EMPTY IN ${part.name} ALREADY`); return; }
+    this.selSteps.clear();
+    this.store.edit('steps', () => { part.tracks[i] = part.tracks[i].map(() => null); delete part.home?.[i]; });
+    this.renderAll();
+    this.codeView.syncFromPart(true);
+    this.say(`${name} IS OUT OF ${part.name}. UNDO BRINGS IT BACK`, false, 3000);
+  }
+
   async pickTrack() {
     const i = await pick(`TRACKS OF ${this.project.name}`, this.project.tracks.map((t, k) => ({
       label: `${k === this.track ? '● ' : ''}${k + 1}  ${t.name}`, detail: t.mute ? 'muted' : '', value: k,
@@ -1332,13 +1396,32 @@ export class App {
     if (this.view === 'code' && this.shown === 'track') this.codeView.syncFromPart(true);
   }
 
-  toggleMute(i) { this.store.edit('tracks', (p) => { p.tracks[i].mute = !p.tracks[i].mute; }); }
+  toggleMute(i) {
+    this.store.edit('tracks', (p) => { p.tracks[i].mute = !p.tracks[i].mute; });
+    if (this.mode === 'part' && !this.phone && this.project.tracks[i].mute) this.say(`${this.project.tracks[i].name} IS MUTED IN EVERY PART. TO TAKE IT OUT OF THIS ONE, HOLD ITS ROW`, false, 3500);
+  }
   /** M on a row. A phone has no S, so there it first ends a solo that keeps tracks quiet. */
   tapMute(i) {
     if (!this.phone || !this.project.tracks.some((t) => t.solo)) { this.toggleMute(i); return; }
     this.store.edit('tracks', (p) => { for (const t of p.tracks) t.solo = false; });
     this.say('SOLO OFF');
   }
+  /** What keeps tracks quiet, for the sign on the screen: a solo first, then the mutes. Null when nothing does. */
+  quiet() {
+    const names = (key) => this.project.tracks.filter((t) => t[key]).map((t) => t.name);
+    const key = names('solo').length ? 'solo' : 'mute';
+    const list = names(key);
+    return list.length ? { key, text: `${key === 'solo' ? 'SOLO' : 'MUTED'} ${list.length > 1 ? list.length : list[0]}`, names: list.join(', ') } : null;
+  }
+
+  /** A tap on that sign: every track plays again. */
+  endQuiet() {
+    const q = this.quiet();
+    if (!q) return;
+    this.store.edit('tracks', (p) => { for (const t of p.tracks) t[q.key] = false; });
+    this.say(q.key === 'solo' ? 'SOLO OFF' : `${q.names} ${q.names.includes(',') ? 'PLAY' : 'PLAYS'} AGAIN`);
+  }
+
   toggleSolo(i) { this.store.edit('tracks', (p) => { p.tracks[i].solo = !p.tracks[i].solo; }); }
   toggleArm(i) {
     this.store.edit('tracks', (p) => { p.tracks[i].fillArm = !p.tracks[i].fillArm; });
@@ -1601,8 +1684,43 @@ export class App {
 
   /** The selected track's GEN settings with the root that AUTO stands for (see model/key.js). */
   genKeyed() {
+    return withKey(this.genView(), this.project, this.curTrack(), this.project.key ? keyOf(this.project) : this.autoKey());
+  }
+
+  /**
+   * The key AUTO stands for. It stays the same for as long as TRACK is open, or the rows of the notes
+   * would move under the finger while a line is written. A song without notes starts at the note of the track.
+   */
+  autoKey() {
+    if (this.heldKey) return this.heldKey;
     if (this.keyCache === undefined) this.keyCache = songKey(this.project);
-    return withKey(this.genView(), this.project, this.curTrack(), this.keyCache);
+    const t = this.curTrack();
+    if (this.mode !== 'track' || !t.pitched) return this.keyCache;
+    const root = pc((t.baseNote ?? 48) + Math.round(t.mix?.transpose ?? 0));
+    this.heldKey = this.keyCache ?? { minor: root, major: root };
+    return this.heldKey;
+  }
+
+  /** The key of the song: a note and a scale, or AUTO. */
+  async pickKey() {
+    const now = this.project.key;
+    const g = this.genKeyed();
+    const scale = SCALES[g.scale][0];
+    const dot = (on) => (on ? '● ' : '');
+    const root = await pick('KEY OF THE SONG', [
+      { label: `${dot(!now)}AUTO`, detail: 'worked out from the notes', value: -1 },
+      ...ROOTS.slice(1).map((name, i) => ({ label: `${dot(now?.root === i)}${name}`, detail: '', value: i })),
+    ]);
+    if (root == null) return;
+    let key = null;
+    if (root >= 0) {
+      const s = await pick(`${ROOTS[root + 1]} WHAT?`, SCALES.map(([name], i) => ({ label: `${dot(name === scale)}${name}`, detail: '', value: i })));
+      if (s == null) return;
+      key = { root, scale: s };
+    }
+    this.heldKey = null;
+    this.store.edit('all', (p) => setSongKey(p, key));
+    this.say(key ? `THE SONG IS IN ${ROOTS[root + 1]} ${SCALES[key.scale][0]}. THE NOTES STAY AS THEY ARE` : 'THE KEY FOLLOWS THE NOTES', false, 3000);
   }
 
   /** The name of the root in use on the selected track. */
@@ -1616,6 +1734,7 @@ export class App {
   genView() {
     const t = this.curTrack();
     const g = genOf(t);
+    if (t.gen?.scale == null && this.project.key) g.scale = this.project.key.scale;
     if (t.gen?.hits == null) {
       const part = this.editPart();
       const bar = part ? Math.min(16, trackLen(part, this.track)) : 16;
@@ -1792,6 +1911,7 @@ export class App {
   }
 
   cuePart(id, songIdx = null) {
+    this.touched = id;
     this.seq.cue(id, songIdx);
     if (!this.seq.playing) { this.selSteps.clear(); this.renderAll(); this.codeView.syncFromPart(true); }
     else this.say(`NEXT: ${this.project.parts.find((p) => p.id === id)?.name}`);
@@ -1830,7 +1950,7 @@ export class App {
     const part = makePart(`PART ${n}`, tracks, '', 16, PART_COLORS[parts.length % PART_COLORS.length]);
     const at = this.project.song.length;
     this.putPart(part, at);
-    this.fresh = part.id;
+    this.touched = part.id;
     if (!this.seq.playing) this.jumpSong(at);
     this.say(`${part.name} IS NUMBER ${at + 1}, STILL EMPTY. PRESS PART TO WRITE IT`, false, 3500);
   }
@@ -1850,14 +1970,16 @@ export class App {
     const copy = clonePart(src, `${base} ${n}`);
     if (this.project.fills?.includes(src.id)) { // a copy of a fill is a fill
       this.store.edit('parts', (p) => { p.parts.push(copy); toggleFill(p, copy.id); });
+      this.touched = copy.id;
+      if (at == null) this.openPart(copy.id);
       this.say(`${copy.name} IS A COPY OF ${src.name}`, false, 3000);
       return;
     }
     const now = song[this.seq.songIndex]?.part === src.id ? this.seq.songIndex : song.findIndex((e) => e.part === src.id);
     const to = at ?? (now < 0 ? song.length : now + 1);
     this.putPart(copy, to);
-    this.fresh = copy.id;
-    if (at == null) this.cuePart(copy.id, to);
+    this.touched = copy.id;
+    if (at == null) this.openPart(copy.id, to);
     else if (!this.seq.playing) this.jumpSong(to);
     this.say(`${copy.name} IS A COPY OF ${src.name}, NUMBER ${to + 1} OF THE SONG`, false, 3500);
   }
@@ -2044,7 +2166,9 @@ export class App {
   async pickTool() {
     const t = this.curTrack();
     const part = this.editPart();
+    const now = this.stepPage;
     const tool = await pick(`TOOLS · ${t.name} · ${part.name}`, [
+      { label: `COPY ${now * 16 + 1}-${now * 16 + 16} TO...`, detail: 'the sixteen steps on the screen, over another sixteen', value: 'section' },
       { label: 'EUCLID', detail: 'spread a number of hits evenly over each bar', value: 'euclid' },
       { label: 'RANDOM', detail: 'a new pattern from the notes this track uses', value: 'random' },
       { label: 'SHIFT LEFT', detail: 'one step earlier', value: 'left' },
@@ -2059,6 +2183,13 @@ export class App {
     // the tools work on the track's own steps, which can be fewer than the part's
     const steps = part.tracks[this.track].slice(0, trackLen(part, this.track));
     let next = null;
+    if (tool === 'section') {
+      const to = await pick(`COPY ${now * 16 + 1}-${now * 16 + 16} TO`, [0, 1, 2, 3].filter((pg) => pg !== now).map((pg) => ({
+        label: `${pg * 16 + 1}-${pg * 16 + 16}`, detail: pg * 16 < steps.length ? '' : `${t.name} gets ${pg * 16 + 16} steps`, value: pg,
+      })));
+      if (to != null && this.project.parts.includes(part) && t === this.curTrack()) this.copySection(now, to);
+      return;
+    }
     if (tool === 'euclid') {
       const n = parseInt(await askText('HITS PER BAR (1-16)', '5', { type: 'number' }), 10);
       if (!(n >= 1 && n <= 16)) return;
@@ -2083,7 +2214,7 @@ export class App {
     }
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say(`${tool.toUpperCase()} · ${t.name}`);
+    this.say(tool === 'double' ? `${part.name} IS ${part.length} STEPS NOW, EVERY TRACK REPEATS` : `${tool.toUpperCase()} · ${t.name}`);
   }
 
   /** A number that is dragged up and down, scrolled, or typed after a double tap: the tempo. */
