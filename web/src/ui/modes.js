@@ -490,6 +490,7 @@ export class Modes {
     }
     this.showKeys();
     this.layout();
+    this.saves.textContent = mode === 'track' ? 'PART' : mode.toUpperCase();
     this.render();
   }
 
@@ -517,15 +518,10 @@ export class Modes {
     this.master.classList.toggle('on', page === 'mst');
   }
 
-  /** SAVE is lit for as long as something is not saved, and pulses when the next song is about to take it away. */
+  /** SAVE flashes for as long as something is not saved. */
   renderSave() {
-    const { app, seq, mode, project } = this;
-    const set = mode === 'set' && !!app.setAt()?.set.unsaved;
-    const song = app.unsaved;
-    const last = !seq.waits && (!!seq.mix || seq.comesNow || (seq.songMode && this.nowAt() === project.song.length - 1));
-    this.save.classList.toggle('unsaved', song || set);
-    this.save.classList.toggle('hurry', app.atRisk && seq.playing && last && !!app.nextSong());
-    this.saves.textContent = song || set ? 'NOT SAVED' : mode === 'track' ? 'PART' : mode.toUpperCase();
+    const { app, mode } = this;
+    this.save.classList.toggle('unsaved', app.unsaved || (mode === 'set' && !!app.setAt()?.set.unsaved));
   }
 
   render() {
@@ -800,12 +796,12 @@ export class Modes {
   /** Where the part is, as a line through the lanes. */
   renderPlayhead(at) { this.app.trackList.style.setProperty('--at', at < 0 ? '-1' : at.toFixed(4)); }
 
-  /** SONG in a set: what plays, and what comes when the song is over. Then what was not saved is gone. */
+  /** SONG in a set: what plays, and what comes when the song is over. */
   songStatus(part, next, left) {
     const { app, seq } = this;
     if (!seq.playing) return `THE PARTS PLAY IN THIS ORDER, THEN ${next}${app.phone ? '' : '. HOLD A PART TO REPEAT OR COPY IT'}`;
     const when = left ? `AFTER ${left} MORE PART${left > 1 ? 'S' : ''}` : `WHEN ${part} ENDS`;
-    return app.atRisk && !app.phone ? `${next} COMES ${when}. SAVE FIRST TO KEEP YOUR CHANGES` : `NOW IN ${part}. ${next} COMES ${when}`;
+    return `NOW IN ${part}. ${next} COMES ${when}`;
   }
 
   /** What plays, and what a press does, in a sentence. A message takes its place for a moment. */

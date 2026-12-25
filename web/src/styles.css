@@ -85,12 +85,11 @@ html:not(.phone) .under { display: none; }
 .deck-key, .deck .transport { padding: 6px; align-items: center; text-align: center; }
 .deck-key span { font-size: 18px; letter-spacing: 0.1em; }
 .deck-key b { font: 600 12px var(--mono); letter-spacing: 0; color: var(--soft); }
-/* SAVE, lit while something is not saved; it pulses when that is about to be gone */
-.deck-key.unsaved { background: #ffb02e; border-color: #ffb02e; color: #141414; }
-.deck-key.unsaved span, .deck-key.unsaved b { font-weight: 800; color: #141414; }
-.deck-key.hurry { animation: hurry 0.45s ease-in-out infinite alternate; }
-@keyframes hurry { to { background: #a86c0a; border-color: #a86c0a; } }
-@media (prefers-reduced-motion: reduce) { .deck-key.hurry { animation: none; outline: 3px solid #fff; } }
+/* SAVE flashes while something is not saved, like a backlight that goes on and off */
+.deck-key.unsaved { animation: unsaved 1s step-end infinite; }
+.deck-key.unsaved span, .deck-key.unsaved b { color: inherit; }
+@keyframes unsaved { 0% { background: #ffb02e; border-color: #ffb02e; color: #141414; } 50% { background: #1c1c1e; border-color: #ffb02e; color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { .deck-key.unsaved { animation: none; background: #ffb02e; color: #141414; } }
 .mode b { max-width: 100%; font: 600 12px var(--mono); letter-spacing: 0; color: var(--soft); }
 .mode small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 10px var(--mono); letter-spacing: 0; }
 .mode.on { background: #2a1b17; border-color: var(--accent); }

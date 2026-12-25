@@ -880,9 +880,6 @@ export class App {
   /** Was the song changed since it was opened or saved? */
   get unsaved() { return this.store.undoStack.at(-1) !== this.savedAt; }
 
-  /** Will those changes be gone when the next song comes in? A new song that was never saved is kept by itself. */
-  get atRisk() { return this.unsaved && !this.project.draft; }
-
   /** From here on, changes to the song are changes since now. */
   markSaved() {
     this.savedAt = this.store.undoStack.at(-1);
@@ -982,7 +979,7 @@ export class App {
         this.say(`${set.name} SAVED`, false, 2600);
         this.modes.render();
       }
-      if (!this.unsaved) return; // else the key is lit for the song that plays, and saves that too
+      if (!this.unsaved) return; // else the key flashes for the song that plays, and saves that too
     }
     if (!songOf(this.project) && !await this.nameNewSong()) return;
     const part = this.editPart();
