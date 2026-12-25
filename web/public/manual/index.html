@@ -201,6 +201,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <li><a href="#songs">Sets and songs</a></li>
     <li><a href="#parts">Parts, fills, song</a></li>
     <li><a href="#tracks">Tracks and scenes</a></li>
+    <li><a href="#perform">Perform</a></li>
     <li><a href="#grid">The step grid</a></li>
     <li><a href="#sound">Sound pages</a></li>
     <li><a href="#machines">Machines and kits</a></li>
@@ -245,6 +246,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <li>Press <span class="key">▶</span> or <kbd>Space</kbd> to play. The play triangle breathes green until you do.</li>
     <li><span class="key">New song</span> starts a clean song: one empty part and no chain, on the eight starter sounds or keeping the sounds and tempo of the song you have open.</li>
     <li><span class="key">Songs</span> opens the list of every song, <span class="key">Sets</span> the sets they are played in. Every song is made of parts (intro, build, drop, break…) that you can switch while it plays.</li>
+    <li><span class="key">Perform</span> and <span class="key">Edit</span> at the top (<kbd>P</kbd>) are the two halves of GRV-8: large pads for <a href="#perform">playing a set</a>, and everything for writing one.</li>
     <li>Drag the tempo up or down, scroll on it, or double-click it to type a number.</li>
     <li><kbd>Ctrl Z</kbd> takes back anything, including loading a song, and <kbd>Ctrl Shift Z</kbd> puts it back. On a Mac, <kbd>⌘ Z</kbd> works too.</li>
     <li><span class="key">Save</span> downloads the song as a file, <span class="key">Load</span> opens one. Your work is also kept in the browser on that device.</li>
@@ -342,8 +344,26 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 </section>
 
 <!-- ============================================================ -->
-<section id="grid">
+<section id="perform">
   <div class="num">05</div>
+  <h2>Perform</h2>
+  <p class="intro">Press <span class="key">Perform</span> (<kbd>P</kbd>) and the page becomes one large set of pads for playing. Mutes and scenes work here; the steps, the sounds and the form stay as they are. <span class="key">Edit</span> brings the rest back.</p>
+  <figure><a class="zoom" href="img/perform.jpg"><img class="shot" src="img/perform.jpg" width="1180" height="820" alt="The PERFORM page: the form along the top with DROP playing, six part pads with BREAK coming next, three fill pads, STUTTER, eight track pads, four scenes and the FILTER, ECHO, WASH and RISE faders." loading="lazy"></a><figcaption>DROP loops and BREAK comes next.</figcaption></figure>
+  <ul class="list">
+    <li><b>The song plays in order</b> and mixes into the next one, until you tap a part. That part comes next and <b>loops</b>. Tap it again, or tap a slot of the form at the top, and the song goes on.</li>
+    <li><b>Next song</b> mixes in the next song of the set as soon as the part ends. Tap it again before that to stay.</li>
+    <li><b>Fill</b> pads: hold one, or tap it for a fill to the end of the bar. <b>STUTTER</b> works while you hold it.</li>
+    <li><b>Track</b> pads mute and unmute. <b>Scenes</b> bring back a set of mutes: tap an empty one to save, a filled one to recall, and hold to save over it.</li>
+    <li><b>FILTER, ECHO, WASH, RISE:</b> drag sideways, anywhere on the fader. Double-tap to reset. RISE springs back when you let go.</li>
+    <li><b>Set, Song and Kit</b> at the top open their lists.</li>
+    <li>On a keyboard, <kbd>1</kbd>–<kbd>0</kbd> are the part pads and <kbd>Shift</kbd> with a number mutes a track.</li>
+  </ul>
+  <p>A phone has no switch, because its one page is for playing already.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="grid">
+  <div class="num">06</div>
   <h2>The step grid</h2>
   <p class="intro">The sixteen step keys below the panels are the selected track in the current part. Click a key to turn a hit (a <i>trig</i>) on or off. The screen shows every track at once, with the selected one outlined.</p>
 
@@ -378,7 +398,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 
 <!-- ============================================================ -->
 <section id="sound">
-  <div class="num">06</div>
+  <div class="num">07</div>
   <h2>Sound pages</h2>
   <p class="intro">The page keys under the screen pick what the eight encoders do. Drag an encoder up or down to turn it and double-click it to reset.</p>
 
@@ -416,7 +436,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 
 <!-- ============================================================ -->
 <section id="machines">
-  <div class="num">07</div>
+  <div class="num">08</div>
   <h2>Machines and kits</h2>
   <p class="intro">Every track plays one <b>machine</b>, picked in the MACHINE menu. The menu opens at the group of the machine that is on; tap a group to fold it open or shut. All of them are SuperCollider synths; nothing is sampled from records.</p>
   <ul class="tags">
@@ -456,7 +476,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 
 <!-- ============================================================ -->
 <section id="gen">
-  <div class="num">08</div>
+  <div class="num">09</div>
   <h2>Generative tracks</h2>
   <p class="intro">Light a track's <span class="key">G</span> and it evolves: each time it loops it changes a little. A hit moves, appears or leaves, an accent or ghost note comes and goes, a note steps to a neighbour in the scale. It wanders around its original rather than drifting away, and the first step is never dropped.</p>
   <ul class="list">
@@ -480,7 +500,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 
 <!-- ============================================================ -->
 <section id="code">
-  <div class="num">09</div>
+  <div class="num">10</div>
   <h2>Live code</h2>
   <p class="intro">Press <span class="key">Code</span> (or <kbd>Tab</kbd>) and the part becomes text. Each line is a track, each token a 16th step. While it plays, the sounding step lights up on every line.</p>
   <figure class="wide-fig"><a class="zoom" href="img/code.jpg"><img class="shot" src="img/code.jpg" width="820" height="493" alt="The CODE view showing the DROP part of FIRST LIGHT as text: kick, clap, hats, bass notes and chords." loading="lazy"></a></figure>
@@ -517,7 +537,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
 
 <!-- ============================================================ -->
 <section id="sc">
-  <div class="num">10</div>
+  <div class="num">11</div>
   <h2>SuperCollider</h2>
   <p class="intro">Every sound in GRV-8 is a SuperCollider SynthDef, and the engine is SuperCollider's own <i>scsynth</i> compiled to WebAssembly, running inside the page.</p>
   <p><span class="key">SC</span> shows the SynthDef the selected track plays, read only. It follows the track and the MACHINE menu, so it is a good way to see how a sound is built. A song that carries its own compiled SynthDefs lists them underneath, with a button to put one on a track.</p>
@@ -525,7 +545,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
 
 <!-- ============================================================ -->
 <section id="ai">
-  <div class="num">11</div>
+  <div class="num">12</div>
   <h2>AI help</h2>
   <p class="intro">The <b>AI</b> bar under the code editor asks Claude to write or change the current part: “make the hats busier”, “write a 32-step acid drop”. Every change can be undone.</p>
   <p>Set your Anthropic API key with <span class="key">Key</span>. It is stored only in this browser and sent only to api.anthropic.com. The key comes from console.anthropic.com (it starts with <code>sk-ant-</code>) on an account with credit; a Claude.ai subscription does not include one. When a request fails, the status line says why: no key, key rejected, no credit, rate limit, or no connection.</p>
@@ -534,7 +554,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
 
 <!-- ============================================================ -->
 <section id="launchkey">
-  <div class="num">12</div>
+  <div class="num">13</div>
   <h2>Launchkey</h2>
   <p class="intro">GRV-8 plays with a <b>Novation Launchkey MK4</b> (built for the 49; the 61 works the same, the 25 and 37 have no faders). Plug it in and start GRV-8: it finds the keyboard, puts it in DAW mode and lights it up.</p>
   <p>It works in Chrome on a computer (allow MIDI when Chrome asks; the keyboard's screen needs it) and in the iPad and Mac apps. Safari has no MIDI.</p>
@@ -569,7 +589,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
 
 <!-- ============================================================ -->
 <section id="devices">
-  <div class="num">13</div>
+  <div class="num">14</div>
   <h2>iPad, Mac and phone</h2>
   <div class="grid-cards">
     <div class="card"><h4>Browser</h4><p>Open GRV-8 on its web page. In Safari, <b>Share › Add to Home Screen</b> installs it; after one visit it works offline.</p></div>
@@ -581,11 +601,12 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
 
 <!-- ============================================================ -->
 <section id="keys">
-  <div class="num">14</div>
+  <div class="num">15</div>
   <h2>Keyboard shortcuts</h2>
   <div class="keys">
     <div><span>Play / stop</span><span><kbd>Space</kbd></span></div>
-    <div><span>Select track</span><span><kbd>1</kbd>–<kbd>0</kbd></span></div>
+    <div><span>Perform ⇄ edit</span><span><kbd>P</kbd></span></div>
+    <div><span>Select track, or play a part in PERFORM</span><span><kbd>1</kbd>–<kbd>0</kbd></span></div>
     <div><span>Mute track</span><span><kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>0</kbd></span></div>
     <div><span>Pages</span><span><kbd>Q</kbd> <kbd>N</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>U</kbd> <kbd>Y</kbd> <kbd>I</kbd></span></div>
     <div><span>Step page</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
@@ -606,7 +627,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
 
 <!-- ============================================================ -->
 <section id="about">
-  <div class="num">15</div>
+  <div class="num">16</div>
   <h2>About</h2>
   <p>GRV-8 is open source under the GNU Affero General Public License v3.0 or later, which matches its engine: SuperSonic, the WebAssembly build of SuperCollider's scsynth, is AGPL-3.0, and SuperCollider is GPL-3.0. If you host a changed GRV-8 for others, the AGPL asks you to offer them its source.</p>
   <p>All sounds are synthesized and the built-in songs are original. Source, notes for developers and the issue tracker are on <a href="https://github.com/jorisesch/grv8">GitHub</a>.</p>

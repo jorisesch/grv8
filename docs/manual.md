@@ -36,7 +36,7 @@ Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move t
 
 ## Playing
 
-* **Space** play / stop · **1–0** select track · **Shift+number** mute · **Q W E R T Y** pages · **Tab** grid ⇄ code · **F** (hold) fill · **G** (hold) stutter · **Ctrl+Z** undo · **Ctrl+Shift+Z** redo (keyboard only: there are no buttons for them)
+* **Space** play / stop · **P** perform ⇄ edit · **1–0** select track (in PERFORM: play a part) · **Shift+number** mute · **Q W E R T Y** pages · **Tab** grid ⇄ code · **F** (hold) fill · **G** (hold) stutter · **Ctrl+Z** undo · **Ctrl+Shift+Z** redo (keyboard only: there are no buttons for them)
 * **Step keys**: click to toggle a trig. Hold (or right-click / shift-click) to select steps, then turn encoders to **lock** a parameter on just those steps. Double-click an encoder to remove its lock.
 * **TRIG** page: note, velocity, length, probability and retrig (2 to 8 hits inside the step) of the selected steps; part length, swing and tempo.
 * **NOTE** page (key N): the notes of the selected track across the whole screen, sixteen steps at a time. Each row is a note of the scale (SCALE and ROOT on the GEN page; ALL 12 for every semitone), so a drag stays in key; Shift moves octaves. In a chord only the note you drag moves; the NOTE knob moves the whole chord. Tap an empty spot to add a note; above or below a note that makes a chord. Tap a note to remove it. Hold a note to select its step for the knobs. For higher or lower notes, drag an empty spot or the note names, scroll, or press ↑ ↓; an arrow at the edge marks a note out of view. A drum track shows how hard each step hits.
@@ -57,6 +57,14 @@ Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move t
 * **Fills**: FILL PART ± marks the current part as a fill; a song can have several, and the button next to it picks which one FILL plays. Press **F** on a track to light it: with F lit on some tracks, FILL changes only those tracks and the rest carry on. With no F lit, FILL changes every track. Hold that button for a new drum fill, led by the kick: it is added to the song as one more fill part (FILL 4, FILL 5, ...) and nothing is replaced. Every built-in song keeps the fill and the build it was written with, and adds two drum fills (FILL 2, FILL 3) and a second build (BUILD 2, played the second time the chain builds); which moves a song gets is in [`web/src/model/song-moves.js`](../web/src/model/song-moves.js).
 * **STUTTER** (hold) loops the last sixteenth note of the whole mix. Release to return to the live groove.
 * **Tracks**: **+TRACK** adds a track (up to 16), CPY copies the selected one, NME renames it, DEL removes it. **+PART** makes a new empty part. **SCENES** 1 to 4 remember which tracks are muted and which are soloed. Mute or solo some tracks with M and S, then tap an empty scene number to save that; tap a lit number to get it back, hold a number to overwrite it, and CLR then a number empties it. The line under the row says what each scene holds, and hovering a scene outlines the M and S buttons it would change.
+
+## Perform
+
+**PERFORM | EDIT** in the top bar (key **P**) switches between a page for playing a set and the one for writing it; the choice is remembered (`grv8.mode.v1`). A phone has no switch: its one layout is for playing. The code is in [`web/src/ui/perform.js`](../web/src/ui/perform.js).
+
+* The form runs, and from song to song, until a part pad is tapped: that part comes next and loops. The looping pad again, or a slot of the form, lets the form run on. If SONG was chosen under EDIT, the song repeats instead of moving on through the set.
+* **NEXT SONG** starts the DJ mix when the part that plays ends (`Sequencer.mixNext`), out of that part when it has a kick. A second tap takes it back. Stopped, it loads the next song.
+* Each fill has its own pad: hold it, or tap for a fill to the end of the bar. Track pads mute on the press; while a track is soloed they end the solo. Scenes work as under EDIT. The four hot controls are faders that move with the finger from where they are.
 
 ## MIDI controllers
 

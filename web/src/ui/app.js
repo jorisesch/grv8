@@ -29,6 +29,7 @@ import { ROOTS, SCALES, HISTORY, floorNote, genDefaults, genOf, generate, rootOf
 import { askText, pick, pickGrouped } from './dialog.js';
 import { editSet, newSet, pickFromSongs } from './sets.js';
 import { bindFormDrag } from './form.js';
+import { Perform } from './perform.js';
 import { usesSamples } from '../engine/samples.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
@@ -38,6 +39,7 @@ import { Midi } from '../midi/midi.js';
 import { TRIM_MS } from '../midi/out.js';
 
 const PLACE_KEY = 'grv8.place.v1';
+const MODE_KEY = 'grv8.mode.v1';
 const LOCK_MS = 10000; // how long the view stays put after a page pick or an edit while playing
 const HOT_TRAVEL = 180; // pixels of drag from end to end: hot knobs are for playing, so they stay quick
 const PAGES = ['trig', 'note', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
@@ -81,6 +83,7 @@ export class App {
     this.recording = false;
     this.message = null;
     this.powered = false;
+    this.mode = storage.get(MODE_KEY) === 'perform' ? 'perform' : 'edit';
     this.midi = new Midi(this);
     this.seq.midiOut = this.midi.out;
     this.build();
@@ -152,6 +155,7 @@ export class App {
   curTrack() { return this.project.tracks[this.track]; }
   say(text, error = false, ms = 1800) {
     this.message = { text, error, until: performance.now() + ms };
+    if (this.performing) this.perform.renderStatus();
     // the screen is too small to read on a phone, so messages also show as a strip above the tab bar
     if (this.toast) {
       this.toast.textContent = text;
@@ -167,10 +171,35 @@ export class App {
 
   get phone() { return !!this.phoneMq?.matches; }
 
+  /** PERFORM is on. A phone has one layout, which is for playing already. */
+  get performing() { return this.mode === 'perform' && !this.phone; }
+
+  /** PERFORM or EDIT: the page for playing the set, or the one for writing it. */
+  setMode(mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    storage.set(MODE_KEY, mode);
+    this.perform.release();
+    if (mode === 'perform') { this.releaseView(); this.clearSelection(); }
+    this.renderMode();
+  }
+
+  renderMode() {
+    if (!this.device) return;
+    this.device.classList.toggle('performing', this.performing);
+    for (const b of this.modeSwitch.children) {
+      const on = b.dataset.mode === this.mode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    this.perform.render();
+  }
+
   /** Phone layout on or off, following the window size. */
   applyPhone() {
     document.documentElement.classList.toggle('phone', this.phone);
     if (this.phone && this.view !== 'grid') this.setView('grid');
+    this.renderMode();
   }
 
   flashLevel(ti) { return Math.max(0, 1 - (performance.now() - this.flash[ti]) / 180); }
@@ -297,8 +326,13 @@ export class App {
       h('a.small.help', { title: 'The GRV-8 manual', ...(window.Capacitor ? { href: 'manual/index.html' } : { href: 'manual/', target: '_blank', rel: 'noopener' }) }, '?'),
       fileInput);
 
+    this.modeSwitch = h('div.mode-switch', { role: 'group', 'aria-label': 'Perform or edit' },
+      ...Object.entries({ perform: 'Play the set: parts, fills, mutes and hot controls, large (P)', edit: 'Write songs and sounds (P)' })
+        .map(([mode, title]) => h('button', { title, dataset: { mode }, on: { click: () => this.setMode(mode) } }, mode.toUpperCase())));
+    const pickers = h('div.pf-picks-slot'); // filled once PERFORM is built, below
     const top = h('header.topbar',
-      h('div.brand', h('span.logo', 'GRV-8'), this.nameEl),
+      h('div.brand', h('span.logo', 'GRV-8'), this.modeSwitch, this.nameEl),
+      pickers,
       h('div.engine', { title: 'Sound engine: SuperCollider (scsynth) running in this page' }, this.engineLed, this.engineText, this.cpuTexts[0]),
       this.menu,
       h('div.transport-group', this.stopBtn, this.playBtn, this.bpmEl));
@@ -441,6 +475,9 @@ export class App {
     });
     const hotRow = h('section.hot-row', ...this.hotKnobs.map((k) => k.el));
 
+    this.perform = new Perform(this, HOT);
+    pickers.replaceWith(this.perform.pickers);
+
     this.overlay = h('div.power', { on: { click: () => this.powerOn() } },
       h('div.power-inner', h('div.logo-big', 'GRV-8'),
         this.store.preview ? h('div.power-song', '▶  ' + this.project.name) : null,
@@ -451,7 +488,7 @@ export class App {
     this.phoneSong = h('button.phone-song', { on: { click: () => this.pickSong() }, title: 'Every song, in one list' });
     this.phoneBar = h('nav.phone-bar', this.phoneSong);
     this.toast = h('div.phone-toast');
-    this.device = h('div.device', top, h('div.body', strip, centre, side), hotRow, steps, this.phoneBar, this.toast);
+    this.device = h('div.device', top, this.perform.el, h('div.body', strip, centre, side), hotRow, steps, this.phoneBar, this.toast);
     this.root.append(this.device, this.overlay);
     this.phoneMq = window.matchMedia('(max-width: 600px), (max-height: 500px) and (max-width: 960px)');
     this.phoneMq.addEventListener('change', () => this.applyPhone());
@@ -514,6 +551,7 @@ export class App {
     this.renderParts();
     this.renderSong();
     this.renderEngine();
+    this.perform.render();
   }
 
   renderBpm() { this.bpmEl.innerHTML = `<b>${this.project.bpm.toFixed(1)}</b><small>BPM</small>`; }
@@ -962,6 +1000,7 @@ export class App {
     const heat = Math.max(...HOT.map((k) => (k.bipolar ? Math.abs(this.hot[k.key] - 0.5) * 2 : this.hot[k.key])));
     this.pageBtns.hot.classList.toggle('live', heat > 0.001);
     if (this.page === 'hot') this.renderKnobs();
+    if (this.performing) this.perform.renderHot();
   }
 
   async startEngine() {
@@ -1034,10 +1073,11 @@ export class App {
       const now = performance.now();
       hits?.forEach((ti) => { this.flash[ti] = now; this.trackRows[ti].led.classList.add('hit'); });
       setTimeout(() => hits?.forEach((ti) => this.trackRows[ti].led.classList.remove('hit')), 90);
+      this.perform.step(hits);
       this.codeView.markStep(step);
       if (this.seq.mix) {
         const bar = Math.floor(this.seq.mix.step / 16);
-        if (bar !== this.djBar) { this.djBar = bar; this.renderDj(); this.bpmEl.innerHTML = `<b>${this.seq.tempo().toFixed(1)}</b><small>BPM</small>`; }
+        if (bar !== this.djBar) { this.djBar = bar; this.renderDj(); this.perform.render(); this.bpmEl.innerHTML = `<b>${this.seq.tempo().toFixed(1)}</b><small>BPM</small>`; }
       }
       // follow the playhead across pages
       const part = this.editPart();
@@ -1049,6 +1089,7 @@ export class App {
       }
       this.renderPlayhead();
     });
+    for (const type of ['part', 'queue', 'song', 'transport']) seq.addEventListener(type, () => this.perform.render());
     seq.addEventListener('part', () => {
       if (this.hold) { this.renderParts(); this.renderPlayhead(); return; }
       // while playing, a selected step keeps its part on the keys and knobs (see editPart)
@@ -1746,6 +1787,7 @@ export class App {
       this.store.engine?.setMaster(on ? { stutter: 1, sliceTime: stepDuration(this.seq.tempo()) } : { stutter: 0 });
       button.classList.toggle('on', on);
       button.setAttribute('aria-pressed', String(on));
+      this.perform.renderHeld();
     };
     this.stutterOn = (source) => {
       if (!this.seq.playing) return;
@@ -2000,19 +2042,21 @@ export class App {
     const i = now ? now.slots.findIndex((x) => x.song.id === id) : -1;
     this.setPlace(place ?? (i >= 0 ? placeOf(now, i) : null));
     const wasPlaying = this.seq.playing || !!this.pendingPlay;
+    // a part that loops in PERFORM is a stop on the way: the next song runs in the set again
+    const mode = this.performing ? this.perform.chain : this.seq.playMode;
     this.pendingPlay = null;
     this.seq.stop();
     this.store.replace(song.build());
     this.seq.partId = this.project.parts[0].id;
     // A picked song starts in song mode, so PLAY runs the whole arrangement. UMBRA and INFINITY
     // need DJ mode to play forever.
-    this.seq.setPlayMode(song.channel || this.seq.playMode === 'dj' ? 'dj' : 'song', 0);
+    this.seq.setPlayMode(song.channel || mode === 'dj' ? 'dj' : 'song', 0);
     this.track = 0;
     this.seq.fillIndex = 0;
     this.renderAll();
     this.codeView.syncFromPart(true);
     this.say(song.channel ? `LOADED ${song.name}: EACH EPISODE MIXES INTO A NEW ONE`
-      : `LOADED ${song.name}: PLAY RUNS THE WHOLE SONG (PART LOOPS ONE PART)`, false, 4000);
+      : `LOADED ${song.name}${this.performing ? '' : ': PLAY RUNS THE WHOLE SONG (PART LOOPS ONE PART)'}`, false, 4000);
     if (wasPlaying) this.play();
   }
 
@@ -2032,12 +2076,20 @@ export class App {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && this.selSteps.size) { e.preventDefault(); this.pasteStep(e.shiftKey); return; }
       if (e.ctrlKey || e.metaKey) return;
       if (e.code === 'Space') { e.preventDefault(); this.togglePlay(); return; }
-      if (e.key === 'Tab') { e.preventDefault(); this.setView(this.view === 'grid' ? 'code' : 'grid'); return; }
+      if (e.key.toLowerCase() === 'p' && !e.repeat && !this.phone) { this.setMode(this.performing ? 'edit' : 'perform'); return; }
+      if (e.key === 'Tab' && !this.performing) { e.preventDefault(); this.setView(this.view === 'grid' ? 'code' : 'grid'); return; }
       if (e.key === 'Escape') { this.clearSelection(); return; }
       if (e.key.toLowerCase() === 'f' && !e.repeat) { this.fillOn(); return; }
       if (e.key.toLowerCase() === 'g' && !e.repeat) { this.stutterOn('keyboard'); return; }
       if (e.key.toLowerCase() === 'j' && !e.repeat) { this.toggleDj(); return; }
       const n = parseInt(e.code.replace('Digit', ''), 10) || 10;
+      if (this.performing) {
+        // the page is all pads: numbers play the parts, and the keys that edit do nothing
+        if (!e.code.startsWith('Digit') || e.repeat) return;
+        const part = this.perform.parts()[n - 1];
+        if (e.shiftKey) { if (n <= this.project.tracks.length) this.toggleMute(n - 1); } else if (part) this.perform.tapPart(part.id);
+        return;
+      }
       if (e.code.startsWith('Digit') && n <= this.project.tracks.length) {
         e.shiftKey ? this.toggleMute(n - 1) : this.selectTrack(n - 1, true);
         return;
