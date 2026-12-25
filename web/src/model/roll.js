@@ -6,7 +6,7 @@ import { trackRole } from './dj.js';
 import { SCALES, setSongKey } from './gen.js';
 import { keyOf, pc } from './key.js';
 import { MACHINES } from './machines.js';
-import { euclid } from './patterns.js';
+import { ARP_WAYS, euclid } from './patterns.js';
 import { trackLen } from './project.js';
 
 // one bar as sixteen characters: X loud, x normal, o quiet
@@ -62,7 +62,7 @@ export function dicePart(project, part, rng = Math.random) {
   return rolled.map(([ti]) => ti);
 }
 
-/** A filter sweep or a way from left to right written into the steps goes on under the new notes: each takes what the step before it had. */
+/** A filter sweep or a pan written into the steps goes on under the new notes: each takes what the step before it had. */
 function keepSweep(old, row) {
   for (const key of ['cutoff', 'pan']) {
     let now = old.find((s) => s?.locks?.[key] != null)?.locks[key];
@@ -251,6 +251,17 @@ export function rollPart(project, part, rng = Math.random) {
         break;
       }
       case 'arp': {
+        // one that is written as held chords with ARP stays that way
+        if (old.some((s) => s?.arp)) {
+          const arp = pick(ARP_WAYS.slice(1))[0];
+          for (let b = 0; b < count; b++) {
+            const c = chords[b % bars];
+            const first = near(c[0], at);
+            put(b * 16, 0.8, [first, first + pc(c[1] - c[0]), first + pc(c[2] - c[0])], 16);
+            out[b * 16].arp = arp;
+          }
+          break;
+        }
         const g = pick(ARPS);
         const way = pick([[0, 1, 2, 3], [0, 1, 2, 3, 2, 1], [0, 2, 1, 3], [3, 2, 1, 0], [0, 3, 1, 2, 3]]);
         for (let b = 0; b < count; b++) {

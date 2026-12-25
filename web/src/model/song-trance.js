@@ -2,11 +2,13 @@
 // arpeggio whose filter opens over many bars, a breakdown where the lead comes in quietly, a climb of
 // eight bars and then everything at once. An arpeggio, a lead and chords each have a track of their own.
 //
-// The filter sweeps are steps like any other: every note carries its own CUTOFF, a little higher than the
-// one before, and a sweep runs on from one part into the next. Nothing has to be turned while it plays.
+// It is written so that it can be changed by hand. The arpeggio is one chord per bar with ARP on, its way from
+// left to right an LFO on PAN. The filter sweeps are steps like any other: every note carries its own CUTOFF, a
+// little higher than the one before, and a sweep runs on from one part into the next.
 
 import { buildSong, hold } from './song-build.js';
 import { noteName } from './notation.js';
+import { ARP_FIGURES } from './patterns.js';
 
 const FOUR = 'x... x... x... x...';
 const BACKBEAT = '.... x... .... x...';
@@ -18,22 +20,7 @@ const ROWS = [[0, 5, 2, 6], [0, 5, 6, 0], [0, 6, 5, 6], [0, 3, 5, 6], [5, 6, 0, 
 
 // a bar of bass: R the chord's root, O an octave up
 const BASSES = ['.RRO .RRO .RRO .RRO', '..R. ..R. ..R. ..R.', '..RR ..RR ..RR ..RO', '.ROR .ROR .ROR .ROR', '.RR. .RR. .RR. .RRO'];
-// the arpeggio climbs a ladder: root, third, fifth, octave, and the third above. Six against sixteen rolls over the bar
-const ARPS = [[0, 2, 1, 3, 2, 4, 3, 1], [0, 1, 2, 3, 4, 3, 2, 1], [3, 0, 2, 0, 1, 0, 2, 0], [4, 3, 2, 1], [0, 2, 3, 0, 2, 4], [0, 3, 2, 3, 1, 3, 2, 3], [2, 3, 4, 0, 1, 2]];
-const ARP_GRIDS = ['xxxx xxxx xxxx xxxx', 'xxxx xxxx xxxx xxxx', 'x.xx x.xx x.xx x.xx', 'xx.x x.xx .xx. xxxx'];
 // two bars of lead: where its notes start. The last ones hold until the next
-const RIPPLE = [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1];
-/** Arpeggios in thirty-seconds: the one or two places on a ladder of eight chord notes that step k of a bar plays. */
-export const FAST_ARPS = {
-  // up two octaves and down again, over the bar line of every beat
-  RIPPLE: (k) => [RIPPLE[(2 * k) % 12], RIPPLE[(2 * k + 1) % 12]],
-  // falls from the top in every beat, each time from another place
-  CASCADE: (k) => { const top = [7, 6, 7, 5][k >> 2]; return [2 * (k % 4), 2 * (k % 4) + 1].map((n) => (top - n + 8) % 8); },
-  // every note with its octave
-  OCTAVES: (k) => { const low = [0, 2, 1, 2, 0, 1, 2, 1][k % 8]; return [low, low + 3]; },
-  // sixteenths with a quick turn in every beat, and a run at the end of the bar
-  FLUTTER: (k) => (k >= 12 ? [k - 11, k - 9] : k % 4 === 2 ? [4, 3] : [[[0, 2, 0, 1], [1, 3, 0, 2], [2, 4, 0, 1]][k >> 2][k % 4]]),
-};
 const TUNES = [
   ['x..x ..x. ..x. .x..', 'x..x ..x. ..x. x.x.'], ['x... ..x. x... x...', 'x... ..x. x.x. x...'], ['x.x. x..x ..x. x...', 'x.x. x..x .... ..x.'],
   ['x... x..x ..x. ..x.', 'x... .... x.x. x.x.'], ['x..x ..x. x..x ..x.', 'x... .... ..x. ..x.'], ['..x. x.x. x..x ..x.', '..x. x.x. x... ....'],
@@ -41,13 +28,9 @@ const TUNES = [
 const CHORDS = ['x_.x _.x_ .x_. x_x_', '.. x_ .. x_ .. x_ .. x_', 'x_.x _.x_ .... x_x_', 'x_.. x_.. x_x_ ..x_'];
 const GATES = ['xx.x xx.x xx.x xx.x', 'x.xx x.xx x.xx x.xx', 'xxx. xxx. xxx. xxxx', 'x.xx .xx. x.xx .xxx'];
 
-/** Ways across the stereo picture, from -1 left to 1 right: a slow circle of two bars, note by note, in threes, in pairs. */
-const PATHS = [
-  (i) => Math.sin((i / 32) * 2 * Math.PI),
-  (i) => (i % 2 ? 1 : -1),
-  (i) => (i % 3) - 1,
-  (i) => (i % 4 < 2 ? -1 : 1),
-];
+/** Ways across the stereo picture for an LFO on PAN: a slow circle of two bars, note by note, in pairs, in threes, at random. */
+const PATHS = [{ wave: 0, rate: 32 }, { wave: 3, rate: 2 }, { wave: 3, rate: 4 }, { wave: 1, rate: 3 }, { wave: 4, rate: 1 }];
+const panLfo = (path, depth) => [{ dest: 'pan', ...path, depth }];
 
 const saw = (o) => ['ssaw', { detune: 0.6, layer: 0.42, cutoff: 7500, res: 0.1, envAmt: 0.08, fdecay: 0.9, attack: 0.004, release: 0.35, ...o }];
 const LEADS = [
@@ -83,7 +66,7 @@ const SHAPES = [
 
 /**
  * A trance song. `moves` are the drum moves of its second build and its fills (drum-moves.js).
- * `fast`: one of FAST_ARPS, or null for sixteenths; left out, the dice choose. Returns the project with its key.
+ * `fast`: one of ARP_FIGURES, or null for sixteenths; left out, the dice choose. Returns the project with its key.
  */
 export function buildTrance({ name, bpm, moves, rng, fast }) {
   const pick = (list) => list[Math.floor(rng() * list.length)];
@@ -107,16 +90,14 @@ export function buildTrance({ name, bpm, moves, rng, fast }) {
   const chords = chopped(pick(CHORDS));
   const gate = chopped(pick(GATES));
 
-  const way = pick(ARPS);
-  const rolled = rng() < 0.4 ? null : pick(Object.keys(FAST_ARPS));
-  const quick = fast === undefined ? rolled : fast;
-  const arpGrid = cells(pick(ARP_GRIDS)).map((x) => (quick ? 'x' : x)); // a fast one leaves no holes
-  const arp = `arp: ${line(bars((d) => {
-    const c = chord(d, 63);
-    const ladder = [...c, c[0] + 12, c[1] + 12];
-    let n = 0;
-    return arpGrid.map((x) => (x === 'x' ? ladder[way[n++ % way.length]] : '.'));
-  }))}`;
+  // The arpeggio is one chord per bar with ARP on: the chord says which notes, ARP in which order. It begins
+  // as sixteenths, over a chord of four or five notes, and may take off into a figure of thirty-seconds.
+  const rolled = rng() < 0.4 ? null : pick(ARP_FIGURES);
+  const figure = fast === undefined ? rolled : fast;
+  const wide = rng() < 0.6;
+  const slow = pick(['up', 'down', 'updown', 'updown']);
+  const ladder = (d) => { const c = chord(d, 63); return [...c, c[0] + 12, ...(wide ? [c[1] + 12] : [])]; };
+  const arp = `arp: ${bars((d) => hold(ladder(d).map(noteName).join('+'))).join(' ')}`;
 
   // The lead: a rhythm of two bars, heard twice. Its strong notes belong to the chord, the others walk
   // through the scale. The answer has the same rhythm, starts higher and comes home.
@@ -168,10 +149,13 @@ export function buildTrance({ name, bpm, moves, rng, fast }) {
     ['BASS', 'bass', { amp: 0.6 }, pick(BASS_SOUNDS)],
     ['LEAD', ...spread(pick(LEADS), { amp: 0.55, revSend: 0.4, dlySend: 0.34 })],
     ['CHORDS', ...spread(saw({ release: 0.3 }), { amp: 0.5, revSend: 0.34, dlySend: 0.2 })],
-    ['ARP', ...spread(pick(ARP_SOUNDS), { amp: quick ? 0.52 : 0.46, revSend: 0.34, dlySend: 0.4 })],
+    ['ARP', ...spread(pick(ARP_SOUNDS), { amp: figure ? 0.52 : 0.46, revSend: 0.34, dlySend: 0.4 })],
     ['SWEEP', 'sweep', { amp: 0.22, revSend: 0.5 }, { lo: 250, hi: 12000, res: 0.35, dir: 1 }],
   ];
-  if (quick) tracks[6][3] = { ...tracks[6][3], fdecay: 0.12, release: 0.12 }; // short notes, or they run together
+  tracks[2][4] = panLfo({ wave: 1, rate: 4 }, 0.25);
+  tracks[5][4] = panLfo(PATHS[0], 0.25);
+  tracks[6][4] = panLfo(pick(PATHS), 0.55 + rng() * 0.3);
+  if (figure) tracks[6][3] = { ...tracks[6][3], fdecay: 0.12, release: 0.12 }; // short notes, or they run together
   const project = buildSong({
     name, bpm, tracks, moves, fill: 'FILL', song: pick(SHAPES),
     master: { volume: 0.72, duck: 0.78, duckRelease: 0.2, revSize: 0.82, revDamp: 0.4, dlyFb: 0.45 },
@@ -194,26 +178,11 @@ export function buildTrance({ name, bpm, moves, rng, fast }) {
     },
   });
 
-  // Thirty-seconds: a step that hits twice. The claps before the drop, and in some songs the end of every
-  // second bar of the arpeggio.
-  const twice = (names, track, where) => {
-    const ti = project.tracks.findIndex((t) => t.name === track);
-    for (const p of project.parts) if (names.includes(p.name)) p.tracks[ti].forEach((s, i) => { if (s && where(i)) s.retrig = 2; });
-  };
-  twice(['BUILD', 'BUILD 2'], 'CLAP', (i) => i >= 56);
-  const ending = rng() < 0.5;
-  if (ending && !quick) twice(['ARP UP', 'BUILD', 'BUILD 2', 'DROP', 'ANSWER'], 'ARP', (i) => i % 32 >= 30);
-
-  // A fast arpeggio: two different notes in one step. The song begins with sixteenths and takes off later.
-  if (quick) {
-    const ti = project.tracks.findIndex((t) => t.name === 'ARP');
-    for (const p of project.parts) if (/^(ARP UP|CLIMB|BUILD|DROP|ANSWER)/.test(p.name)) p.tracks[ti].forEach((s, i) => {
-      const c = chord(row[i >> 4], 63);
-      const ladder = [...c, ...c.map((n) => n + 12), c[0] + 24, c[1] + 24];
-      const [a, b] = FAST_ARPS[quick](i % 16).map((k) => ladder[k]);
-      s.notes = b == null ? [a] : [a, b].sort((x, y) => x - y);
-      if (b != null) Object.assign(s, { retrig: 2, arp: b > a ? 'up' : 'down' });
-    });
+  for (const p of project.parts) {
+    const takesOff = figure && /^(ARP UP|CLIMB|BUILD|DROP|ANSWER)/.test(p.name);
+    p.tracks[6].forEach((s, i) => { if (s) { s.arp = takesOff ? figure : slow; if (takesOff) s.notes = chord(row[i >> 4], 63); } });
+    // the claps before the drop: thirty-seconds, a step that hits twice
+    if (p.name.startsWith('BUILD')) p.tracks[1].forEach((s, i) => { if (s && i >= 56) s.retrig = 2; });
   }
 
   // The sweeps: a track, the parts it runs through one after another, and the filter from and to (Hz).
@@ -229,20 +198,6 @@ export function buildTrance({ name, bpm, moves, rng, fast }) {
   sweep(project, 'CHORDS', ['CLIMB', 'BUILD', 'BUILD 2'], 600, 8500);
   sweep(project, 'LEAD', ['LEAD', 'CLIMB'], 1500, base.LEAD);
   sweep(project, 'BASS', ['OUTRO'], base.BASS * 0.75, base.BASS * 0.45);
-
-  // Left and right, a PAN in every step: the arpeggio moves, gated chords and hats a little, and kick, clap,
-  // bass and lead stay in the middle.
-  const wide = 0.55 + rng() * 0.3;
-  const path = pick(PATHS);
-  const pan = (track, where, only = () => true) => {
-    const ti = project.tracks.findIndex((t) => t.name === track);
-    for (const p of project.parts) if (only(p.name)) p.tracks[ti].forEach((s, i) => { if (s) s.locks = { ...s.locks, pan: Math.round(where(i) * 100) / 100 }; });
-  };
-  const calm = (name) => ['PADS', 'BREAK', 'LEAD'].includes(name);
-  pan('ARP', (i) => path(i) * wide, (name) => !calm(name));
-  pan('ARP', (i) => PATHS[0](i) * 0.85, calm);
-  pan('CHORDS', (i) => (i % 4 < 2 ? -0.35 : 0.35), (name) => /^(CLIMB|BUILD)/.test(name));
-  pan('HAT', (i) => (i % 4 === 2 ? 0.08 : i % 2 ? 0.3 : -0.2));
   project.key = { root, scale: 0 };
   return project;
 }

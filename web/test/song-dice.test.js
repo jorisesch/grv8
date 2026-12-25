@@ -52,9 +52,9 @@ test('a trance song opens slowly, sweeps its filters on from part to part and ha
     const cutoffs = ['ARP IN', 'ARP UP'].flatMap((n) => part(n).tracks[ti('ARP')].filter(Boolean).map((s) => s.locks.cutoff));
     assert.ok(cutoffs.every((c, i) => !i || c >= cutoffs[i - 1]) && cutoffs.at(-1) > cutoffs[0] * 4);
     assert.ok(part('BUILD').tracks[ti('CLAP')].slice(56).every((s) => s.retrig === 2));
-    const pans = (name) => part('DROP').tracks[ti(name)].filter(Boolean).map((s) => s.locks?.pan ?? p.tracks[ti(name)].mix.pan);
-    assert.ok(Math.min(...pans('ARP')) < -0.4 && Math.max(...pans('ARP')) > 0.4, 'the arpeggio moves from left to right');
-    for (const name of ['KICK', 'BASS', 'LEAD']) assert.ok(pans(name).every((x) => x === 0), `${name} in the middle`);
+    const pan = (name) => p.tracks[ti(name)].lfos.find((l) => l.dest === 'pan');
+    assert.ok(pan('ARP').depth > 0.5, 'the arpeggio moves from left to right');
+    for (const name of ['KICK', 'BASS', 'LEAD']) assert.ok(!pan(name) && p.tracks[ti(name)].mix.pan === 0, `${name} in the middle`);
     assert.ok(p.parts.every((x) => p.song.some((e) => e.part === x.id) || p.fills.includes(x.id)), 'no part is left over');
     for (const t of p.tracks) for (const c of MACHINES[t.machine].params) for (const x of p.parts) for (const s of x.tracks[p.tracks.indexOf(t)]) {
       const v = s?.locks?.[c.key] ?? t.params[c.key];

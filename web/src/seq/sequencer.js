@@ -4,7 +4,7 @@
 
 import { FX_PARAMS, MACHINES } from '../model/machines.js';
 import { applyLfos, lfoSlots } from '../model/lfo.js';
-import { arpOrder } from '../model/patterns.js';
+import { arpNotes } from '../model/patterns.js';
 import { fillParts, stepAt, trackLen } from '../model/project.js';
 import { GenHomes, evolve, genOf, withKey } from '../model/gen.js';
 import { mixBpm, planMix, shapeTrack } from '../model/dj.js';
@@ -19,6 +19,22 @@ function makeTicker(ms, fn) {
   const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
   w.onmessage = fn;
   return w;
+}
+
+/**
+ * The ARP chord that sounds at step i of a track, or null: { step, k, next }. k counts the steps since it
+ * began, next is the step right after it (null where the track starts again).
+ */
+export function arpAt(part, ti, i) {
+  const len = trackLen(part, ti);
+  const at = (i % part.length) % len;
+  const row = part.tracks[ti] ?? [];
+  let j = at;
+  while (j > 0 && !row[j]) j--;
+  const step = row[j];
+  if (!step?.arp || !(step.notes?.length > 1) || j + (step.len ?? 1) <= at) return null;
+  const end = j + (step.len ?? 1);
+  return { step, k: at - j, next: end < len ? row[end] : null };
 }
 
 export function stepDuration(bpm) { return 60 / bpm / 4; }
@@ -387,14 +403,11 @@ export class Sequencer extends EventTarget {
     const msgs = [];
     const later = [];
     b.tracks.forEach((track, ti) => {
-      const step = stepAt(part, ti, i);
       if (track.mute) return;
       const shaped = shapeTrack(plan, 'b', ti, track, bar);
       if (!shaped) return;
-      if (!step) { this.arpGoesOn(shaped, ti, mix.tied, dur, t, { pos: this.pos, seed: ti, buses: {} }, msgs, later); return; }
-      if ((step.prob ?? 1) < 1 && Math.random() > step.prob) return;
       // B's LFOs are sampled per note: the engine's LFO slots belong to A until the handover
-      this.voices(shaped, ti, step, mix.tied, dur, t, { pos: this.pos, seed: ti, buses: {} }, msgs, later);
+      this.playStep(part, i, shaped, ti, mix.tied, dur, t, { pos: this.pos, seed: ti, buses: {} }, msgs, later);
     });
     if (msgs.length) this.engine.bundle(t, msgs);
     for (const [at, m] of later) this.engine.bundle(at, m);
@@ -423,6 +436,22 @@ export class Sequencer extends EventTarget {
     });
   }
 
+  /** What a track plays at step i: the step there, or the next notes of an ARP chord that is held. False when it is silent. */
+  playStep(part, i, track, ti, tied, dur, t, ctx, msgs, later) {
+    const step = stepAt(part, ti, i);
+    const arp = MACHINES[track.machine].pitched ? arpAt(part, ti, i) : null;
+    if (!step && !arp) return false;
+    if (step && (step.prob ?? 1) < 1 && Math.random() > step.prob) {
+      if (arp) tied[ti] = { note: track.baseNote, until: -1, ...tied[ti], missed: step }; // the whole chord stays out
+      return false;
+    }
+    if (!arp) { this.voices(track, ti, step, tied, dur, t, ctx, msgs, later); return true; }
+    if (step) tied[ti] = { note: step.notes[0], len: step.len ?? 1, until: this.pos + (step.len ?? 1) };
+    else if (tied[ti]?.missed === arp.step) return false;
+    this.arpHits(track, arp, dur, t, ctx, msgs, later);
+    return true;
+  }
+
   /**
    * Messages for one step of one track: ties carry the note on, slides need a tie, retrigs split
    * the step. Shared by the playing song and the song DJ mode mixes in.
@@ -436,11 +465,6 @@ export class Sequencer extends EventTarget {
       if (last && last.len >= 2 && last.until >= this.pos && step.notes?.length === 1) ctx.from = last.note;
     }
     if (m.pitched && step.notes?.length) tied[ti] = { note: step.notes[0], len: step.len ?? 1, until: this.pos + (step.len ?? 1) };
-    if (m.pitched && step.arp && step.notes?.length > 1) {
-      tied[ti].run = { step, from: this.pos };
-      this.arpHits(track, tied[ti].run, dur, t, ctx, msgs, later);
-      return;
-    }
     const n = Math.max(1, Math.min(8, Math.round(step.retrig ?? 1)));
     if (this.midiOut?.plays(track)) {
       for (let k = 0; k < n; k++) this.midiOut.note(track, k ? { ...step, vel: (step.vel ?? 0.8) * 0.85 } : step, dur, t + (k * dur) / n, { ...ctx, lenScale: 1 / n });
@@ -454,28 +478,26 @@ export class Sequencer extends EventTarget {
     }
   }
 
-  /** ARP: the notes of a chord one after another, as many in each step as RETRIG says, for as long as the step is held. */
-  arpHits(track, run, dur, t, ctx, msgs, later) {
-    const { step } = run;
-    const n = Math.max(1, Math.min(8, Math.round(step.retrig ?? 1)));
-    const order = arpOrder(step.notes, step.arp);
+  /**
+   * ARP: the notes of a chord one after another for as long as the step is held. Its own CUTOFF and PAN
+   * slide to those of the ARP step that follows, so a sweep over many bars needs one value per chord.
+   */
+  arpHits(track, { step, k, next }, dur, t, ctx, msgs, later) {
+    const notes = arpNotes(step, k);
     ctx.from = null;
-    ctx.lenScale = 1 / n;
-    for (let k = 0; k < n; k++) {
-      const hit = { ...step, notes: [order[((this.pos - run.from) * n + k) % order.length]], len: 1 };
-      const at = t + (k * dur) / n;
+    ctx.lenScale = 1 / notes.length;
+    notes.forEach((note, i) => {
+      const locks = { ...step.locks };
+      const x = (k + i / notes.length) / (step.len ?? 1);
+      const { cutoff, pan } = next?.arp ? next.locks ?? {} : {};
+      if (cutoff > 0 && locks.cutoff > 0) locks.cutoff *= (cutoff / locks.cutoff) ** x;
+      if (pan != null && locks.pan != null) locks.pan += (pan - locks.pan) * x;
+      const hit = { ...step, notes: [note], len: 1, locks };
+      const at = t + (i * dur) / notes.length;
       if (this.midiOut?.plays(track)) this.midiOut.note(track, hit, dur, at, ctx);
-      else if (k) later.push([at, voiceMessages(track, hit, dur, ctx)]);
+      else if (i) later.push([at, voiceMessages(track, hit, dur, ctx)]);
       else msgs.push(...voiceMessages(track, hit, dur, ctx));
-    }
-  }
-
-  /** On a step without a note of its own: the arpeggio of a held chord goes on. */
-  arpGoesOn(track, ti, tied, dur, t, ctx, msgs, later) {
-    const last = tied[ti];
-    if (!last?.run || this.pos >= last.until || this.pos <= last.run.from) return false;
-    this.arpHits(track, last.run, dur, t, ctx, msgs, later);
-    return true;
+    });
   }
 
   scheduleStep(part, i, time) {
@@ -508,17 +530,13 @@ export class Sequencer extends EventTarget {
           }
         }
       }
-      const step = stepAt(src, ti, i);
       if (track.mute || (anySolo && !track.solo)) return;
-      if (step && (step.prob ?? 1) < 1 && Math.random() > step.prob) return;
       // DJ mode: while mixing into the next song this track fades, hands over or morphs
       const mix = this.mix;
       const played = mix ? shapeTrack(mix.plan, 'a', ti, track, mix.step / 16, mix.b.tracks[mix.plan.kickB]) : track;
       if (!played) return;
-      const ctx = { pos: this.pos, seed: ti, buses: this.lfoBuses(track, ti) };
-      if (!step) { this.arpGoesOn(played, ti, this.tied, dur, t, ctx, msgs, later); return; }
-      this.voices(played, ti, step, this.tied, dur, t, ctx, msgs, later);
-      hits.push(ti);
+      const hit = this.playStep(src, i, played, ti, this.tied, dur, t, { pos: this.pos, seed: ti, buses: this.lfoBuses(track, ti) }, msgs, later);
+      if (hit) hits.push(ti);
     });
     this.engine.bundle(t, msgs);
     for (const [at, m] of later) this.engine.bundle(at, m);

@@ -26,7 +26,7 @@ import { nextDjSong } from '../model/dj.js';
 import { infinityLabel } from '../model/songs-infinity.js';
 import { FORMS, addSlot, buildForm, chainBars, moveSlot } from '../model/forms.js';
 import { randomFill } from '../model/drum-moves.js';
-import { ARP_WAYS, euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
+import { ARP_FIGURES, ARP_WAYS, euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
 import { dicePart, rollRole } from '../model/roll.js';
 import { diceAbout, diceSong } from '../model/song-dice.js';
 import { keyOf, pc, songKey } from '../model/key.js';
@@ -709,7 +709,9 @@ export class App {
           else if (spec.key === 'retrig') {
             const n = s?.retrig ?? 1;
             v = Math.max(0, RETRIGS.indexOf(n));
-            text = s ? (n > 1 ? `×${n}` : 'OFF') : '--';
+            const own = ARP_FIGURES.includes(s?.arp); // this arpeggio has a speed of its own
+            disabled ||= own;
+            text = s && !own ? (n > 1 ? `×${n}` : 'OFF') : '--';
             stepUnit = 1 / spec.max;
           } else if (spec.key === 'arp') {
             disabled = !s || !t.pitched || !(s.notes?.length > 1); // it goes through a chord
