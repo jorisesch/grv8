@@ -27,6 +27,7 @@ import { infinityLabel } from '../model/songs-infinity.js';
 import { FORMS, addSlot, buildForm, chainBars, moveSlot } from '../model/forms.js';
 import { randomFill } from '../model/drum-moves.js';
 import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
+import { dicePart, rollRole } from '../model/roll.js';
 import { keyOf, pc, songKey } from '../model/key.js';
 import { onHold } from './drag.js';
 import { whatChanged } from '../model/changes.js';
@@ -554,7 +555,7 @@ export class App {
       arm.classList.add('arm');
       const steps = h('span'); // how long it is, and what else to know
       const lane = h('div.lane');
-      const row = h('div.track-row', { title: 'Open this track. Hold it to clear, copy, rename or delete it', on: { click: (e) => { if (!e.target.closest('.tbtn')) this.openTrack(i); } } },
+      const row = h('div.track-row', { title: 'Open this track. Hold it to clear, keep, copy, rename or delete it', on: { click: (e) => { if (!e.target.closest('.tbtn')) this.openTrack(i); } } },
         h('span.tnum', String(i + 1)), led, h('div.tlabels', name, h('div.tmach', steps)), lane, mute, solo, arm);
       onHold(row, () => this.pickTrackMenu(i), (e) => !this.phone && !e.target.closest('.tbtn'));
       return { row, led, name, steps, lane, mute, solo, arm };
@@ -1407,6 +1408,9 @@ export class App {
     const part = this.editPart();
     const run = await pick(`${t.name} IN ${part.name}`, [
       { label: 'CLEAR', detail: `takes its steps out of ${part.name} only`, value: () => this.clearTrack(i, part) },
+      t.keep
+        ? { label: 'DON\'T KEEP', detail: 'DICE changes this track again', value: () => this.toggleKeep(i) }
+        : { label: 'KEEP', detail: 'DICE leaves this track as it is, in every part', value: () => this.toggleKeep(i) },
       { label: 'COPY', detail: 'a new track with this sound and these steps, in all parts, muted at first', value: () => { this.selectTrack(i); this.copyTrack(); } },
       { label: 'RENAME', detail: 'in all parts', value: () => { this.selectTrack(i); return this.renameTrack(); } },
       { label: 'DELETE', detail: 'from all parts', value: () => { this.selectTrack(i); this.removeTrack(); } },
@@ -1422,6 +1426,37 @@ export class App {
     this.renderAll();
     this.codeView.syncFromPart(true);
     this.say(`${name} IS OUT OF ${part.name}. UNDO BRINGS IT BACK`, false, 3000);
+  }
+
+  toggleKeep(i) {
+    this.store.edit('tracks', (p) => flip(p.tracks[i], 'keep'));
+    this.modes.render();
+    const t = this.project.tracks[i];
+    this.say(t.keep ? `${t.name} IS KEPT: DICE LEAVES IT AS IT IS` : `DICE CHANGES ${t.name} AGAIN`, false, 3000);
+  }
+
+  /**
+   * DICE in SONG: new steps at once for every track of the part you hear, which then plays one round more,
+   * so you hear all of it before the song goes on. Each roll is one UNDO.
+   */
+  dicePart() {
+    const { seq } = this;
+    const part = seq.heardPart();
+    if (!this.project.tracks.some(rollRole)) { this.say('DICE HAS NO TRACK TO CHANGE: ALL ARE KEPT, OR EFFECTS AND SAMPLES', true, 3500); return; }
+    this.selSteps.clear();
+    let rolled = [];
+    this.store.edit('steps', (p) => { rolled = dicePart(p, part); });
+    if (rolled.length) {
+      if (seq.playing) seq.oneMore();
+      this.touched = part.id; // PART opens it
+      this.touchedSlot = this.project.song[seq.songIndex]?.part === part.id ? this.project.song[seq.songIndex] : null;
+    }
+    this.renderBpm();
+    this.renderAll();
+    this.codeView.syncFromPart(true);
+    this.modes.showDice();
+    const more = seq.playing && seq.songMode && !seq.queued ? ' IT PLAYS ONCE MORE.' : '';
+    this.say(rolled.length ? `NEW STEPS IN ${part.name}.${more} UNDO BRINGS THE OLD ONES BACK` : `NOTHING IN ${part.name} FOR DICE TO CHANGE`, !rolled.length, 3000);
   }
 
   async pickTrack() {
@@ -2522,6 +2557,7 @@ export class App {
       const editing = this.shown === 'track';
       if (e.key === 'Tab' && (editing || this.shown === 'part')) { e.preventDefault(); this.setEntry(this.entry === 'grid' ? 'text' : 'grid'); return; }
       if (e.key.toLowerCase() === 'y' && !this.phone) { this.toggleSongPage('mst'); return; }
+      if (e.key.toLowerCase() === 'd') { if (!e.repeat && this.mode === 'song' && !this.phone) this.dicePart(); return; }
       if (e.key === 'Escape') { this.clearSelection(); return; }
       if (e.key.toLowerCase() === 'f') { if (!e.repeat) this.modes.fillKeyDown(); return; }
       if (e.key.toLowerCase() === 'g') { if (!e.repeat) this.stutterOn(); return; }

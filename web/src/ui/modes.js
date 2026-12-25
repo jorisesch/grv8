@@ -104,12 +104,17 @@ export class Modes {
     this.bankSeg = either('Which tracks', ...this.banks);
     // a solo or a mute is easy to forget: it shows in every mode, and one tap ends it
     this.quiet = h('button.quiet', { hidden: true, on: { click: () => app.endQuiet() } });
+    this.dice = on('song', key('DICE', 'New steps for every track of the part you hear, in key and in time. It plays once more, so you hear all of it. UNDO brings the old steps back (D)', () => app.dicePart()));
+    this.dice.prepend(this.die = h('span.die', { 'aria-hidden': 'true' }));
+    this.showDice(5);
+    this.dice.classList.add('dice');
     this.head = h('header.scr-head',
       on('set', this.set.el), on('song', this.song.el), on('song', this.kit.el), on('part', this.part.el), on('track', this.trackSeg), on('track', this.track.el),
       on('track', app.machineBtn), on('track', app.presetBtn),
       this.entrySeg, app.lenBox, this.genSeg, h('span.break'),
       h('span.grow'),
       this.bankSeg, this.levels, this.master,
+      this.dice,
       on('song', key('FORM', 'Put the parts in a ready-made order', () => app.pickForm())),
       more('set', 'New set, copy, rename, delete'), more('song', 'New song, rename, swing, files'),
       more('part', 'Copy, rename, make it a fill, clear, delete'), more('track', 'Pattern tools, copy, rename, delete, source'));
@@ -796,11 +801,18 @@ export class Modes {
         d[i < len ? 0 : 1] += `M${from - first} ${(1 - tall).toFixed(2)}h${(end - from - 0.12).toFixed(2)}V1H${from - first}z`;
       }
       const t = this.project.tracks[ti];
-      steps.textContent = [`${len} STEPS`, t.gen?.on && 'GEN', t.midi && this.app.machineLabel(t)].filter(Boolean).join(' · ');
+      steps.textContent = [t.keep && 'KEPT', t.keep ? `${len}` : `${len} STEPS`, t.gen?.on && 'GEN', t.midi && this.app.machineLabel(t)].filter(Boolean).join(' · ');
       if (lane.dataset.d === d.join('|')) return;
       lane.dataset.d = d.join('|');
       lane.innerHTML = `<svg viewBox="0 0 16 1" preserveAspectRatio="none" aria-hidden="true"><path d="${d[0]}"/><path class="again" d="${d[1]}"/></svg><i></i>`;
     });
+  }
+
+  /** The little die on the DICE key; every roll turns up another face. */
+  showDice(face = 1 + ((this.face + Math.floor(Math.random() * 5)) % 6)) {
+    this.face = face;
+    const pips = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[face];
+    this.die.innerHTML = `<svg viewBox="0 0 18 18"><rect x="1" y="1" width="16" height="16" rx="3"/>${pips.map((p) => `<circle cx="${5 + (p % 3) * 4}" cy="${5 + Math.floor(p / 3) * 4}" r="1.35"/>`).join('')}</svg>`;
   }
 
   /** Where the part is, as a line through the lanes. */
