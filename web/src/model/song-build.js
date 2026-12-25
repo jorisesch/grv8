@@ -54,7 +54,6 @@ export function buildSong({ name, bpm, swing = 0, tracks: trackSpecs, parts: own
     parts,
     fillPart: fill ? id[fill] : null,
     fills: fillNames.map((n) => id[n]),
-    scenes: [null, null, null, null],
     song: song.map(([n, repeat]) => ({ part: id[n], repeat })),
     master: { ...Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])), ...master },
   };

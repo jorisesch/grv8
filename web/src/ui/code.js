@@ -1,12 +1,10 @@
-// Live-code view: the current part as text. Ctrl/Cmd+Enter applies it (or
-// every keystroke with LIVE on). The AI bar asks Claude to rewrite the part.
+// The steps as text: the open track in TRACK, a line for every bar; the whole part in PART.
+// Ctrl/Cmd+Enter applies it (or every keystroke with LIVE on).
 
 import { storage } from '../storage.js';
 import { h } from './dom.js';
-import { printPart } from '../model/notation.js';
-import { applyNotation } from '../model/project.js';
-import { NO_KEY, assistPart, getKey, setKey } from '../ai/assist.js';
-import { askText } from './dialog.js';
+import { parseTrack, printPart, printTrack } from '../model/notation.js';
+import { applyNotation, setTrackLength } from '../model/project.js';
 import { MACHINES } from '../model/machines.js';
 import { VEL } from '../model/notation.js';
 import { trackLen } from '../model/project.js';
@@ -47,7 +45,7 @@ export function highlight(text) {
     if (m) return `<span class="c-key">${escapeHtml(m[1])}</span><span class="c-num">${m[2]}</span>${escapeHtml(m[3])}`;
     const t = /^(\s*[\w.]+\s*[:|])(.*)$/.exec(line);
     if (!t) return escapeHtml(line);
-    return `<span class="c-track">${escapeHtml(t[1])}</span><span class="row">${stepsHtml(t[2])}</span>`;
+    return `<span class="c-track">${escapeHtml(t[1])}</span><span class="hl-row">${stepsHtml(t[2])}</span>`;
   }).join('\n') + '\n';
 }
 
@@ -65,17 +63,13 @@ export class CodeView {
     this.cur = { ti: 0, s: 0 };
     this.stepBtn = h('button.small.toggle', { title: 'Step edit (Ctrl+E): type into the steps like a tracker. Arrows move, x X o write hits, letters write notes, . clears', on: { click: () => this.toggleStepMode() } }, 'STEP');
     this.liveBtn = h('button.small.toggle', { title: 'Apply on every keystroke', on: { click: () => this.toggleLive() } }, 'LIVE');
-    this.prompt = h('input.ai-input', { placeholder: 'Ask Claude: "make the hats busier", "write a 32-step acid drop"…', on: { keydown: (e) => { if (e.key === 'Enter') this.askAi(); e.stopPropagation(); } } });
-    this.aiBtn = h('button.small.ai', { on: { click: () => this.askAi() } }, 'ASK');
-    this.keyBtn = h('button.small', { title: 'Set your Anthropic API key (kept in this browser only)', on: { click: () => this.setApiKey() } }, 'KEY');
     this.el = h('div.code',
       h('div.code-head', this.partEl, this.stepEl, h('span.grow'),
-        this.hintEl = h('span.hint', 'CTRL+ENTER APPLIES'), this.stepBtn, this.liveBtn,
+        this.hintEl = h('span.hint.code-hint', 'CTRL+ENTER APPLIES'), this.stepBtn, this.liveBtn,
         h('button.small', { on: { click: () => this.apply() } }, 'APPLY'),
         h('button.small', { on: { click: () => this.syncFromPart(true) }, title: 'Discard edits and reload from the grid' }, 'REVERT')),
       h('div.code-editor', this.hl, this.text),
-      this.status,
-      h('div.ai-bar', h('span.ai-label', 'AI'), this.prompt, this.aiBtn, this.keyBtn));
+      this.status);
     this.text.addEventListener('input', () => {
       this.dirty = true;
       this.renderHl();
@@ -98,12 +92,25 @@ export class CodeView {
     this.renderLive();
   }
 
+  /** Whether the text is one track (in TRACK) or the whole part. Settled when the text is written. */
+  get wanted() { return this.app.shown === 'track' ? this.app.track : null; }
+
+  /** Another mode or track is opened: what was typed is applied to what it was typed for. */
+  leave() { if (this.dirty && !this.apply(true)) this.dirty = false; }
+
+  /** The steps the cursor can go over, and the row and place of step s in the text. */
+  get length() {
+    const part = this.app.editPart();
+    return part ? (this.only == null ? part.length : trackLen(part, this.only)) : 16;
+  }
+  spot(s) { return this.only == null ? [this.rows?.[this.cur.ti], s] : [this.rows?.[s >> 4], s & 15]; }
+
   open() { this.syncFromPart(!this.dirty); setTimeout(() => this.text.focus(), 0); }
 
   renderHl() {
     this.hl.innerHTML = highlight(this.text.value);
     // the step spans of each track line, for the playhead
-    this.rows = [...this.hl.querySelectorAll('.row')].map((row) => [...row.querySelectorAll('.st')]).filter((r) => r.length);
+    this.rows = [...this.hl.querySelectorAll('.hl-row')].map((row) => [...row.querySelectorAll('.st')]).filter((r) => r.length);
     this.lit = [];
     this.markStep(this.app.playStep ?? -1);
     this.renderCursor();
@@ -117,10 +124,14 @@ export class CodeView {
   syncFromPart(force = false) {
     const part = this.app.editPart();
     if (!part) return;
-    this.partEl.textContent = part.name;
-    this.partEl.style.setProperty('--part', part.color);
     if (this.dirty && !force) return;
-    const text = printPart(part, this.app.project.tracks);
+    this.only = this.wanted;
+    const track = this.app.project.tracks[this.only];
+    this.el.classList.toggle('one', !!track);
+    this.partEl.textContent = track ? `${track.name} · ${part.name}` : part.name;
+    this.partEl.style.setProperty('--part', part.color);
+    if (track) this.cur = { ti: this.only, s: Math.min(this.cur.s, trackLen(part, this.only) - 1) };
+    const text = track ? printTrack(part, track, this.only) : printPart(part, this.app.project.tracks);
     if (text !== this.text.value) {
       const { selectionStart, selectionEnd } = this.text;
       this.text.value = text;
@@ -133,6 +144,7 @@ export class CodeView {
 
   apply(quiet = false) {
     const part = this.app.editPart();
+    if (this.only != null) return this.applyTrack(part, this.only, quiet);
     try {
       // Tracks missing from the text are cleared, so the text is the whole part.
       const text = this.text.value;
@@ -166,6 +178,30 @@ export class CodeView {
     }
   }
 
+  /** The text of one track: its lines are its bars, so a line more or less changes its length. */
+  applyTrack(part, ti, quiet) {
+    const { store, project } = this.app;
+    const track = project.tracks[ti];
+    try {
+      const old = part.tracks[ti];
+      const steps = parseTrack(this.text.value, track, old);
+      steps.forEach((s, i) => { if (s && old[i]?.retrig) s.retrig = old[i].retrig; });
+      if (printTrack(part, track, ti) !== printTrack({ length: steps.length, tracks: [steps] }, track, 0)) {
+        store.edit('code', () => {
+          setTrackLength(part, ti, steps.length);
+          steps.forEach((s, i) => { part.tracks[ti][i] = s; });
+        }, quiet ? 'code' : null);
+      }
+      this.dirty = false;
+      this.setStatus(quiet ? '' : `applied to ${track.name}`, 'ok');
+      return true;
+    } catch (e) {
+      this.setStatus(e.message, 'error');
+      this.dirty = true;
+      return false;
+    }
+  }
+
   // ---------------------------------------------------------------- step edit
 
   toggleStepMode() {
@@ -187,8 +223,8 @@ export class CodeView {
   renderCursor() {
     for (const el of this.hl.querySelectorAll('.cur')) el.classList.remove('cur');
     if (!this.stepMode || !this.rows) return;
-    const row = this.rows[this.cur.ti];
-    const el = row?.[this.cur.s % row.length];
+    const [row, at] = this.spot(this.cur.s);
+    const el = row?.[at % row.length];
     el?.classList.add('cur');
     // keep the cursor in view
     if (el) {
@@ -202,17 +238,19 @@ export class CodeView {
   stepStatus(msg = '') {
     if (!this.stepMode) { this.setStatus(''); return; }
     const t = this.app.project.tracks[this.cur.ti];
-    const len = this.app.editPart()?.length ?? 16;
+    const len = this.length;
     this.setStatus(`STEP EDIT · ${t?.name ?? ''} · STEP ${this.cur.s + 1}/${len}${msg ? ` · ${msg}` : ''}`, 'ok');
   }
 
   /** Moves the step cursor; up and down change track (and the selected track with it). */
   moveCursor(ds, dt = 0, keepTarget = false) {
     if (!keepTarget) this.lastWrite = null;
-    const part = this.app.editPart();
     const nT = this.app.project.tracks.length;
-    this.cur.s = (((this.cur.s + ds) % part.length) + part.length) % part.length;
-    if (dt) {
+    const len = this.length;
+    // the lines of one track are its bars: up and down go a bar
+    const by = this.only == null ? ds : ds + dt * 16;
+    this.cur.s = (((this.cur.s + by) % len) + len) % len;
+    if (dt && this.only == null) {
       this.cur.ti = (this.cur.ti + dt + nT) % nT;
       this.app.selectTrack(this.cur.ti);
     }
@@ -251,10 +289,10 @@ export class CodeView {
         n++;
       }
     }
-    this.cur.ti = ti;
-    this.cur.s = found;
+    this.cur.ti = this.only ?? ti;
+    this.cur.s = this.only == null ? found : Math.min(this.length - 1, ti * 16 + found);
     this.lastWrite = null;
-    if (this.app.track !== ti) this.app.selectTrack(ti);
+    if (this.app.track !== this.cur.ti) this.app.selectTrack(this.cur.ti);
     this.renderCursor();
     this.stepStatus();
   }
@@ -270,7 +308,6 @@ export class CodeView {
     if (advance && ok) this.lastWrite = { ti, s };
     if (ok && hear && wrote && !this.app.seq.playing && this.app.powered) this.app.seq.audition(ti, wrote);
     if (advance) this.moveCursor(advance, 0, true); else { this.renderCursor(); this.stepStatus(); }
-    this.app.holdView?.();
   }
 
   stepKey(e) {
@@ -283,9 +320,9 @@ export class CodeView {
     const nav = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
     if (nav) { e.preventDefault(); this.moveCursor(nav[0] * (e.shiftKey ? 4 : 1), nav[1]); return; }
     if (key === 'Home') { e.preventDefault(); this.moveCursor(-this.cur.s); return; }
-    if (key === 'End') { e.preventDefault(); this.moveCursor(part.length - 1 - this.cur.s); return; }
+    if (key === 'End') { e.preventDefault(); this.moveCursor(this.length - 1 - this.cur.s); return; }
     if (key === 'Escape') { this.text.blur(); return; }
-    if (key === 'Tab') { e.preventDefault(); this.app.setView('grid'); return; }
+    if (key === 'Tab') { e.preventDefault(); this.app.setEntry('grid'); return; }
     if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'z') {
       e.preventDefault();
       e.shiftKey ? this.app.store.redo() : this.app.store.undo();
@@ -354,50 +391,20 @@ export class CodeView {
    * continues stays lit too. Works on the text as typed, applied or not.
    */
   markStep(step) {
-    const part = this.app.editPart();
     const on = step >= 0 && !!this.app.seq?.playing;
-    this.stepEl.textContent = on ? `${String(step + 1).padStart(2, '0')}/${part?.length ?? 16}` : '';
+    const len = this.length;
+    const at = step % len;
+    this.stepEl.textContent = on ? `${String(at + 1).padStart(2, '0')}/${len}` : '';
     for (const el of this.lit ?? []) el.classList.remove('now', 'held');
     this.lit = [];
     if (!on || this.app.view !== 'code') return;
-    for (const row of this.rows ?? []) {
-      let i = step % row.length;
+    const rows = this.only == null ? this.rows ?? [] : [this.rows?.[at >> 4]].filter(Boolean);
+    for (const row of rows) {
+      let i = (this.only == null ? step : at & 15) % row.length;
       row[i].classList.add('now');
       this.lit.push(row[i]);
       while (row[i].classList.contains('c-tie') && i > 0) i--;
       if (!row[i].classList.contains('now') && !row[i].classList.contains('c-tie')) { row[i].classList.add('held'); this.lit.push(row[i]); }
-    }
-  }
-
-  async setApiKey() {
-    const k = await askText('ANTHROPIC API KEY FROM CONSOLE.ANTHROPIC.COM (NOT A CLAUDE.AI LOGIN). KEPT IN THIS BROWSER ONLY; EMPTY REMOVES IT', '', { type: 'password', placeholder: getKey() ? 'a key is saved' : 'sk-ant-…' });
-    if (k == null || (k === '' && !getKey())) { if (!getKey()) this.setStatus(NO_KEY, 'error'); return; }
-    setKey(k);
-    if (k && !k.trim().startsWith('sk-ant-')) this.setStatus('Saved, but this does not look like an Anthropic API key: those start with sk-ant-', 'error');
-    else this.setStatus(k ? 'API key saved in this browser. Now type what you want and press ASK.' : 'API key removed', 'ok');
-  }
-
-  async askAi() {
-    const request = this.prompt.value.trim();
-    if (!request) { this.prompt.focus(); return; }
-    if (!getKey()) { await this.setApiKey(); if (!getKey()) return; }
-    const part = this.app.editPart();
-    this.aiBtn.disabled = true;
-    this.el.classList.add('thinking');
-    this.setStatus('Claude is writing…', 'busy');
-    try {
-      const { notation, note } = await assistPart({ project: this.app.project, part, notation: this.text.value, request });
-      this.text.value = notation.trim() + '\n';
-      this.renderHl();
-      if (this.apply()) {
-        this.setStatus(`${note}  (ctrl+z undoes it)`, 'ok');
-        this.prompt.value = '';
-      }
-    } catch (e) {
-      this.setStatus(e.message, 'error');
-    } finally {
-      this.aiBtn.disabled = false;
-      this.el.classList.remove('thinking');
     }
   }
 }

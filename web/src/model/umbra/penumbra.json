@@ -26,7 +26,6 @@
   ],
   "fillPart": "pmy0edaer6",
   "fills": ["pmy0edaer6"],
-  "scenes": [null,null,null,null],
   "song": [{"part":"pmy0edaee0","repeat":2},{"part":"pmy0edaef1","repeat":4},{"part":"pmy0edaer5","repeat":2},{"part":"pmy0edaej2","repeat":2},{"part":"pmy0edael3","repeat":4},{"part":"pmy0edaef1","repeat":2},{"part":"pmy0edaer5","repeat":2},{"part":"pmy0edaej2","repeat":2},{"part":"pmy0edael3","repeat":4},{"part":"pmy0edaen4","repeat":4},{"part":"pmy0edaes7","repeat":2}],
   "master": {"volume":0.8,"duck":0.6,"duckRelease":0.2,"revSize":0.75,"revDamp":0.5,"dlyFb":0.5,"lpf":20000,"hpf":20},
   "bars": [

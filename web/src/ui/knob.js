@@ -34,7 +34,6 @@ export class Knob {
     this.bipolar = false;
     this.stepUnit = 0;
     this.travel = null;
-    this.ticks = 1; // clicks of a controller's encoder a step
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 44 44');
@@ -52,10 +51,9 @@ export class Knob {
     this.bind();
   }
 
-  set({ label, unit, text, bipolar = false, disabled = false, locked = false, stepMode = false, stepUnit = 0, travel = null, ticks = 1 }) {
+  set({ label, unit, text, bipolar = false, disabled = false, locked = false, stepMode = false, stepUnit = 0, travel = null }) {
     this.stepUnit = stepUnit;
     this.travel = travel;
-    this.ticks = ticks;
     this.label.textContent = label ?? '';
     this.value.textContent = text ?? '';
     this.bipolar = bipolar;

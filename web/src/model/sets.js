@@ -7,22 +7,29 @@
 
 import { storage } from '../storage.js';
 import { ownKitOf, wearOwnKit } from './presets.js';
+import { toggleFill } from './project.js';
 import { SONGS, songSets } from './songs.js';
 
 const SETS_KEY = 'grv8.sets.v1';
 const SONGS_KEY = 'grv8.songs.v1';
 const SONG_KITS_KEY = 'grv8.songkits.v1';
+const VERSIONS_KEY = 'grv8.versions.v1';
 export const NAME_MAX = 24;
 
 const read = (key, empty) => {
   try { return { ...empty, ...JSON.parse(storage.get(key) ?? '{}') }; } catch { return { ...empty }; }
 };
-/** { own: [{ id, name, slots }], edited: { [built-in set name]: slots } } */
-let sets = read(SETS_KEY, { own: [], edited: {} });
+/**
+ * { own: [{ id, name, slots }], edited: { [built-in set name]: slots }, draft: { [set id]: slots } }.
+ * A draft is what was changed since SAVE: it plays, and outlives a restart, but UNDO can take it back.
+ */
+let sets = read(SETS_KEY, { own: [], edited: {}, draft: {} });
 /** { list: [{ id, name, project }] } */
 let kept = read(SONGS_KEY, { list: [] });
 /** { [song id]: { name, key, sounds } }: the kits kept as a song's own (KEEP KIT) */
 let songKits = read(SONG_KITS_KEY, {});
+/** { [song id]: project }: built-in songs as they were saved here. The original stays underneath. */
+let versions = read(VERSIONS_KEY, {});
 
 const newKey = () => Math.random().toString(36).slice(2, 10);
 const cleanName = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, NAME_MAX);
@@ -52,10 +59,19 @@ function writeSongKits(next) {
   return true;
 }
 
+function writeVersions(next) {
+  if (!storage.set(VERSIONS_KEY, JSON.stringify(next))) return false;
+  versions = next;
+  return true;
+}
+
 // ---------------------------------------------------------------- songs
 
-/** The song as it opens on this device: with the kit that was kept for it, if any. */
-const dressed = (song) => (songKits[song.id] ? { ...song, build: () => wearOwnKit(song.build(), songKits[song.id]) } : song);
+/** The song as it opens on this device: as it was saved here, and with the kit that was kept for it, if any. */
+const dressed = (song) => {
+  const mine = versions[song.id] ? { ...song, changed: true, build: () => structuredClone(versions[song.id]) } : song;
+  return songKits[song.id] ? { ...mine, build: () => wearOwnKit(mine.build(), songKits[song.id]) } : mine;
+};
 
 /** The songs you kept, in the same shape as the built-in ones. */
 export function ownSongs() {
@@ -111,6 +127,56 @@ export function deleteSong(id) {
   return true;
 }
 
+/** The song in the list that a project is, by its name; or null. */
+export const songOf = (project) => allSongs().find((s) => s.name === project.name) ?? null;
+
+/**
+ * SAVE: the song opens like this from now on. A built-in song keeps its original underneath (see
+ * resetSong). A song of your own, and an episode of UMBRA or INFINITY, is kept among your songs.
+ * Returns the song, or null when the device has no room.
+ */
+export function saveSong(project) {
+  const song = songOf(project);
+  if (!song || song.own || song.channel) return keepSong(project, keepName(project));
+  const copy = structuredClone(project);
+  delete copy.ownKit; // the sounds it has now are its own
+  if (!writeVersions({ ...versions, [song.id]: copy })) return null;
+  if (songKits[song.id]) forgetSongKit(song.id);
+  return findSong(song.id);
+}
+
+/**
+ * SAVE one part into the song, with the sound of its tracks, and leave the other parts, the order and
+ * the tempo as they were saved. When the song is not in the list, or its tracks are no longer the
+ * same ones, only the whole song can be saved. Returns { song, whole }.
+ */
+export function savePartOf(project, partId) {
+  const song = songOf(project);
+  const base = song && !song.channel ? song.build() : null;
+  const same = base && base.tracks.length === project.tracks.length
+    && base.tracks.every((t, i) => t.name === project.tracks[i].name);
+  if (!same) return { song: saveSong(project), whole: true };
+  const part = structuredClone(project.parts.find((p) => p.id === partId));
+  const to = base.parts.find((p) => p.id === partId) ?? base.parts.find((p) => p.name === part.name);
+  // sounds belong to the song's tracks, so they come along; a kit too, with what ORIGINAL goes back to
+  Object.assign(base, structuredClone({ tracks: project.tracks, kit: project.kit }));
+  if (to) {
+    for (const k of Object.keys(to)) if (k !== 'id') delete to[k];
+    Object.assign(to, part, { id: to.id });
+  } else base.parts.push(part);
+  const id = to?.id ?? part.id;
+  const fill = !!project.fills?.includes(partId);
+  if (fill !== !!base.fills?.includes(id)) toggleFill(base, id);
+  return { song: saveSong({ ...base, name: project.name }), whole: false };
+}
+
+/** Puts a built-in song back the way it came. */
+export function resetSong(id) {
+  const next = { ...versions };
+  delete next[id];
+  return writeVersions(next) && (!songKits[id] || forgetSongKit(id));
+}
+
 function forgetSongKit(id) {
   const next = { ...songKits };
   delete next[id];
@@ -124,7 +190,7 @@ function forgetSongKit(id) {
  * project only. Returns 'saved', 'project' (only in the project) or 'full' (no room on the device).
  */
 export function saveSongKit(project) {
-  const song = allSongs().find((s) => s.name === project.name);
+  const song = songOf(project);
   if (!song || song.channel) return 'project';
   const kit = ownKitOf(project);
   if (!kit && !songKits[song.id]) return 'saved';
@@ -135,13 +201,14 @@ export function saveSongKit(project) {
 
 const fill = (slots) => slots.map((s) => ({ k: s.k, song: findSong(s.song) })).filter((s) => s.song);
 
-/** Your sets first, then the built-in ones: [{ id, name, about, own, edited, slots: [{ k, song }] }]. */
+/** Your sets first, then the built-in ones: [{ id, name, about, own, edited, unsaved, slots: [{ k, song }] }]. */
 export function allSets() {
+  const one = (id, slots, more) => ({ id, ...more, unsaved: !!sets.draft[id], slots: sets.draft[id] ? fill(sets.draft[id]) : slots() });
   return [
-    ...sets.own.map((s) => ({ id: s.id, name: s.name, about: 'YOUR SET', own: true, edited: false, slots: fill(s.slots) })),
+    ...sets.own.map((s) => one(s.id, () => fill(s.slots), { name: s.name, about: 'YOUR SET', own: true, edited: false })),
     ...songSets().map((s) => {
       const edited = sets.edited[s.name];
-      return { id: s.name, name: s.name, about: s.about, own: false, edited: !!edited, slots: edited ? fill(edited) : s.songs.map((song) => ({ k: song.id, song: dressed(song) })) };
+      return one(s.name, () => (edited ? fill(edited) : s.songs.map((song) => ({ k: song.id, song: dressed(song) }))), { name: s.name, about: s.about, own: false, edited: !!edited });
     }),
   ];
 }
@@ -157,11 +224,20 @@ export function createSet(name, slots = []) {
   return writeSets({ ...sets, own: [...sets.own, set] }) ? findSet(set.id) : null;
 }
 
+const without = (map, id) => { const next = { ...map }; delete next[id]; return next; };
+
 /** Saves a set's songs. A built-in set keeps its original underneath, see resetSet. */
 export function saveSlots(id, slots) {
-  if (sets.own.some((s) => s.id === id)) return writeSets({ ...sets, own: sets.own.map((s) => (s.id === id ? { ...s, slots: slim(slots) } : s)) });
-  return writeSets({ ...sets, edited: { ...sets.edited, [id]: slim(slots) } });
+  const draft = without(sets.draft, id);
+  if (sets.own.some((s) => s.id === id)) return writeSets({ ...sets, draft, own: sets.own.map((s) => (s.id === id ? { ...s, slots: slim(slots) } : s)) });
+  return writeSets({ ...sets, draft, edited: { ...sets.edited, [id]: slim(slots) } });
 }
+
+/** What was changed in a set since SAVE, or null; for UNDO, which puts it back with setDraft. */
+export const draftOf = (id) => sets.draft[id] ?? null;
+export const setDraft = (id, draft) => writeSets({ ...sets, draft: draft ? { ...sets.draft, [id]: draft } : without(sets.draft, id) });
+/** Changes a set's songs until SAVE makes it so for good. */
+export const draftSlots = (id, slots) => setDraft(id, slim(slots));
 
 /** Renames one of your sets; returns the name it got (a taken name gets a number). */
 export function renameSet(id, name) {
@@ -172,13 +248,11 @@ export function renameSet(id, name) {
   return findSet(id)?.name;
 }
 
-export function deleteSet(id) { return writeSets({ ...sets, own: sets.own.filter((s) => s.id !== id) }); }
+export function deleteSet(id) { return writeSets({ ...sets, draft: without(sets.draft, id), own: sets.own.filter((s) => s.id !== id) }); }
 
 /** Puts a built-in set back the way it came. */
 export function resetSet(id) {
-  const edited = { ...sets.edited };
-  delete edited[id];
-  return writeSets({ ...sets, edited });
+  return writeSets({ ...sets, draft: without(sets.draft, id), edited: without(sets.edited, id) });
 }
 
 // ---------------------------------------------------------------- where you are
@@ -207,21 +281,10 @@ export function locate(project, place = null) {
   return null;
 }
 
-/**
- * The place after `at`, or null when there is nothing to play. At its end your own set starts again
- * from the top; a built-in set carries on into the next built-in one, passing over UMBRA and
- * INFINITY, which would never end.
- */
+/** The place after `at`, or null when the set is empty. At its end a set starts again from the top. */
 export function nextPlace(at) {
   const { set } = at;
+  if (!set.slots.length) return null;
   const i = at.gone ? at.i : at.i + 1;
-  if (i < set.slots.length) return placeOf(set, i);
-  if (set.own) return set.slots.length ? placeOf(set, 0) : null;
-  const rest = allSets().filter((s) => !s.own && (s.id === set.id || s.slots.some((x) => !x.song.channel)));
-  const from = rest.findIndex((s) => s.id === set.id);
-  for (let n = 1; n <= rest.length; n++) {
-    const next = rest[(from + n) % rest.length];
-    if (next.slots.length) return placeOf(next, 0);
-  }
-  return null;
+  return placeOf(set, i < set.slots.length ? i : 0);
 }

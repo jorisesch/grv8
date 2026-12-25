@@ -3,7 +3,7 @@
 
 import { FX_PARAMS, MACHINES, MASTER_PARAMS, MIX_PARAMS } from './machines.js';
 import { makeLfo } from './lfo.js';
-import { parsePart, trackSlug } from './notation.js';
+import { parsePart, trackSlug, wholeBars } from './notation.js';
 import { registerProjectSynths } from './synthdef.js';
 import { applyMoves } from './drum-moves.js';
 import { SONG_MOVES } from './song-moves.js';
@@ -14,7 +14,6 @@ const BASE_NOTES = { u2va: 33, u2hs: 57, u2pls: 57, u2gr: 57, u2wt: 57, umbrava:
 
 export const MIN_TRACKS = 4;
 export const MAX_TRACKS = 16;
-export const SCENES = 4;
 
 const mixDefaults = () => Object.fromEntries([...MIX_PARAMS, ...FX_PARAMS].map((s) => [s.key, s.def]));
 
@@ -54,7 +53,6 @@ export function addTrack(project, machine) {
   if (project.tracks.length >= MAX_TRACKS) return -1;
   project.tracks.push(makeTrack(uniqueTrackName(project, MACHINES[machine].label), machine));
   for (const part of project.parts) { part.tracks.push(new Array(part.length).fill(null)); part.lens?.push(part.length); }
-  for (const scene of project.scenes ?? []) { scene?.mutes.push(false); scene?.solos?.push(false); }
   return project.tracks.length - 1;
 }
 
@@ -83,10 +81,6 @@ export function copyTrack(project, index) {
     part.lens?.push(trackLen(part, index));
     if (part.home?.[index]) part.home[dest] = structuredClone(part.home[index]);
   }
-  for (const scene of project.scenes ?? []) {
-    scene?.mutes.push(true);
-    scene?.solos?.push(false);
-  }
   for (const sounds of keptSounds(project)) if (sounds[index]) sounds[dest] = structuredClone(sounds[index]);
   return dest;
 }
@@ -108,23 +102,7 @@ export function removeTrack(project, index) {
       delete part.home[project.tracks.length];
     }
   }
-  for (const scene of project.scenes ?? []) { scene?.mutes.splice(index, 1); scene?.solos?.splice(index, 1); }
   return true;
-}
-
-/** A scene of the tracks as they are now: which are muted and which are soloed. */
-export function captureScene(project) {
-  return { mutes: project.tracks.map((t) => !!t.mute), solos: project.tracks.map((t) => !!t.solo) };
-}
-
-/** Puts a scene's mutes and solos back on the tracks. Scenes saved before solos were stored have none. */
-export function recallScene(project, scene) {
-  project.tracks.forEach((t, ti) => { t.mute = !!scene.mutes[ti]; t.solo = !!scene.solos?.[ti]; });
-}
-
-/** True when the tracks are muted and soloed the way the scene has them. */
-export function sceneIsOn(project, scene) {
-  return project.tracks.every((t, ti) => !!t.mute === !!scene.mutes[ti] && !!t.solo === !!scene.solos?.[ti]);
 }
 
 /** The parts that can play as a fill, in the order they were marked. */
@@ -167,14 +145,6 @@ export function stepAt(part, ti, i) {
   return part.tracks[ti]?.[(i % part.length) % trackLen(part, ti)] ?? null;
 }
 
-// What a longer track is filled with: the bars it already has (whole bars when
-// it has any, else the largest power of two), so growing one step at a time
-// with the knob repeats the pattern instead of repeating its first step.
-function loopBase(len) {
-  if (len >= 16) return Math.floor(len / 16) * 16;
-  return 2 ** Math.floor(Math.log2(Math.max(1, len)));
-}
-
 /**
  * Sets one track's length in a part. The part is as long as its longest track; shorter tracks
  * loop inside it and keep their steps. A longer track repeats what it had (base = how much of it).
@@ -183,11 +153,11 @@ export function setTrackLength(part, ti, length, base = null) {
   const n = part.tracks.length;
   const lens = Array.from({ length: n }, (_, i) => trackLen(part, i));
   const old = lens[ti];
-  const len = Math.max(1, Math.min(64, Math.round(length)));
+  const len = wholeBars(length);
   if (len === old) return;
   lens[ti] = len;
   const total = Math.max(...lens);
-  const from = Math.min(old, base ?? loopBase(old));
+  const from = Math.min(old, base ?? old);
   part.tracks = part.tracks.map((steps, i) => {
     const out = new Array(total).fill(null);
     const keep = i === ti ? Math.min(old, len) : lens[i];
@@ -200,25 +170,27 @@ export function setTrackLength(part, ti, length, base = null) {
   if (!part.lens) delete part.lens;
 }
 
-/** The track lengths the STPS knob stops at. Any other length can still be written in the code view. */
-export const TRACK_LENGTHS = [4, 8, 16, 32, 48, 64];
-
-/** Where a length sits on that list, counted from 0. One between two stops (12) gives a half (1.5). */
-export function lengthStop(len) {
-  const i = TRACK_LENGTHS.findIndex((l) => l >= len);
-  return TRACK_LENGTHS[i] === len || i <= 0 ? Math.max(0, i) : i - 0.5;
+/** Songs saved before that rule can hold other lengths (4, 12, 24): those tracks repeat until the bar is full. */
+function fillBars(part) {
+  part.tracks.forEach((_, ti) => {
+    const len = trackLen(part, ti);
+    setTrackLength(part, ti, wholeBars(len), len);
+  });
 }
 
-/** The length at a place on the list, turning from `len`: a length between two stops goes to the next one that way. */
-export function lengthAt(stop, len) {
-  const i = stop > lengthStop(len) ? Math.floor(stop + 1e-6) : Math.ceil(stop - 1e-6);
-  return TRACK_LENGTHS[Math.max(0, Math.min(TRACK_LENGTHS.length - 1, i))];
+/**
+ * Makes a track long enough to write at step i. What it played there until now, its own steps over
+ * again, is written out, so only what is changed next sounds different.
+ */
+export function reachStep(part, ti, i) {
+  if (i >= trackLen(part, ti)) setTrackLength(part, ti, i + 1);
 }
 
-/** Gives a track back the steps it had (a copy of all of them), and with them its length. */
-export function restoreTrack(part, ti, steps) {
-  setTrackLength(part, ti, steps.length);
-  steps.forEach((s, k) => { part.tracks[ti][k] = cloneStep(s); });
+/** Makes a track end after `length` steps. The ones this adds are empty: a crash on step 1 then hits once in all of them. */
+export function endTrack(part, ti, length) {
+  const old = trackLen(part, ti);
+  setTrackLength(part, ti, length);
+  part.tracks[ti].fill(null, old);
 }
 
 /** Sets the length of the whole part: every track gets that length, looping tracks are written out. */
@@ -317,14 +289,13 @@ export function demoProject() {
     parts,
     fillPart: byName.FILL,
     fills: moved.fills.map((n) => byName[n]),
-    scenes: [null, null, null, null],
     song: moved.song.map(([n, repeat]) => ({ part: byName[n], repeat })),
     master: Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])),
   };
 }
 
 /**
- * A clean song to start from: one empty 16-step part, no chain, no fills or scenes.
+ * A clean song to start from: one empty 16-step part, no chain, no fills.
  * With `from`, it keeps that project's tracks (sounds, mix, LFOs), tempo, swing and master;
  * otherwise it starts on the eight starter sounds at 120 BPM.
  */
@@ -341,7 +312,6 @@ export function emptyProject(from = null) {
     parts: [part],
     fillPart: null,
     fills: [],
-    scenes: [null, null, null, null],
     song: [],
     master: from ? structuredClone(from.master) : Object.fromEntries(MASTER_PARAMS.map((s) => [s.key, s.def])),
   };
@@ -358,7 +328,7 @@ export function validateProject(p) {
   p.swing ??= 0;
   // The PENUMBRA kits were called UMBRA II; songs saved then carry the old name.
   if (/^UMBRA II( GRAIN| SYNC)?$/.test(p.kit?.name)) p.kit.name = p.kit.name.replace('UMBRA II', 'PENUMBRA');
-  // Older projects: no insert effects, LFOs, scenes or list of fills yet.
+  // Older projects: no insert effects, LFOs or list of fills yet.
   for (const t of p.tracks) {
     t.mix = { ...mixDefaults(), ...t.mix };
     // MIDI out: the channel (1 to 16) of an external synth this track plays on
@@ -369,13 +339,11 @@ export function validateProject(p) {
     while (part.tracks.length < p.tracks.length) part.tracks.push(new Array(part.length).fill(null));
     part.tracks.length = p.tracks.length;
     if (part.lens && part.lens.length !== p.tracks.length) delete part.lens;
+    fillBars(part);
   }
   p.fills = (p.fills ?? (p.fillPart ? [p.fillPart] : [])).filter((id) => p.parts.some((x) => x.id === id));
   p.fillPart = p.fills[0] ?? null;
-  p.scenes = Array.from({ length: SCENES }, (_, i) => {
-    const sc = p.scenes?.[i];
-    return sc ? { mutes: p.tracks.map((_, ti) => !!sc.mutes?.[ti]), solos: p.tracks.map((_, ti) => !!sc.solos?.[ti]) } : null;
-  });
+  delete p.scenes; // stored mutes, a feature GRV-8 had until December 2026
   return p;
 }
 

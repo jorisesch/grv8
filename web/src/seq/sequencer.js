@@ -5,7 +5,7 @@
 import { FX_PARAMS, MACHINES } from '../model/machines.js';
 import { applyLfos, lfoSlots } from '../model/lfo.js';
 import { fillParts, stepAt, trackLen } from '../model/project.js';
-import { GenHistory, evolve, genOf, withKey } from '../model/gen.js';
+import { GenHomes, evolve, genOf, withKey } from '../model/gen.js';
 import { mixBpm, planMix, shapeTrack } from '../model/dj.js';
 import { BUS, GROUP_VOICES, lfoBus } from '../engine/engine.js';
 import { f } from '../engine/osc.js';
@@ -84,7 +84,7 @@ export class Sequencer extends EventTarget {
     this.pos = 0;          // steps since play, the LFO clock
     this.fillIndex = 0;    // which of the project's fill parts FILL plays
     this.rec = null;       // { track, values, until }: knob moves being recorded
-    this.genHistory = new GenHistory(); // earlier versions of tracks that evolve (G)
+    this.genHomes = new GenHomes(); // what tracks with GEN on drift around
     this.tied = [];        // per track: { note, until } of the last note, for slides
     // DJ mode (see model/dj.js): { next() -> project, started(plan), handover(project, plan) }
     this.dj = null;
@@ -429,16 +429,15 @@ export class Sequencer extends EventTarget {
     const hits = [];
     project.tracks.forEach((track, ti) => {
       const src = trackFill && (track.fillArm || !anyArmed) && trackFill.id !== part.id ? trackFill : part;
-      // G (GEN): each time the track comes round it changes a little. The change is written into the
-      // part as ordinary steps, so switching G off keeps what is there.
+      // GEN on: each time the track comes round it changes a little. The change is written into the
+      // part as ordinary steps, so LOCK keeps what is there.
       if (track.gen?.on && src === part && this.pos > 0) {
         const tl = trackLen(part, ti);
         if (i % tl === 0) {
           const now = part.tracks[ti].slice(0, tl);
-          const next = evolve(track, now, withKey(genOf(track), project, track), Math.random, this.genHistory.home(part, ti, now));
+          const next = evolve(track, now, withKey(genOf(track), project, track), Math.random, this.genHomes.home(part, ti, now));
           if (next) {
-            this.genHistory.push(part.id, ti, now);
-            this.genHistory.wrote(part.id, ti, next);
+            this.genHomes.wrote(part.id, ti, next);
             for (let k = 0; k < part.length; k++) part.tracks[ti][k] = k < tl ? next[k] : null;
             this.recorded = true;
           }

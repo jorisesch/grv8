@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { Sequencer } from '../src/seq/sequencer.js';
 import { nextDjSong, planMix } from '../src/model/dj.js';
 import { allSets, findSong } from '../src/model/sets.js';
-import { padColumns } from '../src/ui/perform.js';
 import { slotAhead } from '../src/model/project.js';
 
 globalThis.Worker ??= class { terminate() {} };
@@ -17,7 +16,7 @@ function playing(id = 'first-light') {
   return s;
 }
 
-test('NEXT SONG mixes when the part ends, out of the part that plays', () => {
+test('a song asked for twice mixes when the part ends, out of the part that plays', () => {
   const s = playing();
   const b = findSong('skyline').build();
   let mixes = 0;
@@ -54,7 +53,7 @@ test('NEXT SONG is taken back by a second press, a cued part, a loop or STOP', (
   assert.equal(s.mixSoon, false);
 });
 
-test('without a next song NEXT SONG just goes on with the form', () => {
+test('without a next song a mix that was asked for just goes on with the form', () => {
   const s = playing();
   s.dj = { next: () => null };
   s.project.song[0].repeat = 1;
@@ -83,10 +82,6 @@ test('unqueue lets the part that plays carry on', () => {
   assert.equal(s.partId, now);
 });
 
-test('pads fill their rows', () => {
-  assert.deepEqual([1, 2, 4, 6, 7, 8, 9, 12, 17].map(padColumns), [1, 2, 2, 3, 4, 4, 3, 4, 6]);
-});
-
 test('a jump to a part lands on its next slot, and wraps', () => {
   const song = ['A', 'B', 'C', 'B', 'C'].map((part) => ({ part }));
   assert.equal(slotAhead(song, 'B', 0), 1);
@@ -101,4 +96,27 @@ test('after a guest song the set goes on where it was', () => {
   assert.ok(guest && !set.slots.some((x) => x.song.id === guest.id));
   const place = { set: set.id, k: '', i: 1, name: guest.name };
   assert.equal(nextDjSong(guest.build(), place).id, set.slots[1].song.id);
+});
+
+test('SONG lists the order, then what is left out of it, then the fills', async () => {
+  const { Modes } = await import('../src/ui/modes.js');
+  const part = (id) => ({ id, name: id });
+  const project = {
+    parts: ['A', 'F', 'B', 'C'].map(part), fills: ['F'],
+    song: [{ part: 'B', repeat: 1 }, { part: 'A', repeat: 2 }, { part: 'B', repeat: 1 }],
+  };
+  const all = Modes.prototype.entries.call({ project });
+  assert.deepEqual(all.map((e) => e.name), ['B', 'A', 'B', 'C', 'F']);
+  assert.deepEqual(all.slice(0, 3).map((e) => e.repeats), [-1, -1, 0]);
+  assert.deepEqual(all.map((e) => !!e.slot), [true, true, true, false, false]);
+  assert.deepEqual(all.map((e) => !!e.fill), [false, false, false, false, true]);
+});
+
+test('every button of the modes calls something the app has', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = (name) => readFile(new URL(`../src/ui/${name}`, import.meta.url), 'utf8');
+  const app = await read('app.js');
+  const called = new Set([...`${await read('modes.js')}${await read('drag.js')}`.matchAll(/\bapp\.(\w+)\(/g)].map((m) => m[1]));
+  assert.ok(called.size > 20);
+  for (const name of called) assert.match(app, new RegExp(`^  (async )?${name}\\(|this\\.${name} = `, 'm'), `app.${name} is missing`);
 });

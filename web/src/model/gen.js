@@ -4,7 +4,7 @@
 //   generate()  a pattern from a few numbers: a Euclidean rhythm (HITS, ROT)
 //               and, from a SEED, notes in a scale (pitched tracks) or accents
 //               and ghosts (drums). The same numbers always give the same pattern.
-//   evolve()    a small change to a pattern, made each time a "G" track loops.
+//   evolve()    a small change to a pattern, made each time a track with GEN on loops.
 //               Drums nudge, add, drop or accent a hit; melodies swap notes for
 //               other notes of the scale, the way a Turing-machine sequencer
 //               lets a phrase drift.
@@ -24,7 +24,6 @@ export const SCALES = [
   ['ALL 12', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]],
 ];
 export const ROOTS = ['AUTO', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-export const HISTORY = 8;
 const MAJOR_SCALES = ['MAJOR', 'PENT MAJ'];
 
 export function genDefaults() {
@@ -217,39 +216,18 @@ export function evolve(track, steps, gen, rng = Math.random, home = null) {
   return changed ? out : null;
 }
 
-/**
- * Earlier versions of evolving tracks, so BACK can return to one. Kept beside the project,
- * not in it: `past` is oldest first, `at` is how many versions back the track shows now and
- * `head` the newest version while it does.
- */
-export class GenHistory {
+/** Where evolving tracks drift around: see home(). Kept beside the project, only the homes are in it. */
+export class GenHomes {
   constructor() { this.map = new Map(); }
   of(partId, ti) {
     const key = `${partId}:${ti}`;
-    if (!this.map.has(key)) this.map.set(key, { past: [], head: null, at: 0, last: null });
+    if (!this.map.has(key)) this.map.set(key, { last: null });
     return this.map.get(key);
-  }
-  /** The track is about to change by itself: remember what it was. */
-  push(partId, ti, steps) {
-    const h = this.of(partId, ti);
-    // evolving on from an earlier version makes that version the newest
-    if (h.at > 0) { h.past.length = h.past.length - h.at; h.at = 0; h.head = null; }
-    h.past.push(steps.map(cloneStep));
-    if (h.past.length > HISTORY) h.past.shift();
-  }
-  /** The steps `back` versions ago (0: the newest). `now` is what the track holds at this moment. */
-  go(partId, ti, back, now) {
-    const h = this.of(partId, ti);
-    const k = Math.max(0, Math.min(h.past.length, Math.round(back)));
-    if (k === h.at) return null;
-    if (h.at === 0) h.head = now.map(cloneStep);
-    h.at = k;
-    return (k === 0 ? h.head : h.past[h.past.length - k]).map(cloneStep);
   }
   /**
    * The original of an evolving track: what it held when it began to evolve, or when it was last
    * changed by anything but its own evolving (`wrote` remembers what evolving wrote). It is kept
-   * in the part (part.home[track]) so that switching G off can bring it back, also after a reload.
+   * in the part (part.home[track]), so the track stays near it, also after a reload.
    */
   home(part, ti, now) {
     const h = this.of(part.id, ti);
@@ -263,22 +241,11 @@ export class GenHistory {
   clear() { this.map.clear(); }
 }
 
-/**
- * G goes off for a track. With `keep` false every part gets the track's original back; either
- * way the originals are forgotten, so what the parts hold now is simply the pattern.
- */
-export function settle(project, ti, keep) {
-  let restored = 0;
+/** A track stops evolving, or starts afresh: what the parts hold now is simply its pattern. */
+export function lockPattern(project, ti) {
   for (const part of project.parts) {
-    const home = part.home?.[ti];
-    if (!home) continue;
-    if (!keep) {
-      const tl = part.lens?.[ti] ?? part.length;
-      for (let k = 0; k < part.length; k++) part.tracks[ti][k] = k < tl ? cloneStep(home[k] ?? null) : null;
-      restored++;
-    }
+    if (!part.home?.[ti]) continue;
     delete part.home[ti];
     if (!Object.keys(part.home).length) delete part.home;
   }
-  return restored;
 }

@@ -7,7 +7,7 @@ import { f } from '../engine/osc.js';
 
 const LEVEL = MIX_PARAMS.find((s) => s.key === 'amp');
 const VOLUME = MASTER_PARAMS.find((s) => s.key === 'volume');
-export const PAGE_ORDER = ['trig', 'note', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
+export const PAGE_ORDER = ['trig', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
 const LIVE_NODES = [50000, 59999]; // node ids for notes held on a keyboard
 
 export class Host {
@@ -58,7 +58,7 @@ export class Host {
   knob(i) {
     const k = this.app.knobs[i];
     if (!k || k.el.classList.contains('disabled')) return null;
-    return { label: k.label.textContent, unit: k.unit, text: k.value.textContent, stepUnit: k.stepUnit, ticks: k.ticks };
+    return { label: k.label.textContent, unit: k.unit, text: k.value.textContent, stepUnit: k.stepUnit };
   }
 
   masterVolume() { return paramToUnit(VOLUME, this.project.master.volume ?? VOLUME.def); }
@@ -72,8 +72,8 @@ export class Host {
   stop() { this.app.stop(); }
   togglePlay() { this.app.togglePlay(); }
   toggleRec() { this.app.toggleRec(); }
-  toggleSong() { this.seq.setPlayMode(this.seq.songMode ? 'part' : 'song'); }
-  undo() { this.app.store.undo(); }
+  toggleSong() { this.app.setMode(this.seq.songMode ? 'part' : 'song'); }
+  undo() { this.app.undo(); }
   redo() { this.app.store.redo(); }
 
   cuePart(i) { const p = this.project.parts[i]; if (p) this.app.cuePart(p.id); }
@@ -87,7 +87,7 @@ export class Host {
   stutterUp() { this.app.stutterOff('midi'); }
   cycleFill() { this.app.cycleFill(); }
 
-  /** Steps through the pages (TRIG, SRC, ... HOT) by `d`. */
+  /** Steps through the pages (STEPS, SRC, ... HOT) by `d`. */
   movePage(d) {
     const i = PAGE_ORDER.indexOf(this.app.page);
     this.app.setPage(PAGE_ORDER[(i + d + PAGE_ORDER.length) % PAGE_ORDER.length]);
@@ -97,14 +97,6 @@ export class Host {
   turnKnob(i, ticks, fine = false) {
     const k = this.knob(i);
     if (!k) return;
-    if (k.ticks > 1) {
-      // few, far apart steps: gather clicks, so a small turn is one step
-      const same = this.gathered?.i === i && this.gathered.label === k.label && Math.sign(this.gathered.n) === Math.sign(ticks);
-      const n = (same ? this.gathered.n : 0) + ticks;
-      ticks = Math.trunc(n / k.ticks);
-      this.gathered = { i, label: k.label, n: n - ticks * k.ticks };
-      if (!ticks) return;
-    }
     const step = k.stepUnit > 0 ? k.stepUnit : (fine ? 0.002 : 0.008);
     const u = Math.min(1, Math.max(0, k.unit + ticks * step));
     if (u !== k.unit) this.app.knobInput(i, u);

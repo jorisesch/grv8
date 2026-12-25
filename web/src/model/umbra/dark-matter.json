@@ -26,7 +26,6 @@
   ],
   "fillPart": "pmy0phduc1d",
   "fills": ["pmy0phduc1d"],
-  "scenes": [null,null,null,null],
   "song": [{"part":"pmy0phdu917","repeat":2},{"part":"pmy0phdua18","repeat":4},{"part":"pmy0phdua1a","repeat":4},{"part":"pmy0phduc1c","repeat":4},{"part":"pmy0phdua19","repeat":2},{"part":"pmy0phdua1a","repeat":8},{"part":"pmy0phdud1e","repeat":2}],
   "master": {"volume":0.8,"duck":0.6,"duckRelease":0.2,"revSize":0.75,"revDamp":0.5,"dlyFb":0.5,"lpf":20000,"hpf":20},
   "bars": [

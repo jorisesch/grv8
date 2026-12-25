@@ -1,0 +1,617 @@
+// The four modes, as on the hardware: SET, SONG, PART and TRACK. The mode decides what the screen
+// lists, what the sixteen keys play, what goes round, and what SAVE keeps:
+//
+//          screen                      keys                   plays
+//   SET    the songs of the set        play a song next       the set, round and round
+//   SONG   the parts in their order,   play a part next, or   this song, round and round
+//          then the fills              a fill at once
+//   PART   the tracks of the part      open a track           this part
+//   TRACK  one track, sixteen steps    the steps              this part
+//          at a time, large
+//
+// The kit belongs to the song, and so do the tracks: every part has the same ones, some of them
+// empty. So the kit is picked in SONG, beside the name, and shows under SONG in every mode.
+// STUTTER, FILL and the four hot controls are there in every mode.
+// Everything on the screen is a list from top to bottom, except the beats.
+
+import { h } from './dom.js';
+import { bindDrag } from './drag.js';
+import { fillParts, trackLen } from '../model/project.js';
+import { kitName } from '../model/presets.js';
+import { infinityLabel } from '../model/songs-infinity.js';
+
+export const MODES = ['set', 'song', 'part', 'track'];
+/** What the sequencer does in each mode: mix through the set, repeat the form, repeat the part. */
+export const PLAYS = { set: 'dj', song: 'song', part: 'part', track: 'part' };
+export const KEYS = 16;
+const BANKS = 4;
+const DOUBLE_TAP = 350;
+
+const TITLES = {
+  set: 'The songs of the set, in order. PLAY goes through all of them and starts again (Z)',
+  song: 'The parts of this song and the order they play in. PLAY repeats this song (X)',
+  part: 'The tracks of one part. PLAY repeats the part (C)',
+  track: 'One track: its steps and its sound. PLAY repeats the part (V)',
+};
+
+const songName = (p) => (p.infinity ? infinityLabel(p.infinity) : p.name);
+const bars = (part) => (part.length % 16 ? `${part.length} STEPS` : `${part.length / 16} BAR${part.length > 16 ? 'S' : ''}`);
+
+export class Modes {
+  constructor(app, hotSpecs) {
+    this.app = app;
+    this.bank = { set: 0, song: 0, part: 0 };
+    this.fillPresses = new Map(); // pointer -> index of the fill its key holds
+    this.build(hotSpecs);
+  }
+
+  get seq() { return this.app.seq; }
+  get project() { return this.app.project; }
+  get mode() { return this.app.shown; }
+
+  // ------------------------------------------------------------------ layout
+
+  build(hotSpecs) {
+    const { app } = this;
+    this.modeBtns = Object.fromEntries(MODES.map((mode) => {
+      const value = h('b');
+      const el = h('button.mode', { title: TITLES[mode], dataset: { mode }, on: { click: () => app.setMode(mode) } }, h('span', mode.toUpperCase()), value, mode === 'song' ? this.kitLine = h('small') : null);
+      return [mode, { el, value }];
+    }));
+    this.rail = h('nav.rail', { 'aria-label': 'Mode' }, ...MODES.map((m) => this.modeBtns[m].el));
+
+    // the line over the list: what this is (press it for another one), and what can be done with it
+    this.parts = []; // elements that belong to some modes only
+    const on = (modes, el) => { this.parts.push({ modes: modes.split(' '), el }); return el; };
+    const choose = (title, click) => {
+      const value = h('b');
+      return { value, el: h('button.choose', { title, on: { click } }, value) };
+    };
+    const key = (label, title, click) => h('button.head-key.edit', { title, on: { click } }, label);
+    this.set = choose('Play another set', () => app.pickSet());
+    this.song = choose('Open another song', () => app.pickSong());
+    const kitText = h('b');
+    this.kit = { value: kitText, el: h('button.choose.kit', { title: 'The sounds of this song, the same in every part. Swap them all for another kit; the patterns stay', on: { click: () => app.pickKit() } }, h('small', 'KIT'), kitText) };
+    this.part = choose('Go to another part of this song', () => app.pickPart());
+    this.track = choose('Go to another track', () => app.pickTrack());
+    const backTo = h('b');
+    this.back = { value: backTo, el: h('button.head-key.back', { title: 'Back to all tracks of the part', on: { click: () => app.setMode('part') } }, '‹ ', backTo) };
+    const more = (mode, title) => on(mode, key('MORE', title, () => app.pickMore(mode)));
+    // the steps as a grid or as text; GEN on or its pattern locked
+    const either = (label, ...choices) => h('div.seg', { role: 'group', 'aria-label': label }, ...choices);
+    this.grid = h('button.head-key', { title: 'Steps as a picture (Tab)', on: { click: () => app.setEntry('grid') } }, 'GRID');
+    this.text = h('button.head-key', { title: 'Steps as text (Tab)', on: { click: () => app.setEntry('text') } }, 'TEXT');
+    this.entrySeg = either('How to write steps', this.grid, this.text);
+    this.genOn = h('button.head-key.gen', { title: 'This track changes a little every time it loops', on: { click: () => app.genOn() } }, 'GEN ON');
+    this.genLock = h('button.head-key', { title: 'Keep the pattern playing now', on: { click: () => app.genLock() } }, 'LOCK');
+    this.genSeg = either('Let this track change by itself', this.genOn, this.genLock);
+    this.master = on('song', key('MASTER', 'The sound of the whole song: volume, pumping, reverb, delay, filters (Y)', () => app.toggleMaster()));
+    this.master.classList.add('master');
+    this.head = h('header.scr-head',
+      on('set', this.set.el), on('song', this.song.el), on('song', this.kit.el), on('part', this.part.el), on('track', this.back.el), on('track', this.track.el),
+      on('track', app.machineBtn), on('track', app.presetBtn), on('track', app.recBtn),
+      this.entrySeg, app.lenBox, this.genSeg, h('span.break'),
+      h('span.grow'),
+      on('song', app.swingEl), this.master,
+      on('song', key('FORM', 'Put the parts in a ready-made order', () => app.pickForm())),
+      more('set', 'New set, copy, rename, delete'), more('song', 'New song, rename, new fill, files'),
+      more('part', 'Copy, rename, make it a fill, clear, delete'), more('track', 'Pattern tools, copy, rename, delete, source'));
+
+    this.setList = h('div.list.set-list', { role: 'group', 'aria-label': 'Songs of the set' });
+    this.partList = h('div.list.part-list', { role: 'group', 'aria-label': 'Parts of the song' });
+    const body = h('div.scr-body',
+      on('set', this.setList),
+      this.partList, app.trackList, app.display, on('track', app.pageList));
+    this.status = h('div.scr-status', { role: 'status' });
+    // one more of what the list holds, always in the same place under it
+    const add = (mode, label, title, click) => on(mode, h('button.add.edit', { title, on: { click } }, label));
+    this.addPart = add('song', '+ ADD PART', 'A new part, one to repeat, a copy, or a fill', () => app.addPart());
+    this.screen = h('main.scr', this.head, body,
+      add('set', '+ ADD SONG', 'Put songs into this set', () => app.addSongsToSet()),
+      this.addPart,
+      add('part', '+ ADD TRACK', 'Add a track to this song. Every part gets it, empty until you write it', () => app.addTrack()),
+      this.status);
+    bindDrag(app, {
+      list: this.setList,
+      what: (i) => { const s = app.setAt()?.set.slots[i]; return s && { name: s.song.name, color: 'var(--accent)', ref: s.k }; },
+      land: (k, gap) => app.moveSetSlot(k, gap),
+      out: (k) => app.removeSetSlot(k),
+    });
+    const entryOf = (ref) => this.entries().find((e) => (e.slot ?? e.part?.id) === ref);
+    bindDrag(app, {
+      list: this.partList,
+      rows: '.row.slot', // the fills below the order stay below it
+      what: (i) => { const e = this.entries()[i]; return e && { name: e.name, color: e.part?.color, ref: e.slot ?? e.part.id, only: !e.slot }; },
+      // the song can have changed under the finger
+      land: (ref, gap, name) => {
+        const from = this.project.song.indexOf(ref);
+        if (from >= 0) app.moveSlotTo(from, gap);
+        else if (this.project.parts.some((p) => p.id === ref)) { app.addSlotAt(ref, gap); app.say(`${name} ADDED AS NUMBER ${gap + 1}`); }
+      },
+      out: (ref) => app.deleteEntry(entryOf(ref)),
+      hold: (ref) => app.pickEntry(entryOf(ref)),
+    });
+
+    // under the screen
+    this.save = h('button.under-key.edit', { title: 'Keep what you changed on this device', on: { click: () => app.save() } });
+    this.undo = h('button.under-key.edit', { title: 'Take back the last change (Ctrl/Cmd+Z)', on: { click: () => app.undo() } }, 'UNDO');
+    const row = h('div.under', this.save, this.undo, app.stopBtn, app.playBtn, app.bpmEl, app.stutterBtn, app.fillBtn);
+    this.under = h('section.below', row);
+
+    // the knobs: the hot controls on the whole mix, and in TRACK the eight for its page
+    this.faders = hotSpecs.map((spec) => this.fader(spec));
+    this.knobRow = h('section.knob-row', app.encoders, h('div.faders', ...this.faders.map((f) => f.el)));
+
+    this.pads = Array.from({ length: KEYS }, (_, k) => {
+      const name = h('b');
+      const state = h('small');
+      const el = h('button.pad', { dataset: { k } }, h('span.pad-num'), name, state);
+      this.hold(el, (id) => this.padDown(k, id), (id) => this.fillUp(id));
+      // a press from the keyboard or a screen reader has no pointer
+      el.addEventListener('click', (e) => { if (!e.detail) { this.padDown(k, 'click'); setTimeout(() => this.fillUp('click'), 60); } });
+      return { el, name, state, num: el.firstChild };
+    });
+    new ResizeObserver(() => this.pads.forEach(({ el, name }) => this.fitName(el, name))).observe(this.pads[0].el);
+    this.keyHint = h('div.key-hint');
+    this.keys = h('footer.keys',
+      on('set song part', h('div.pads', ...[0, 1, 2, 3].map((g) => h('div.step-group', ...this.pads.slice(g * 4, g * 4 + 4).map((p) => p.el))))),
+      on('set song part', h('div.key-foot', this.keyHint)),
+      on('track', app.steps));
+
+    this.el = h('div.panel', this.rail, app.side, this.screen, this.under, this.knobRow, app.stepPages, this.keys);
+    window.addEventListener('blur', () => this.release());
+  }
+
+  /** A key that works while it is held, also with several fingers. */
+  hold(el, down, up) {
+    el.addEventListener('pointerdown', (e) => { if (e.button) return; el.setPointerCapture(e.pointerId); down(e.pointerId); });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, (e) => up(e.pointerId));
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /** A hot control as a wide fader. It moves with the finger and never jumps to it. */
+  fader(spec) {
+    const { app } = this;
+    const bar = h('i');
+    const text = h('b');
+    const el = h('div.fader', {
+      title: spec.title, tabindex: '0', role: 'slider', 'aria-label': spec.label, 'aria-valuemin': '0', 'aria-valuemax': '100',
+    }, bar, h('span', spec.label), text);
+    if (spec.bipolar) el.classList.add('bipolar');
+    let from = null;
+    let lastTap = 0;
+    el.addEventListener('pointerdown', (e) => {
+      if (from) return;
+      el.setPointerCapture(e.pointerId);
+      from = { id: e.pointerId, x: e.clientX, unit: app.hot[spec.key], moved: false };
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== from?.id) return;
+      const d = e.clientX - from.x;
+      if (Math.abs(d) > 3) from.moved = true;
+      if (from.moved) app.setHot(spec.key, Math.min(1, Math.max(0, from.unit + d / el.clientWidth)));
+    });
+    const end = (e) => {
+      if (e.pointerId !== from?.id) return;
+      const { moved } = from;
+      from = null;
+      if (spec.spring) { app.setHot(spec.key, spec.rest); return; }
+      const now = performance.now();
+      if (!moved && now - lastTap < DOUBLE_TAP) app.setHot(spec.key, spec.rest);
+      lastTap = moved ? 0 : now;
+    };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, end);
+    el.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: -0.05, ArrowRight: 0.05 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      app.setHot(spec.key, Math.min(1, Math.max(0, app.hot[spec.key] + d)));
+    });
+    if (spec.spring) el.addEventListener('blur', () => app.setHot(spec.key, spec.rest));
+    return { el, bar, text, spec };
+  }
+
+  // ------------------------------------------------------------------ the sixteen keys
+
+  /**
+   * The parts as SONG lists them: the order, where a part can be in several places, then what only
+   * its key plays, the fills last. The sixteen keys follow this list, number by number.
+   */
+  entries() {
+    const { parts, song, fills = [] } = this.project;
+    const order = song.map((slot, at) => {
+      const part = parts.find((p) => p.id === slot.part);
+      const first = song.findIndex((e) => e.part === slot.part);
+      return { slot, at, part, name: part?.name ?? '??', repeats: first < at ? first : -1 };
+    });
+    const spare = parts.filter((p) => !fills.includes(p.id) && !song.some((e) => e.part === p.id));
+    return [...order, ...[...spare, ...fillParts(this.project)].map((part) => ({ part, name: part.name, fill: fills.includes(part.id) }))];
+  }
+
+  /** What the keys stand for in this mode, all banks together. */
+  keyed() {
+    if (this.mode === 'set') return this.app.setAt()?.set.slots ?? [];
+    return this.mode === 'song' ? this.entries() : this.mode === 'part' ? this.project.tracks : [];
+  }
+
+  /** How many of the four section keys have something for the sixteen keys. */
+  bankCount() { return Math.min(BANKS, Math.max(1, Math.ceil(this.keyed().length / KEYS))); }
+
+  pickBank(b) { this.bank[this.mode] = b; this.renderPads(); }
+
+  /** The place in keyed() of key k. */
+  at(k) { return this.bank[this.mode] * KEYS + k; }
+
+  padDown(k, pointer) {
+    const item = this.keyed()[this.at(k)];
+    if (!item) return;
+    if (this.mode === 'set') this.app.playSlot(item.k);
+    else if (this.mode === 'part') { this.app.selectTrack(this.at(k), true); this.opening = pointer; }
+    else this.partDown(item, pointer);
+  }
+
+  /** A part's key: a fill plays at once for as long as it is held, any other part comes next. */
+  partDown(entry, pointer) {
+    if (entry.slot) { this.tapSlot(entry); return; }
+    const fill = entry.fill ? fillParts(this.project).indexOf(entry.part) : -1;
+    if (fill < 0 || !this.seq.playing) { this.tapPart(entry.part.id); return; }
+    this.fillPresses.set(pointer, fill);
+    this.seq.fillIndex = fill;
+    this.app.fillOn();
+    this.renderHeld();
+  }
+
+  fillUp(pointer) {
+    // the steps come up once the finger is off the key, or it would be on one of them
+    if (this.opening === pointer) { this.opening = null; setTimeout(() => this.app.openTrack(this.app.track, false)); return; }
+    if (!this.fillPresses.delete(pointer)) return;
+    const left = [...this.fillPresses.values()];
+    if (left.length) this.seq.fillIndex = left.at(-1); // another finger still holds a fill
+    else this.app.fillOff();
+    this.renderHeld();
+  }
+
+  /** That place in the order comes next, and the song goes on from there. The same key again takes it back. */
+  tapSlot({ at, name }) {
+    const { seq, app } = this;
+    if (seq.playing && seq.queuedSong === at) { this.stay(); return; }
+    const again = seq.playing && this.nowAt() === at;
+    app.jumpSong(at);
+    if (again) app.say(`${name} PLAYS AGAIN`);
+  }
+
+  /** The same for a part that is not in the order: a fill while stopped, or one left out. */
+  tapPart(id) {
+    if (this.seq.playing && this.seq.queued === id) this.stay();
+    else this.app.cuePart(id);
+  }
+
+  stay() {
+    const { seq, app, project } = this;
+    seq.unqueue();
+    seq.refindSlot();
+    app.say(`STAYING IN ${project.parts.find((p) => p.id === seq.partId)?.name}`);
+  }
+
+  /** The place in the order that plays, or is open; -1 when it is none of them. */
+  nowAt() {
+    const { seq, project } = this;
+    return seq.songMode && !seq.slotGone && !seq.mix && project.song[seq.songIndex]?.part === seq.partId ? seq.songIndex : -1;
+  }
+
+  /** Lets go of everything that is held. */
+  release() {
+    if (this.fillPresses.size) { this.fillPresses.clear(); this.app.fillOff(); }
+    for (const { spec } of this.faders) if (spec.spring) this.app.setHot(spec.key, spec.rest);
+  }
+
+  // ------------------------------------------------------------------ rendering
+
+  /** Rebuilds the children of `box` only when `key` changes, so nothing goes away under a finger. */
+  rebuild(box, key, make) {
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.replaceChildren(...make());
+  }
+
+  /** The mode changed, or the window did: shows what belongs to it. */
+  renderMode() {
+    const { mode } = this;
+    this.app.device.dataset.mode = mode;
+    for (const { modes, el } of this.parts) el.hidden = !modes.includes(mode);
+    for (const m of MODES) {
+      this.modeBtns[m].el.classList.toggle('on', m === mode);
+      this.modeBtns[m].el.setAttribute('aria-pressed', String(m === mode));
+    }
+    this.layout();
+    this.save.textContent = `SAVE ${mode === 'track' ? 'PART' : mode.toUpperCase()}`;
+    this.render();
+  }
+
+  /** What the screen shows can also depend on the page (MASTER in SONG) and on GRID or TEXT. */
+  layout() {
+    const { app, mode } = this;
+    const text = app.view === 'code';
+    const master = mode === 'song' && app.page === 'mst';
+    const steps = mode === 'track' && app.page === 'trig' && app.view !== 'synth';
+    this.partList.hidden = mode !== 'song' || master;
+    this.addPart.hidden = this.partList.hidden;
+    app.trackList.hidden = mode !== 'part' || text;
+    app.display.hidden = !(mode === 'track' || master || (mode === 'part' && text));
+    app.encoders.hidden = !(mode === 'track' || master);
+    this.entrySeg.hidden = app.phone || !(mode === 'part' || steps);
+    app.lenBox.hidden = !steps;
+    this.genSeg.hidden = !(mode === 'track' && app.page === 'gen' && app.view !== 'synth');
+    this.grid.classList.toggle('on', !text);
+    this.text.classList.toggle('on', text);
+    this.master.classList.toggle('on', master);
+  }
+
+  render() {
+    const { app, project } = this;
+    const at = app.setAt();
+    const part = app.editPart();
+    const track = app.curTrack();
+    this.modeBtns.set.value.textContent = at?.set.name ?? '';
+    this.modeBtns.song.value.textContent = songName(project);
+    this.modeBtns.part.value.textContent = part?.name ?? '';
+    this.modeBtns.track.value.textContent = track?.name ?? '';
+    this.set.value.textContent = at?.set.name ?? '';
+    this.song.value.textContent = songName(project);
+    this.kit.value.textContent = kitName(project);
+    this.kitLine.textContent = `KIT ${kitName(project)}`;
+    this.part.value.textContent = part?.name ?? '';
+    this.track.value.textContent = track?.name ?? '';
+    this.back.value.textContent = part?.name ?? '';
+    const gen = !!track?.gen?.on;
+    this.genOn.classList.toggle('on', gen);
+    this.genLock.classList.toggle('on', !gen);
+    this.genLock.textContent = gen ? 'LOCK' : 'LOCKED';
+    this.renderLists();
+    this.renderPads();
+    this.renderHot();
+    this.renderStatus();
+  }
+
+  renderLists() {
+    if (this.app.dragging) return; // the dragged row has to stay in the page; drawn when it is let go
+    if (this.mode === 'set') this.renderSet();
+    if (this.mode === 'song') this.renderParts();
+  }
+
+  /** A row of a list: a wide button to play it, then smaller ones. */
+  row(main, num, name, detail, color, ...more) {
+    return h('div.row', { style: { '--part': color } },
+      h('button.row-main', main, h('span.row-num', String(num)), h('b', name), h('small.row-detail', detail), h('small.row-state')), ...more);
+  }
+
+  renderSet() {
+    const { app, seq } = this;
+    const at = app.setAt();
+    const slots = at?.set.slots ?? [];
+    this.rebuild(this.setList, JSON.stringify(slots.map((s) => [s.k, s.song.name, s.song.changed])), () => (slots.length
+      ? slots.map((s, i) => this.row(
+        { title: 'This song comes next. Press it again to mix it in when the part ends. Drag it to change the order', on: { click: () => app.playSlot(s.k) } },
+        i + 1, s.song.name, s.song.changed ? `CHANGED BY YOU · ${s.song.style}` : s.song.style, 'var(--faint)',
+        h('button.row-x.edit', { title: `Take ${s.song.name} out of the set`, 'aria-label': `Take ${s.song.name} out of the set`, on: { click: () => app.removeSetSlot(s.k) } }, '×'),
+        h('span.grip.edit', { title: 'Drag to move' }, '≡')))
+      : [h('div.empty', 'No songs in this set yet. Press + SONG.')]));
+    const next = app.nextUp()?.place;
+    const { mix } = seq;
+    slots.forEach((s, i) => {
+      const el = this.setList.children[i];
+      const cur = !at.gone && i === at.i;
+      const up = next?.set === at.set.id && next.k === s.k && (!cur || slots.length === 1);
+      el.classList.toggle('current', cur);
+      el.classList.toggle('queued', up && seq.playing && (!!mix || seq.mixSoon || app.cue === s.k));
+      el.querySelector('.row-state').textContent = up && mix ? `MIXING IN ${Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1)}/${mix.plan.bars}`
+        : cur ? (seq.playing ? 'PLAYING' : 'OPEN') : up ? (seq.mixSoon ? 'NEXT, WHEN THE PART ENDS' : 'NEXT') : '';
+    });
+    app.follow(this.setList, at?.set.id, at?.i);
+  }
+
+  renderParts() {
+    const { app, seq, project } = this;
+    const all = this.entries();
+    const key = all.map((e) => [e.slot ? 1 : 0, e.fill, e.name, e.part?.id, e.part?.color, e.part?.length]);
+    this.rebuild(this.partList, JSON.stringify(key), () => {
+      const made = all.map((e, i) => {
+        const { part, name, slot } = e;
+        const long = part ? bars(part) : '';
+        const el = this.row({
+          title: e.fill ? 'A fill: plays at once, to the end of the bar. Hold its key to keep it going' : 'This part comes next, and the song goes on from there. Drag it to move it. Hold it to repeat, copy or delete it',
+          on: { click: () => { this.partDown(this.entries()[i], 'row'); setTimeout(() => this.fillUp('row'), 60); } },
+        }, i + 1, name, e.repeats >= 0 ? `REPEAT OF ${e.repeats + 1}` : long, part?.color ?? '#555',
+        slot && h('button.row-rep', { title: 'How many times in a row it plays', on: { click: () => app.cycleRepeat(e.at) } }),
+        h('button.row-x.edit', { title: `Delete ${name}`, 'aria-label': `Delete ${name}`, on: { click: () => app.deleteEntry(this.entries()[i]) } }, '×'),
+        h('span.grip.edit', { title: 'Drag to move' }, '≡'));
+        el.classList.toggle('slot', !!slot);
+        el.classList.toggle('fill', !!e.fill);
+        return el;
+      });
+      const heads = new Map(); // row -> what stands over it
+      const head = (i, text, small) => heads.set(i, h('h2.divide', text, h('small', small)));
+      head(all.findIndex((e) => !e.slot && !e.fill), 'NOT IN THE ORDER', 'PLAYS FROM ITS KEY, OR DRAG IT UP');
+      head(all.findIndex((e) => e.fill), 'FILLS', 'PLAY AT ONCE');
+      return made.flatMap((el, i) => (heads.has(i) ? [heads.get(i), el] : [el]));
+    });
+    const now = this.nowAt();
+    const open = now < 0 ? app.editPart()?.id : null;
+    const rows = this.partRows();
+    all.forEach((e, i) => {
+      const el = rows[i];
+      const next = seq.playing && (e.slot ? seq.queuedSong === e.at : seq.queuedSong == null && seq.queued === e.part.id);
+      const cur = e.slot ? e.at === now : e.part.id === open;
+      el.classList.toggle('current', cur);
+      el.classList.toggle('queued', next);
+      el.querySelector('.row-state').textContent = next ? 'NEXT' : '';
+      if (e.slot) el.querySelector('.row-rep').textContent = cur && seq.playing ? `${seq.songRepeat + 1}/${e.slot.repeat}` : `×${e.slot.repeat}`;
+    });
+    app.follow(this.partList, project, now);
+    this.renderHeld();
+  }
+
+  partRows() { return [...this.partList.children].filter((el) => el.classList.contains('row')); }
+
+  /** Writes a key's name as large as it fits, on one or two lines; a very long word is narrowed, never cut. */
+  fitName(el, out) {
+    const { name } = el.dataset;
+    const room = el.clientWidth - 6;
+    const key = `${name}|${room}`;
+    if (out.dataset.fit === key || room <= 0) return;
+    out.dataset.fit = key;
+    const pen = (this.pen ??= document.createElement('canvas').getContext('2d'));
+    const { fontFamily, fontWeight } = getComputedStyle(out);
+    const width = (text, size) => { pen.font = `${fontWeight} ${size}px ${fontFamily}`; return pen.measureText(text).width; };
+    const words = name.split(' ');
+    // every way to break it once, and not at all
+    const ways = words.map((_, i) => [words.slice(0, i).join(' '), words.slice(i).join(' ')].filter(Boolean));
+    const widest = (lines, size) => Math.max(...lines.map((l) => width(l, size)));
+    const best = ways.reduce((a, b) => (widest(b, 10) < widest(a, 10) ? b : a));
+    let size = 15;
+    while (size > 11 && widest(best, size) > room) size--;
+    const lines = widest([name], size) <= room ? [name] : best;
+    out.textContent = lines.join('\n');
+    out.style.fontSize = `${size}px`;
+    out.style.transform = widest(lines, size) > room ? `scaleX(${(room / widest(lines, size)).toFixed(3)})` : '';
+  }
+
+  renderPads() {
+    const { mode, seq, project, app } = this;
+    if (mode === 'track') return;
+    const all = this.keyed();
+    this.bank[mode] = Math.min(this.bank[mode], this.bankCount() - 1);
+    app.renderStepPages();
+    this.keyHint.textContent = mode === 'set' ? 'KEYS: PLAY A SONG OF THE SET NEXT'
+      : mode === 'song' ? 'KEYS: PLAY A PART NEXT. RED KEYS ARE FILLS, THEY PLAY AT ONCE: TAP OR HOLD'
+        : app.phone ? 'KEYS: HEAR A TRACK' : 'KEYS: OPEN A TRACK';
+    const at = mode === 'set' ? app.setAt() : null;
+    const next = mode === 'set' ? app.nextUp()?.place : null;
+    const anySolo = project.tracks.some((t) => t.solo);
+    const slotNow = mode === 'song' ? this.nowAt() : -1;
+    const open = mode === 'song' && slotNow < 0 ? app.editPart()?.id : null;
+    this.pads.forEach(({ el, name, state, num }, k) => {
+      const i = this.at(k);
+      const item = all[i];
+      num.textContent = String(i + 1);
+      const s = { name: '', state: '', on: false, next: false, off: false, fill: false, color: '' };
+      if (item && mode === 'set') {
+        s.name = item.song.name;
+        s.on = !at.gone && i === at.i;
+        s.next = !s.on && next?.k === item.k;
+        s.state = s.next ? 'NEXT' : '';
+      } else if (item && mode === 'song') {
+        s.name = item.name;
+        s.color = item.part?.color;
+        s.fill = !!item.fill;
+        s.on = item.slot ? item.at === slotNow : item.part.id === open;
+        s.next = seq.playing && (item.slot ? seq.queuedSong === item.at : seq.queuedSong == null && seq.queued === item.part.id);
+        s.state = s.next ? 'NEXT' : '';
+      } else if (item) {
+        s.name = item.name;
+        s.off = !!item.mute || (anySolo && !item.solo);
+        s.on = i === app.track;
+        s.state = item.mute ? 'MUTED' : anySolo ? (item.solo ? 'SOLO' : 'OFF') : '';
+      }
+      el.dataset.name = s.name;
+      this.fitName(el, name);
+      state.textContent = s.state;
+      el.disabled = !item;
+      el.classList.toggle('on', s.on);
+      el.classList.toggle('next', s.next);
+      el.classList.toggle('off', s.off);
+      el.classList.toggle('fill', s.fill);
+      el.style.setProperty('--part', s.color || 'var(--text)');
+    });
+    this.renderHeld();
+  }
+
+  /** The keys that light up while they are held, and a tapped fill until its bar ends. */
+  renderHeld() {
+    if (this.mode !== 'song') return;
+    const { seq } = this;
+    const filling = seq.playing && (seq.fillHeld || seq.pos < seq.fillUntil) ? seq.fillPart()?.id : null;
+    const all = this.entries();
+    const held = (e) => !!filling && !!e?.fill && e.part.id === filling;
+    this.pads.forEach(({ el }, k) => el.classList.toggle('held', held(all[this.at(k)])));
+    this.partRows().forEach((el, i) => el.classList.toggle('held', held(all[i])));
+  }
+
+  renderHot() {
+    for (const { el, bar, text, spec } of this.faders) {
+      const u = this.app.hot[spec.key];
+      const rest = spec.bipolar ? 0.5 : 0;
+      bar.style.left = `${Math.min(u, rest) * 100}%`;
+      bar.style.width = `${Math.abs(u - rest) * 100}%`;
+      text.textContent = spec.text(u);
+      el.classList.toggle('on', Math.abs(u - rest) > 0.001);
+      el.setAttribute('aria-valuenow', String(Math.round(u * 100)));
+      el.setAttribute('aria-valuetext', spec.text(u));
+    }
+  }
+
+  /** Sixteen steps of every track, so a part reads at a glance. A shorter track repeats, fainter. */
+  renderLanes() {
+    const part = this.app.editPart();
+    if (!part || this.mode !== 'part') return;
+    const first = this.app.stepPage * 16;
+    const last = first + 16; // past the end of the part everything repeats
+    this.app.trackRows.forEach(({ lane, steps }, ti) => {
+      const len = trackLen(part, ti);
+      const d = ['', '']; // its own steps, and the repeats
+      for (let i = 0; i < last; i++) {
+        const s = part.tracks[ti]?.[i % len];
+        const end = Math.min(last, i + (s?.len ?? 1));
+        if (!s || end <= first) continue;
+        const from = Math.max(i, first); // a long note from the steps before runs on
+        const tall = 0.25 + 0.75 * Math.min(1, s.vel ?? 0.8);
+        d[i < len ? 0 : 1] += `M${from - first} ${(1 - tall).toFixed(2)}h${(end - from - 0.12).toFixed(2)}V1H${from - first}z`;
+      }
+      const t = this.project.tracks[ti];
+      steps.textContent = [`${len} STEPS`, t.gen?.on && 'GEN', t.midi && this.app.machineLabel(t)].filter(Boolean).join(' · ');
+      if (lane.dataset.d === d.join('|')) return;
+      lane.dataset.d = d.join('|');
+      lane.innerHTML = `<svg viewBox="0 0 16 1" preserveAspectRatio="none" aria-hidden="true"><path d="${d[0]}"/><path class="again" d="${d[1]}"/></svg><i></i>`;
+    });
+  }
+
+  /** Where the part is, as a line through the lanes. */
+  renderPlayhead(at) { this.app.trackList.style.setProperty('--at', at < 0 ? '-1' : at.toFixed(4)); }
+
+  /** What plays, and what a press does, in a sentence. A message takes its place for a moment. */
+  renderStatus() {
+    const { app, seq, project, mode } = this;
+    const msg = app.message;
+    const show = msg && msg.until > performance.now();
+    clearTimeout(this.statusTimer);
+    if (show) this.statusTimer = setTimeout(() => this.renderStatus(), msg.until - performance.now() + 20);
+    this.status.classList.toggle('error', !!(show && msg.error));
+    this.status.classList.toggle('news', !!show);
+    const name = (id) => project.parts.find((p) => p.id === id)?.name ?? '';
+    const part = name(seq.partId);
+    const loop = `${name(app.editPart()?.id)} ${seq.playing ? 'GOES ROUND' : 'IS OPEN'}`;
+    const next = mode === 'set' ? app.nextUp()?.name : null;
+    // a repeated part is one part: say where else a change will be heard
+    const places = project.song.flatMap((e, i) => (e.part === app.editPart()?.id ? [i + 1] : []));
+    const shared = places.length > 1 ? `. IT IS NUMBER ${places.slice(0, -1).join(', ')} AND ${places.at(-1)} OF THE SONG: A CHANGE IS IN ${places.length > 2 ? 'ALL' : 'BOTH'}` : '';
+    this.status.textContent = show ? msg.text
+      : seq.mix ? `${songName(seq.mix.b)} IS MIXING IN`
+        : seq.mixSoon ? `${next} MIXES IN WHEN ${part} ENDS`
+          : seq.playing && seq.queued ? `${name(seq.queued)} COMES NEXT, WHEN ${part} ENDS`
+            : mode === 'set' ? `${songName(project)}${next ? `, THEN ${next}. ${seq.playing ? 'TAP A SONG TO PLAY IT NEXT' : 'TAP A SONG TO OPEN IT'}` : ' PLAYS ROUND AND ROUND'}`
+              : mode === 'song' ? (project.song.length ? `THE SONG GOES ROUND IN THIS ORDER${seq.playing ? `, NOW IN ${part}` : app.phone ? '' : '. HOLD A PART TO REPEAT OR COPY IT'}` : `${part} GOES ROUND UNTIL THERE IS AN ORDER`)
+                : `${loop}${shared || (mode === 'part' ? app.phone ? '' : '. TAP A TRACK TO OPEN IT' : '')}`;
+  }
+
+  /** A step played: the tracks that hit flash, and a tapped fill goes out at the end of its bar. */
+  step(hits) {
+    this.renderHeld();
+    if (this.mode !== 'part') return;
+    for (const ti of hits ?? []) {
+      const el = this.pads[ti - this.bank.part * KEYS]?.el;
+      el?.classList.add('hit');
+      setTimeout(() => el?.classList.remove('hit'), 90);
+    }
+  }
+
+}

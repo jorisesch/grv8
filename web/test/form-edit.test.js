@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sequencer } from '../src/seq/sequencer.js';
 import { addSlot, moveSlot } from '../src/model/forms.js';
-import { gapAt } from '../src/ui/form.js';
+import { gapAt } from '../src/ui/drag.js';
 
 globalThis.Worker ??= class { terminate() {} };
 
@@ -79,14 +79,12 @@ test('undo finds the playing part again', () => {
   assert.equal(next(s), 'D');
 });
 
-test('gaps are read row by row', () => {
-  const box = (c, r) => ({ left: c * 90, top: r * 26, width: 86, bottom: r * 26 + 22 });
-  const boxes = [box(0, 0), box(1, 0), box(2, 0), box(0, 1), box(1, 1)];
-  assert.equal(gapAt(boxes, 5, 10), 0);
-  assert.equal(gapAt(boxes, 80, 10), 1);
-  assert.equal(gapAt(boxes, 265, 10), 3);
-  assert.equal(gapAt(boxes, 5, 36), 3);
-  assert.equal(gapAt(boxes, 250, 36), 5);
+test('gaps are read from top to bottom', () => {
+  const boxes = [0, 1, 2].map((r) => ({ top: r * 50, height: 46 }));
+  assert.equal(gapAt(boxes, 10), 0);
+  assert.equal(gapAt(boxes, 40), 1);
+  assert.equal(gapAt(boxes, 60), 1);
+  assert.equal(gapAt(boxes, 130), 3);
 });
 
 test('stopped at the top, the song still starts at the top after its first slot moves', () => {
