@@ -154,7 +154,14 @@ export class App {
     const { seq } = this;
     this.touched = id;
     this.selSteps.clear();
-    if (seq.playing && id === seq.partId) { seq.unqueue(); this.leaveAhead(); this.renderAll(); return; }
+    if (seq.playing && id === seq.partId) {
+      // it is open already; another place in the order that repeats it still comes next
+      if (songIdx != null && songIdx !== seq.songIndex) this.cuePart(id, songIdx);
+      else seq.unqueue();
+      this.leaveAhead();
+      this.renderAll();
+      return;
+    }
     this.cuePart(id, songIdx);
     if (!seq.playing) return;
     this.ahead = id;
@@ -215,10 +222,11 @@ export class App {
     storage.set(MODE_KEY, mode);
     this.modes.release();
     this.clearSelection();
+    const cued = this.seq.queuedSong != null;
     this.syncPlayMode();
     // the part to write is the one last tapped or made, whatever plays
     const { touched } = this;
-    if (steps(mode) && !steps(was) && this.project.parts.some((p) => p.id === touched)) this.openPart(touched, this.slotOf(this.touchedSlot));
+    if (steps(mode) && !steps(was) && this.project.parts.some((p) => p.id === touched)) this.openPart(touched, cued || touched !== this.seq.partId ? this.slotOf(this.touchedSlot) : null);
     if (held) this.say(`${held} WAITS UNTIL YOU ARE BACK IN SONG OR SET`, false, 4000);
     this.modes.renderMode();
     this.showEntry();
@@ -956,13 +964,24 @@ export class App {
     this.modes.renderSave();
   }
 
-  /** Another song takes the place of this one. That is not a change, so UNDO does not go back over it. */
+  /**
+   * Another song takes the place of this one, stopped and at its top. That is not a change, so UNDO
+   * does not go back over it.
+   */
   openSong(project) {
+    this.stop();
+    this.selSteps.clear();
+    this.ahead = null;
+    this.track = 0;
     this.store.preview = false;
     this.heldKey = null;
     this.touched = null;
     this.store.replace(project, false);
     this.markSaved();
+    const { song, parts } = this.project;
+    this.seq.fillIndex = 0;
+    this.seq.setPlayMode(PLAYS[this.mode], 0);
+    this.seq.partId = song[0]?.part ?? parts[0].id;
   }
 
   /**
@@ -2389,15 +2408,16 @@ export class App {
   async importFile(file) {
     if (!file) return;
     try {
-      const project = JSON.parse(await file.text());
+      const project = validateProject(JSON.parse(await file.text())); // a bad file leaves the open song alone
+      const wasPlaying = this.seq.playing || !!this.pendingPlay;
       keepDraft(this.project);
       this.openSong(project);
       this.loose = true;
       this.noteUnsaved();
-      this.seq.partId = this.project.parts[0].id;
       this.say(`LOADED ${this.project.name}`);
       this.renderAll();
       this.codeView.syncFromPart(true);
+      if (wasPlaying) this.play();
     } catch (e) {
       this.say(`LOAD FAILED: ${e.message}`.toUpperCase(), true, 4000);
     }
@@ -2453,17 +2473,11 @@ export class App {
     const set = this.setAt()?.set;
     fresh.draft = joined ? 'set' : true; // until it is saved
     this.cue = null;
-    this.seq.cancelMix();
-    this.seq.stop();
     keepDraft(this.project);
     this.openSong(fresh);
     if (joined) this.setPlace(placeOf(set, set.slots.length - 1));
-    this.seq.partId = this.project.parts[0].id;
     this.page = 'trig';
     this.setMode('track'); // nothing to put in order yet: write the one part
-    this.track = 0;
-    this.seq.fillIndex = 0;
-    this.selSteps.clear();
     this.renderAll();
     this.codeView.syncFromPart(true);
     this.say(`${fresh.name}${joined ? ` IS IN ${set.name}` : ''}: TAP STEPS TO WRITE. PART SHOWS ALL ITS TRACKS`, false, 4000);
@@ -2478,17 +2492,9 @@ export class App {
     const i = now ? now.slots.findIndex((x) => x.song.id === id) : -1;
     this.setPlace(place ?? (i >= 0 ? placeOf(now, i) : null));
     const wasPlaying = this.seq.playing || !!this.pendingPlay;
-    this.pendingPlay = null;
-    this.seq.stop();
     const project = song.build();
-    this.cue = null;
     const kept = keepDraft(this.project);
     this.openSong(project);
-    this.seq.partId = this.project.parts[0].id;
-    // from the top, going round what the mode says
-    this.seq.setPlayMode(PLAYS[this.mode], 0);
-    this.track = 0;
-    this.seq.fillIndex = 0;
     this.renderAll();
     this.codeView.syncFromPart(true);
     this.say(kept ? `${song.name} IS OPEN. ${kept.name} IS KEPT AMONG YOUR SONGS` : `${song.name} IS OPEN`, false, kept ? 4000 : undefined);
