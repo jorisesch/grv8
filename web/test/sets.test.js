@@ -196,7 +196,7 @@ test('KEEP KIT: a song opens with the kit that was kept, wherever it is played f
     assert.equal(machines(song.build()), with808);
   }
   assert.equal(machines(SONGS.find((s) => s.id === 'skyline').build()), came, 'the built-in song itself is untouched');
-  // another kit on top: ORIGINAL is the kept one, and AS IT CAME is still there
+  // another kit on top: the song's own is the kept one, and AS IT CAME is still there
   const q = findSong('skyline').build();
   applyKit(q, KITS.find((k) => k.id === 'acid'));
   restoreOriginalKit(q);
@@ -242,4 +242,9 @@ test('a new song that was never saved is kept when another takes its place', () 
   assert.equal(kept.build().draft, undefined);
   assert.equal(sets.keepDraft(p), null, 'once it is among the songs SAVE decides');
   assert.equal(sets.keepDraft({ ...emptyProject(), draft: true }), null, 'nothing written, nothing kept');
+  // one started in a set is among the songs already: what was written since goes into it
+  const inSet = { ...structuredClone(p), name: 'STARTED IN A SET', draft: 'set' };
+  const first = sets.keepSong(emptyProject(), inSet.name);
+  assert.equal(sets.keepDraft(inSet).id, first.id);
+  assert.ok(first.build() && sets.findSong(first.id).build().parts[0].tracks.some((row) => row.some(Boolean)));
 });

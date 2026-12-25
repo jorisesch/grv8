@@ -18,7 +18,7 @@ import {
   MAX_TRACKS, MIN_TRACKS, PART_COLORS, addTrack, clonePart, cloneStep, copyTrack, emptyProject, endTrack, fillParts, makePart, reachStep, removeTrack, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
 import {
-  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, resetSet, resetSong, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, moreToSave,
+  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, resetSet, resetSong, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, moreToSave,
 } from '../model/sets.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
@@ -904,7 +904,7 @@ export class App {
       // the open song joined the set: the set goes on from there
       const at = this.setAt();
       if (at.gone && song.name === this.project.name) this.showSet(at.set);
-    });
+    }, () => this.newSong(true));
   }
 
   /** Puts another set on the screen. What plays carries on, and the set comes after it from its first song. */
@@ -937,6 +937,7 @@ export class App {
     if (!song) { this.say(NO_ROOM, true, 4000); return; }
     // the name of an endless song stays with the built-in one, so what was saved goes by its own
     if (whole && song.name !== this.project.name) this.renameSong(song.name);
+    if (this.project.draft) { delete this.project.draft; this.store.save(); } // from here on SAVE decides what is kept
     const rest = !whole && moreToSave(this.project);
     this.say(whole ? `${song.name} SAVED: IT OPENS LIKE THIS FROM NOW ON`
       : rest ? `ONLY ${part.name} IS SAVED. MORE OF ${song.name} CHANGED: SAVE IN SONG KEEPS IT ALL`
@@ -1329,7 +1330,7 @@ export class App {
     const mark = (name) => (name === on ? '● ' : '');
     const choice = await pick('KITS', [
       ...(on ? [{ label: `KEEP ${on}`, detail: 'make it this song\'s own kit', value: { keep: true } }] : []),
-      { label: `${on ? '' : '● '}ORIGINAL`, detail: own ? `${own}, kept as the song's own` : 'the song\'s own sounds', value: { original: true } },
+      { label: `${on ? '' : '● '}${this.project.name}`, detail: own ? `the song's own: ${own}, kept` : 'the song\'s own sounds', value: { original: true } },
       ...(own ? [{ label: 'AS IT CAME', detail: 'the sounds from before KEEP', value: { drop: true } }] : []),
       ...KITS.map((kit) => ({ label: `${mark(kit.name)}${kit.name}`, detail: kit.detail, value: { kit } })),
       ...mine.map((kit) => ({ label: `${mark(kit.name)}★ ${kit.name}`, detail: 'saved here', value: { kit } })),
@@ -1349,7 +1350,7 @@ export class App {
       if (!on) { this.say('ALREADY THE SONG\'S OWN SOUNDS'); return; }
       let n = 0;
       this.store.edit('all', (p) => { n = restoreOriginalKit(p); });
-      this.say(`ORIGINAL SOUNDS: ${n} TRACKS RESTORED`, false, 3000);
+      this.say(`KIT ${this.project.name}: THE SONG'S OWN SOUNDS ARE BACK ON ${n} TRACKS`, false, 3000);
     } else if (choice.save) {
       const name = (await askText('KIT NAME', this.project.name))?.toUpperCase().slice(0, 16);
       if (name) { saveUserKit(kitFromProject(this.project, name)); this.say(`SAVED KIT ${name}`); }
@@ -2149,7 +2150,8 @@ export class App {
   /** SONGS: every song in one long list, yours among them. */
   async pickSong() {
     const id = await pickFromSongs(this);
-    if (id) this.loadSong(id);
+    if (id === 'new') this.newSong();
+    else if (id) this.loadSong(id);
   }
 
   /** SET: another set. Stopped, its first song opens; while the music plays, it comes next. */
@@ -2172,22 +2174,34 @@ export class App {
     storage.set(PLACE_KEY, JSON.stringify(this.place));
   }
 
-  /** Replaces the project with an empty song, on the starter sounds or on this song's sounds (undo brings the old one back). */
-  async newSong() {
+  /** Replaces the project with an empty song, on the starter sounds or on this song's sounds (undo brings the old one back). `inSet`: it also joins the set on the screen, under a name you choose. */
+  async newSong(inSet = false) {
     const choice = await pick('NEW SONG', [
       { label: 'EMPTY', detail: 'one empty part, the eight starter sounds, 120 BPM', value: 'starter' },
       { label: 'KEEP THESE SOUNDS', detail: `one empty part, ${this.project.name}'s tracks and tempo, no notes`, value: 'keep' },
     ]);
     if (!choice) return;
+    const fresh = emptyProject(choice === 'keep' ? this.project : null);
+    fresh.name = freeSongName(fresh.name);
+    fresh.song = [{ part: fresh.parts[0].id, repeat: 1 }];
+    let joined = null;
+    if (inSet) {
+      const name = (await askText('NAME OF THE SONG', fresh.name))?.trim().toUpperCase().slice(0, 24);
+      if (!name) return;
+      if (songOf({ name })) { this.say(`THERE IS A ${name} ALREADY: PICK ANOTHER NAME`, true, 4000); return; }
+      fresh.name = name;
+      joined = keepSong(fresh, name);
+      if (!joined) { this.say(NO_ROOM, true, 4000); return; }
+      this.editSetSlots((slots) => slots.push(makeSlot(joined)));
+    }
+    const set = this.setAt()?.set;
+    fresh.draft = joined ? 'set' : true; // until it is saved
     this.cue = null;
     this.seq.cancelMix();
     this.seq.stop();
-    const fresh = emptyProject(choice === 'keep' ? this.project : null);
     keepDraft(this.project);
-    fresh.draft = true; // until it is saved
-    fresh.name = freeSongName(fresh.name);
-    fresh.song = [{ part: fresh.parts[0].id, repeat: 1 }];
     this.store.replace(fresh);
+    if (joined) this.setPlace(placeOf(set, set.slots.length - 1));
     this.seq.partId = this.project.parts[0].id;
     this.page = 'trig';
     this.setMode('track'); // nothing to put in order yet: write the one part
@@ -2196,7 +2210,7 @@ export class App {
     this.selSteps.clear();
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say(`${fresh.name}: TAP STEPS TO WRITE. PART SHOWS ALL ITS TRACKS`, false, 4000);
+    this.say(`${fresh.name}${joined ? ` IS IN ${set.name}` : ''}: TAP STEPS TO WRITE. PART SHOWS ALL ITS TRACKS`, false, 4000);
   }
 
   /** Replaces the project with a song from the lists (undo brings the old one back). `place` is its slot in the set it was picked from. */

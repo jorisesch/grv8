@@ -21,7 +21,10 @@ export async function keepOpenSong(app) {
   return song;
 }
 
-/** The SONGS list. Resolves to the id of the picked song or null. */
+/** Over a list of songs, where it stays when the list scrolls. */
+const newSongKey = (click) => h('button.add', { on: { click } }, '+ NEW SONG');
+
+/** The SONGS list. Resolves to the id of the picked song, 'new' for a new one, or null. */
 export function pickFromSongs(app) {
   const now = app.project.name;
   return new Promise((resolve) => {
@@ -42,6 +45,7 @@ export function pickFromSongs(app) {
     render();
     d = open([
       title,
+      app.phone ? null : newSongKey(() => done('new')),
       list,
       h('div.dialog-actions', h('button.small', { on: { click: () => done(null) } }, 'CANCEL')),
     ], () => resolve(null));
@@ -58,8 +62,8 @@ export async function newSet(app) {
   return set?.id ?? null;
 }
 
-/** Songs to add to a set: the list stays open, so several can go in one after another. */
-export function addSongs(app, current, add) {
+/** Songs to add to a set: the list stays open, so several can go in one after another. `fresh` starts a new one instead. */
+export function addSongs(app, current, add, fresh) {
   return new Promise((resolve) => {
     let d;
     const done = () => { d.close(); resolve(); };
@@ -74,6 +78,7 @@ export function addSongs(app, current, add) {
     const list = h('div.dialog-list', ...allSongs().sort((a, b) => !!b.own - !!a.own).map(row));
     d = open([
       h('div.dialog-title', `ADD SONGS TO ${current().name}`),
+      newSongKey(() => { done(); fresh(); }),
       list,
       h('div.dialog-actions', h('button.small.primary', { on: { click: done } }, 'DONE')),
     ], resolve);

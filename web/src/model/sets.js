@@ -159,7 +159,7 @@ export function savePartOf(project, partId) {
   if (!same) return { song: saveSong(project), whole: true };
   const part = structuredClone(project.parts.find((p) => p.id === partId));
   const to = base.parts.find((p) => p.id === partId) ?? base.parts.find((p) => p.name === part.name);
-  // sounds belong to the song's tracks, so they come along; a kit too, with what ORIGINAL goes back to
+  // sounds belong to the song's tracks, so they come along; a kit too, with the sounds from before it
   Object.assign(base, structuredClone({ tracks: project.tracks, kit: project.kit }));
   if (to) {
     for (const k of Object.keys(to)) if (k !== 'id') delete to[k];
@@ -186,9 +186,13 @@ export function moreToSave(project) {
   return shape(base) !== shape(project);
 }
 
-/** A song started from nothing and never saved is kept when another one takes its place. Returns it, or null when there is nothing to keep. */
+/**
+ * A song started from nothing and never saved is kept when another one takes its place. One started in
+ * a set is among your songs from the start (`draft` is 'set'), and what was written since goes into it.
+ * Returns the song, or null when there is nothing to keep.
+ */
 export function keepDraft(project) {
-  if (!project.draft || songOf(project) || !project.parts.some((p) => p.tracks.some((row) => row.some(Boolean)))) return null;
+  if (!project.draft || (project.draft !== 'set' && songOf(project)) || !project.parts.some((p) => p.tracks.some((row) => row.some(Boolean)))) return null;
   return keepSong(project, keepName(project));
 }
 
