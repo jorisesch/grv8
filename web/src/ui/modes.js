@@ -104,9 +104,9 @@ export class Modes {
     this.bankSeg = either('Which tracks', ...this.banks);
     // a solo or a mute is easy to forget: it shows in every mode, and one tap ends it
     this.quiet = h('button.quiet', { hidden: true, on: { click: () => app.endQuiet() } });
-    this.dice = on('song', key('DICE', 'New steps for every track of the part you hear, in key and in time. It plays once more, so you hear all of it. UNDO brings the old steps back (D)', () => app.dicePart()));
-    this.dice.prepend(this.die = h('span.die', { 'aria-hidden': 'true' }));
-    this.showDice(5);
+    this.dice = on('song', key('NEW SONG', 'A whole song at random: style, key, tempo, sounds and parts. While a song plays, it mixes in when this part ends', async () => { await app.diceSong(); this.newDie.innerHTML = this.dieFace(); }));
+    this.dice.prepend(this.newDie = h('span.die', { 'aria-hidden': 'true' }));
+    this.newDie.innerHTML = this.dieFace(5);
     this.dice.classList.add('dice');
     this.head = h('header.scr-head',
       on('set', this.set.el), on('song', this.song.el), on('song', this.kit.el), on('part', this.part.el), on('track', this.trackSeg), on('track', this.track.el),
@@ -447,7 +447,6 @@ export class Modes {
 
   /** The same for a part that is not in the order: a fill while stopped, or one left out. */
   tapPart(id) {
-    this.app.touched = id;
     if (this.leaving()) return;
     if (this.seq.playing && this.seq.queued === id) this.stay();
     else this.app.cuePart(id);
@@ -463,7 +462,6 @@ export class Modes {
     const { seq, app, project } = this;
     seq.unqueue();
     seq.refindSlot();
-    app.touched = seq.partId;
     app.say(`STAYING IN ${project.parts.find((p) => p.id === seq.partId)?.name}`);
   }
 
@@ -615,6 +613,7 @@ export class Modes {
           title: 'This part comes next, and the song goes on from there. Drag it to move it. Hold it to repeat, copy or delete it',
           on: { click: () => this.partDown(this.entries()[i], 'row') },
         }, i + 1, name, e.repeats >= 0 ? `REPEAT OF ${e.repeats + 1}` : long, part?.color ?? '#555',
+        this.partDie(part),
         slot && h('button.row-rep', { title: 'How many times in a row it plays', on: { click: () => app.cycleRepeat(e.at) } }),
         h('button.row-x.edit', { title: `Delete ${name}`, 'aria-label': `Delete ${name}`, on: { click: () => app.deleteEntry(this.entries()[i]) } }, '×'),
         h('span.grip.edit', { title: 'Drag to move' }, '≡'));
@@ -642,6 +641,14 @@ export class Modes {
     if (state) state.textContent = mix ? `MIXING IN ${Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1)}/${mix.plan.bars}` : '';
     app.follow(this.partList, project, now);
     this.renderHeld();
+  }
+
+  /** The die on a part. */
+  partDie(part) {
+    if (!part) return null;
+    const el = h('button.row-die.edit', { title: `New steps for every track of ${part.name}, in key and in time. UNDO brings the old ones back. D rolls the part you hear`, 'aria-label': `Dice for ${part.name}`, on: { click: () => { this.app.dicePart(this.project.parts.find((p) => p.id === part.id)); el.firstChild.innerHTML = this.dieFace(); } } }, h('span.die'));
+    el.firstChild.innerHTML = this.dieFace(5);
+    return el;
   }
 
   /** Below the line: the song that comes after this one, to look at only. */
@@ -808,11 +815,10 @@ export class Modes {
     });
   }
 
-  /** The little die on the DICE key; every roll turns up another face. */
-  showDice(face = 1 + ((this.face + Math.floor(Math.random() * 5)) % 6)) {
-    this.face = face;
+  /** A little die; every roll turns up a face at random. */
+  dieFace(face = 1 + Math.floor(Math.random() * 6)) {
     const pips = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[face];
-    this.die.innerHTML = `<svg viewBox="0 0 18 18"><rect x="1" y="1" width="16" height="16" rx="3"/>${pips.map((p) => `<circle cx="${5 + (p % 3) * 4}" cy="${5 + Math.floor(p / 3) * 4}" r="1.35"/>`).join('')}</svg>`;
+    return `<svg viewBox="0 0 18 18"><rect x="1" y="1" width="16" height="16" rx="3"/>${pips.map((p) => `<circle cx="${5 + (p % 3) * 4}" cy="${5 + Math.floor(p / 3) * 4}" r="1.35"/>`).join('')}</svg>`;
   }
 
   /** Where the part is, as a line through the lanes. */
@@ -837,8 +843,13 @@ export class Modes {
     this.status.classList.toggle('news', !!show);
     const name = (id) => project.parts.find((p) => p.id === id)?.name ?? '';
     const part = name(seq.partId);
+    const heard = app.heardElsewhere();
+    this.status.classList.toggle('apart', !!heard && !show);
+    this.modeBtns.part.el.classList.toggle('apart', !!heard);
+    this.part.el.classList.toggle('apart', !!heard);
+    const edit = name(app.editPart()?.id);
     const loop = `${name(app.editPart()?.id)} ${seq.playing ? 'GOES ROUND' : 'IS OPEN'}`;
-    const up = seq.playing && app.cue;
+    const up = seq.playing && (app.cue || app.dicedNext);
     const next = mode === 'set' || mode === 'song' || up ? app.nextUp()?.name : null;
     const left = seq.partsLeft;
     this.modeBtns.set.el.classList.toggle('waiting', !!(up && next && seq.waits && !seq.mix));
@@ -850,6 +861,7 @@ export class Modes {
       : mode === 'song' ? { levels: 'HOW LOUD EACH TRACK IS, THE SAME IN EVERY PART', mst: 'THE WHOLE SONG GOES THROUGH THESE' }[app.page] : null;
     this.status.textContent = show ? msg.text
       : seq.mix ? `${songName(seq.mix.b)} IS MIXING IN`
+        : heard ? `YOU EDIT ${edit}, YOU HEAR ${part}${seq.queued === app.editPart().id ? `. ${edit} COMES WHEN ${part} ENDS` : ''}`
         : seq.playing && seq.queued ? `${name(seq.queued)} COMES NEXT, WHEN ${part} ENDS`
           : up && next && seq.waits ? `NEXT: ${next}. IT WAITS WHILE ${part} GOES ROUND. SET OR SONG MOVES ON`
           : up && next && (seq.comesNow || !left) ? `${next} COMES WHEN ${part} ENDS`

@@ -19,7 +19,7 @@ import {
   validateProject,
 } from '../model/project.js';
 import {
-  allSets, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, dropDrafts, moreToSave, savedTwin,
+  allSets, allSongs, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, dropDrafts, moreToSave, savedTwin,
 } from '../model/sets.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
@@ -28,6 +28,7 @@ import { FORMS, addSlot, buildForm, chainBars, moveSlot } from '../model/forms.j
 import { randomFill } from '../model/drum-moves.js';
 import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
 import { dicePart, rollRole } from '../model/roll.js';
+import { diceAbout, diceSong } from '../model/song-dice.js';
 import { keyOf, pc, songKey } from '../model/key.js';
 import { onHold } from './drag.js';
 import { whatChanged } from '../model/changes.js';
@@ -103,8 +104,6 @@ export class App {
     this.track = 0;
     this.stepPage = 0;
     this.ahead = null; // a part picked while another one plays: on the screen already, not heard yet
-    this.touched = null; // the part last tapped or made: PART opens it
-    this.touchedSlot = null; // and its place in the order, when it was tapped there
     this.selSteps = new Set();
     this.hoverStep = null;
     this.playStep = -1;
@@ -113,6 +112,7 @@ export class App {
     this.powered = false;
     this.mode = MODES.includes(storage.get(MODE_KEY)) ? storage.get(MODE_KEY) : 'set';
     this.cue = null; // the slot of the set that was asked to play next; otherwise it is the one after this
+    this.dicedNext = null; // a diced song on its way in: it comes when the part that plays ends
     this.setUndo = []; // the set before each change: { id, draft }
     this.loose = false; // the open song was never saved, and there is no undo step that says so: from a file, or after a reload
     if (!store.preview) this.dropUnsaved();
@@ -153,7 +153,6 @@ export class App {
   /** PART and TRACK: opens another part. While a part plays, the new one is on the screen at once and heard when the old one ends. */
   openPart(id, songIdx = null) {
     const { seq } = this;
-    this.touched = id;
     this.selSteps.clear();
     if (seq.playing && id === seq.partId) {
       // it is open already; another place in the order that repeats it still comes next
@@ -166,14 +165,16 @@ export class App {
     this.cuePart(id, songIdx);
     if (!seq.playing) return;
     this.ahead = id;
+    this.message = null; // the line that says what you edit and what you hear says it all
     this.renderAll();
     this.codeView.syncFromPart(true);
   }
 
-  /** Where a slot is in the order now, or null when it is gone. */
-  slotOf(slot) {
-    const i = slot ? this.project.song.indexOf(slot) : -1;
-    return i < 0 ? null : i;
+  /** The part you hear, when PART or TRACK shows another one: one that still has to come in, or the one of a selected step. */
+  heardElsewhere() {
+    if (!this.seq.playing || this.phone || !['part', 'track'].includes(this.mode)) return null;
+    const heard = this.seq.part();
+    return heard && heard !== this.editPart() ? heard : null;
   }
 
   /** Back to showing the part that plays. */
@@ -223,11 +224,10 @@ export class App {
     storage.set(MODE_KEY, mode);
     this.modes.release();
     this.clearSelection();
-    const cued = this.seq.queuedSong != null;
+    const { queued, queuedSong } = this.seq;
     this.syncPlayMode();
-    // the part to write is the one last tapped or made, whatever plays
-    const { touched } = this;
-    if (steps(mode) && !steps(was) && this.project.parts.some((p) => p.id === touched)) this.openPart(touched, cued || touched !== this.seq.partId ? this.slotOf(this.touchedSlot) : null);
+    // PART and TRACK open the part you hear; one that was picked in SONG still comes next, and the screen goes along
+    if (steps(mode) && !steps(was) && queued && !this.seq.queued) this.seq.cue(queued, queuedSong);
     if (held) this.say(`${held} WAITS UNTIL YOU ARE BACK IN SONG OR SET`, false, 4000);
     this.modes.renderMode();
     this.showEntry();
@@ -919,6 +919,8 @@ export class App {
 
   /** The song that comes next: the one that was asked for, else the one after this in the set. */
   nextUp() {
+    const diced = this.dicedNext;
+    if (diced) return { name: diced.name, place: this.besidePlace(), build: () => diced };
     const at = this.cue && this.setAt();
     const i = at ? at.set.slots.findIndex((s) => s.k === this.cue) : -1;
     return i >= 0 ? { ...at.set.slots[i].song, place: placeOf(at.set, i) } : nextDjSong(this.project, this.place);
@@ -960,6 +962,7 @@ export class App {
 
   /** Notes how the open song was saved, for as long as it has changes: a reload goes back to that. */
   noteUnsaved() {
+    if (this.project.draft === 'dice' && this.store.dirty) this.project.draft = true; // yours now: it is kept like any song you started
     const note = !this.unsaved ? '' : this.loose || this.project.draft ? LOOSE : this.store.undoStack[0];
     if (!this.store.preview && note !== this.noted) { this.noted = note; storage.set(UNSAVED_KEY, note); }
     this.modes.renderSave();
@@ -971,12 +974,12 @@ export class App {
    */
   openSong(project) {
     this.stop();
+    this.dicedNext = null;
     this.selSteps.clear();
     this.ahead = null;
     this.track = 0;
     this.store.preview = false;
     this.heldKey = null;
-    this.touched = null;
     this.store.replace(project, false);
     this.markSaved();
     const { song, parts } = this.project;
@@ -1014,6 +1017,7 @@ export class App {
       this.cue = null; // back to the order of the set
       this.say(`${song.name} IS PLAYING`);
     } else this.cue = k;
+    this.dicedNext = null;
     this.modes.render();
   }
 
@@ -1136,7 +1140,8 @@ export class App {
   /** What the sequencer asks DJ mode for: the next song, and the handover when the mix is over. */
   bindDj() {
     this.seq.dj = {
-      picked: () => !!this.cue,
+      picked: () => !!this.cue || !!this.dicedNext,
+      soon: () => !!this.dicedNext,
       waits: () => this.mode === 'part' || this.mode === 'track', // the part goes round for as long as it is edited
       next: () => {
         this.djNext = this.nextUp();
@@ -1154,18 +1159,20 @@ export class App {
         closeDialogs(); // they are about the song that goes
         this.setPlace(this.djNext.place);
         this.cue = null;
+        const diced = this.dicedNext === b;
+        if (diced) this.dicedNext = null;
         keepDraft(this.project);
         this.heldKey = null;
-        this.touched = null;
-        this.store.replace(b, false);
+            this.store.replace(b, false);
         this.markSaved();
+        if (diced) this.freshDice();
         this.track = 0;
         this.selSteps.clear();
         this.stepPage = 0;
         this.renderAll();
         this.codeView.syncFromPart(true);
         const next = this.nextUp();
-        this.say(`NOW PLAYING ${b.infinity ? infinityLabel(b.infinity) : b.name}  ·  ${next ? 'NEXT ' + next.name : 'LOOPING'}`, false, 4000);
+        this.say(`NOW PLAYING ${b.infinity ? infinityLabel(b.infinity) : b.name}  ·  ${next ? 'NEXT ' + next.name : diced ? 'GOES ROUND. SAVE KEEPS IT' : 'LOOPING'}`, false, 4000);
       },
     };
   }
@@ -1357,6 +1364,7 @@ export class App {
       this.cuePart(open, slot);
     }
     this.cue = null;
+    this.dicedNext = null;
     this.renderPlayhead(); this.codeView.markStep(-1);
   }
 
@@ -1436,26 +1444,21 @@ export class App {
   }
 
   /**
-   * DICE in SONG: new steps at once for every track of the part you hear, which then plays one round more,
-   * so you hear all of it before the song goes on. Each roll is one UNDO.
+   * The die on a part in SONG: new steps at once for every track of it. The part you hear then plays one
+   * round more, so you hear all of it before the song goes on. Each roll is one UNDO.
    */
-  dicePart() {
+  dicePart(part = this.seq.heardPart()) {
     const { seq } = this;
-    const part = seq.heardPart();
+    const heard = part === seq.heardPart();
     if (!this.project.tracks.some(rollRole)) { this.say('DICE HAS NO TRACK TO CHANGE: ALL ARE KEPT, OR EFFECTS AND SAMPLES', true, 3500); return; }
     this.selSteps.clear();
     let rolled = [];
     this.store.edit('steps', (p) => { rolled = dicePart(p, part); });
-    if (rolled.length) {
-      if (seq.playing) seq.oneMore();
-      this.touched = part.id; // PART opens it
-      this.touchedSlot = this.project.song[seq.songIndex]?.part === part.id ? this.project.song[seq.songIndex] : null;
-    }
+    if (rolled.length && heard) seq.oneMore();
     this.renderBpm();
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.modes.showDice();
-    const more = seq.playing && seq.songMode && !seq.queued ? ' IT PLAYS ONCE MORE.' : '';
+    const more = !seq.playing ? '' : !heard ? ' TAP IT TO HEAR IT NEXT.' : seq.songMode && !seq.queued ? ' IT PLAYS ONCE MORE.' : '';
     this.say(rolled.length ? `NEW STEPS IN ${part.name}.${more} UNDO BRINGS THE OLD ONES BACK` : `NOTHING IN ${part.name} FOR DICE TO CHANGE`, !rolled.length, 3000);
   }
 
@@ -1982,8 +1985,6 @@ export class App {
   }
 
   cuePart(id, songIdx = null) {
-    this.touched = id;
-    this.touchedSlot = this.project.song[songIdx] ?? null;
     this.seq.cue(id, songIdx);
     if (!this.seq.playing) { this.selSteps.clear(); this.renderAll(); this.codeView.syncFromPart(true); }
     else this.say(`NEXT: ${this.project.parts.find((p) => p.id === id)?.name}`);
@@ -2022,10 +2023,8 @@ export class App {
     const part = makePart(`PART ${n}`, tracks, '', 16, PART_COLORS[parts.length % PART_COLORS.length]);
     const at = this.project.song.length;
     this.putPart(part, at);
-    this.touched = part.id;
-    this.touchedSlot = this.project.song[at];
     if (!this.seq.playing) this.jumpSong(at);
-    this.say(`${part.name} IS NUMBER ${at + 1}, STILL EMPTY. PRESS PART TO WRITE IT`, false, 3500);
+    this.say(`${part.name} IS NUMBER ${at + 1}, STILL EMPTY. ${this.seq.playing ? 'TO WRITE IT, PRESS PART AND PICK IT AT THE TOP' : 'PRESS PART TO WRITE IT'}`, false, 3500);
   }
 
   /** A new part and its place in the order, as one change. */
@@ -2043,8 +2042,6 @@ export class App {
     const copy = clonePart(src, `${base} ${n}`);
     if (this.project.fills?.includes(src.id)) { // a copy of a fill is a fill
       this.store.edit('parts', (p) => { p.parts.push(copy); toggleFill(p, copy.id); });
-      this.touched = copy.id;
-      this.touchedSlot = null;
       if (at == null) this.openPart(copy.id);
       this.say(`${copy.name} IS A COPY OF ${src.name}`, false, 3000);
       return;
@@ -2052,8 +2049,6 @@ export class App {
     const now = song[this.seq.songIndex]?.part === src.id ? this.seq.songIndex : song.findIndex((e) => e.part === src.id);
     const to = at ?? (now < 0 ? song.length : now + 1);
     this.putPart(copy, to);
-    this.touched = copy.id;
-    this.touchedSlot = song[to];
     if (at == null) this.openPart(copy.id, to);
     else if (!this.seq.playing) this.jumpSong(to);
     this.say(`${copy.name} IS A COPY OF ${src.name}, NUMBER ${to + 1} OF THE SONG`, false, 3500);
@@ -2489,9 +2484,11 @@ export class App {
   async newSong(inSet = false) {
     const choice = await pick('NEW SONG', [
       { label: 'EMPTY', detail: 'one empty part, the eight starter sounds, 120 BPM', value: 'starter' },
+      { label: 'DICE', detail: 'a whole song at random: style, key, tempo, sounds and parts', value: 'dice' },
       { label: 'KEEP THESE SOUNDS', detail: `one empty part, ${this.project.name}'s tracks and tempo, no notes`, value: 'keep' },
     ]);
     if (!choice) return;
+    if (choice === 'dice') { if (inSet) this.diceIntoSet(); else await this.diceSong(); return; }
     const fresh = emptyProject(choice === 'keep' ? this.project : null);
     fresh.name = freeSongName(fresh.name);
     fresh.song = [{ part: fresh.parts[0].id, repeat: 1 }];
@@ -2516,6 +2513,64 @@ export class App {
     this.renderAll();
     this.codeView.syncFromPart(true);
     this.say(`${fresh.name}${joined ? ` IS IN ${set.name}` : ''}: TAP STEPS TO WRITE. PART SHOWS ALL ITS TRACKS`, false, 4000);
+  }
+
+  /** A song at random that no other goes by the name of. */
+  rollSong() {
+    return { ...diceSong(undefined, { taken: [...allSongs().map((s) => s.name), this.project.name] }), draft: 'dice' };
+  }
+
+  /**
+   * DICE for a whole song. While a song plays, the new one mixes in when the part that plays ends, and
+   * then goes round until another is picked. While nothing plays it is opened. The song it takes the
+   * place of stays as it was saved; changes that were not saved are asked about first.
+   */
+  async diceSong() {
+    if (this.store.dirty && !this.project.draft) {
+      const { name } = this.project;
+      const what = await pick(`${name} HAS CHANGES THAT ARE NOT SAVED`, [
+        { label: 'SAVE THEM FIRST', detail: `${name} opens like this from now on`, value: 'save' },
+        { label: 'LET THEM GO', detail: `${name} stays as it was saved`, value: 'go' },
+      ]);
+      if (!what || this.project.name !== name) return;
+      if (what === 'save') await this.save();
+    }
+    const song = this.rollSong();
+    if (this.seq.playing) {
+      this.cue = null;
+      this.dicedNext = song;
+      this.modes.render();
+      this.say(`${song.name}: ${diceAbout(song)}. ${this.seq.mix ? `IT COMES AFTER ${songName(this.seq.mix.b)}` : `IT MIXES IN WHEN ${this.seq.heardPart().name} ENDS`}`, false, 4000);
+      return;
+    }
+    const kept = keepDraft(this.project);
+    const place = this.besidePlace();
+    this.openSong(song);
+    this.setPlace(place);
+    this.freshDice();
+    this.renderAll();
+    this.codeView.syncFromPart(true);
+    this.say(`${song.name}: ${diceAbout(song)}. ${kept ? `${kept.name} IS KEPT AMONG YOUR SONGS` : 'SAVE KEEPS IT'}`, false, 4000);
+  }
+
+  /** For a song that is in no set: the set on the screen stays. */
+  besidePlace() { return { set: this.setAt()?.set.id, k: '', i: 0, name: '' }; }
+
+  /** The open song was just diced: it was never saved, and nobody wrote in it yet. */
+  freshDice() {
+    this.project.draft = 'dice';
+    this.loose = true;
+    this.noteUnsaved();
+  }
+
+  /** SET: a diced song at the end of the set. It is among your songs from then on. */
+  diceIntoSet() {
+    const { draft, ...song } = this.rollSong();
+    const joined = keepSong(song, song.name);
+    if (!joined) { this.say(NO_ROOM, true, 4000); return; }
+    this.editSetSlots((slots) => slots.push(makeSlot(joined)));
+    this.modes.render();
+    this.say(`${song.name} IS IN ${this.setAt()?.set.name}: ${diceAbout(song)}`, false, 4000);
   }
 
   /** Replaces the project with a song from the lists. `place` is its slot in the set it was picked from. */

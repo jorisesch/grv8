@@ -139,6 +139,9 @@ button.machine { flex: 0 1 auto; min-width: 90px; height: 44px; overflow: hidden
 .quiet::after { content: ''; position: absolute; inset: -6px -8px; } /* a finger needs more than it shows */
 .scr-status.news { color: #f0f0f0; }
 .scr-status.error { color: var(--accent); }
+/* the part on the screen is not the one you hear */
+.scr-status.apart, .mode.apart b { color: #ffb02e; }
+.choose.apart { border-color: #ffb02e; }
 
 /* the lists */
 .divide { flex: none; margin: 6px 0 0 4px; display: flex; align-items: baseline; gap: 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; color: var(--soft); }
@@ -153,6 +156,9 @@ button.machine { flex: 0 1 auto; min-width: 90px; height: 44px; overflow: hidden
 .row-detail { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500 !important; }
 .row .row-state { flex: none; font-size: 12px; font-weight: 800; color: var(--accent); }
 .row-rep { flex: none; min-width: 48px; border: 0; background: none; box-shadow: none; font: 700 13px var(--mono); letter-spacing: 0; color: var(--soft); }
+.row-die { flex: none; width: 48px; display: grid; place-items: center; border: 0; background: none; opacity: 0.6; }
+.row-die:hover, .row.current .row-die { opacity: 1; }
+.row-die:active { transform: scale(0.88); }
 .row-x { flex: none; width: 40px; border: 0; background: none; color: var(--dim); font: 600 18px var(--mono); }
 .row-x:hover { color: var(--accent); }
 .grip { flex: none; width: 40px; display: grid; place-items: center; font-size: 20px; color: var(--dim); cursor: grab; touch-action: none; }

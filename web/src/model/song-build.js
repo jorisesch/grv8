@@ -6,7 +6,7 @@ import { parsePart, trackSlug } from './notation.js';
 import { applyMoves } from './drum-moves.js';
 import { SONG_MOVES } from './song-moves.js';
 
-export function buildSong({ name, bpm, swing = 0, tracks: trackSpecs, parts: ownParts, song: ownSong, fill, master = {} }) {
+export function buildSong({ name, bpm, swing = 0, tracks: trackSpecs, parts: ownParts, song: ownSong, fill, master = {}, moves = SONG_MOVES[name] }) {
   const tracks = trackSpecs.map(([tname, machine, mix, params, lfos]) => {
     const track = makeTrack(tname, machine, mix, params);
     // optional fifth item: up to two LFOs, { dest, wave, rate, depth }
@@ -15,7 +15,6 @@ export function buildSong({ name, bpm, swing = 0, tracks: trackSpecs, parts: own
   });
   const slugs = tracks.map(trackSlug);
   // the song's builds and fills get their drum moves (see drum-moves.js and song-moves.js)
-  const moves = SONG_MOVES[name];
   const { parts: partSpecs, song, fills: fillNames } = applyMoves({ parts: ownParts, song: ownSong, fill, tracks, moves, fourFloor: !moves?.breaks });
   const parts = Object.entries(partSpecs).map(([pname, spec], i) => {
     const len = spec.len ?? 16;

@@ -88,7 +88,7 @@ export class Sequencer extends EventTarget {
     this.evolved = false;  // GEN wrote a change into the part
     this.genHomes = new GenHomes(); // what tracks with GEN on drift around
     this.tied = [];        // per track: { note, until } of the last note, for slides
-    // DJ mode (see model/dj.js): { next() -> project, picked() -> bool, waits() -> bool, started(plan), handover(project, plan) }.
+    // DJ mode (see model/dj.js): { next() -> project, picked() -> bool, soon() -> bool, waits() -> bool, started(plan), handover(project, plan) }.
     // Without a pick only the 'dj' play mode goes on to the next song. A picked one also comes in while
     // a song goes round, but never into a part that is held to be edited (waits).
     this.dj = null;
@@ -182,8 +182,8 @@ export class Sequencer extends EventTarget {
   /** Is a next song asked for by hand? */
   get picked() { return !!this.dj?.picked?.(); }
 
-  /** A picked song comes at the end of the form. A song without an order has none, so there it comes when this part ends. */
-  get comesNow() { return !this.waits && this.picked && !this.songMode; }
+  /** A picked song comes at the end of the form. A song without an order has none, so there it comes when this part ends; so does a diced one (soon). */
+  get comesNow() { return !this.waits && this.picked && (!this.songMode || !!this.dj?.soon?.()); }
 
   /** How many more parts play before a picked song mixes in at the end of the form. */
   get partsLeft() { return this.songMode ? Math.max(0, this.project.song.length - 1 - this.songIndex) : 0; }
