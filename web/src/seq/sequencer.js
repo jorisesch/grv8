@@ -76,6 +76,7 @@ export class Sequencer extends EventTarget {
     this.playMode = 'part';
     this.songIndex = 0;
     this.songRepeat = 0;
+    this.slotGone = false; // the slot that plays was taken out of the form: songIndex is what follows it
     this.fillHeld = false;
     this.fillUntil = 0;    // FILL tapped: the fill runs until this.pos reaches this step
     this.stepIndex = 0;
@@ -125,6 +126,7 @@ export class Sequencer extends EventTarget {
 
   stop() {
     this.playing = false;
+    this.slotGone = false;
     this.queued = null;
     this.queuedSong = null;
     this.fillUntil = 0;
@@ -147,6 +149,45 @@ export class Sequencer extends EventTarget {
     this.emit('queue', { partId: this.queued });
   }
 
+  /**
+   * Changes the form (project.song) through `fn` and keeps the place in it: the slot that plays and
+   * the one that is cued stay the same slots wherever they move. When the slot that plays is taken
+   * out, its part finishes and the slot that moved up into its place comes next.
+   */
+  editForm(fn) {
+    const before = this.project.song;
+    const now = before[this.songIndex];
+    const cued = this.queuedSong == null ? null : before[this.queuedSong];
+    fn();
+    const song = this.project.song;
+    const at = now ? song.indexOf(now) : -1;
+    // stopped at the top: PLAY still starts at the top, whatever slot is there now
+    if (!this.playing && this.songIndex === 0) this.songRepeat = 0;
+    else if (at >= 0) this.songIndex = at;
+    else {
+      if (now && this.playing && this.songMode) this.slotGone = true;
+      this.songIndex = Math.max(0, Math.min(this.songIndex, this.slotGone ? song.length : song.length - 1));
+      if (!this.slotGone) this.songRepeat = 0;
+    }
+    if (cued) {
+      const i = song.indexOf(cued);
+      this.queuedSong = i >= 0 ? i : null;
+      if (i < 0) this.queued = null;
+    }
+  }
+
+  /** After undo or redo: back onto the slot of the part that plays, the nearest one when there are several. */
+  refindSlot() {
+    if (!this.songMode || this.mix) return;
+    const { song } = this.project;
+    if (song[this.songIndex]?.part === this.partId) { this.slotGone = false; return; }
+    const same = song.map((e, i) => i).filter((i) => song[i].part === this.partId);
+    if (same.length) {
+      this.songIndex = same.reduce((a, b) => (Math.abs(b - this.songIndex) < Math.abs(a - this.songIndex) ? b : a));
+      this.slotGone = false;
+    }
+  }
+
   get songMode() { return this.playMode !== 'part'; }
 
   setPlayMode(mode, index) {
@@ -164,6 +205,7 @@ export class Sequencer extends EventTarget {
     }
     // Switching between DJ and SONG must preserve the current pass through a repeated part.
     if (index != null || !wasChain || !this.songMode) {
+      this.slotGone = false;
       this.songIndex = Math.max(0, Math.min(index ?? this.songIndex, song.length - 1));
       this.songRepeat = 0;
       if (this.songMode) {
@@ -204,7 +246,8 @@ export class Sequencer extends EventTarget {
 
   advance() {
     this.stepIndex = 0;
-    const prevIdx = this.songIndex;
+    const gone = this.slotGone;
+    const prevIdx = gone ? this.songIndex - 1 : this.songIndex;
     if (this.mix && !this.queued) {
       // A keeps looping the part it mixes out of until the mix is over
       this.partId = this.mix.plan.aPart;
@@ -217,13 +260,17 @@ export class Sequencer extends EventTarget {
         let idx = song[this.queuedSong]?.part === this.partId ? this.queuedSong
           : song[this.songIndex]?.part === this.partId ? this.songIndex
             : song.findIndex((s) => s.part === this.partId);
-        if (idx >= 0) { this.songIndex = idx; this.songRepeat = 0; }
+        if (idx >= 0) { this.songIndex = idx; this.songRepeat = 0; this.slotGone = false; }
       }
       this.queuedSong = null;
     } else if (this.songMode && this.project.song.length) {
       const song = this.project.song;
       this.songRepeat++;
-      if (this.songRepeat >= (song[this.songIndex]?.repeat ?? 1)) {
+      if (gone) {
+        this.slotGone = false;
+        this.songRepeat = 0;
+        this.songIndex %= song.length;
+      } else if (this.songRepeat >= (song[this.songIndex]?.repeat ?? 1)) {
         this.songRepeat = 0;
         this.songIndex = (this.songIndex + 1) % song.length;
       }
@@ -306,6 +353,7 @@ export class Sequencer extends EventTarget {
     this.mix = null;
     this.dj.handover(b, plan); // replaces the project in place, so this.project is B from here on
     const song = this.project.song;
+    this.slotGone = false;
     this.songIndex = song.length ? Math.min(plan.bNext, song.length - 1) : 0;
     this.songRepeat = 0;
     this.partId = song.length ? song[this.songIndex].part : this.project.parts[0].id;

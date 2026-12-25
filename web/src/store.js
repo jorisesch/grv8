@@ -74,7 +74,9 @@ export class Store extends EventTarget {
   swap(from, to) {
     if (!from.length) return;
     to.push(JSON.stringify(this.project));
+    const { name, ownKit } = this.project;
     this.replace(JSON.parse(from.pop()), false);
+    this.dispatchEvent(new CustomEvent('undone', { detail: { name, ownKit } }));
   }
 
   replace(project, checkpoint = true) {

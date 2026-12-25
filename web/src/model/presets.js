@@ -320,14 +320,59 @@ export function activeKit(project) { return project.kit?.name ?? null; }
 export function restoreOriginalKit(project) {
   const base = project.kit?.base;
   if (!base) return 0;
+  const changed = wear(project, base);
+  delete project.kit;
+  return changed;
+}
+
+/** Puts a list of sounds on the tracks, one for each. Returns how many tracks changed. */
+function wear(project, sounds) {
   let changed = 0;
   project.tracks.forEach((track, i) => {
-    const sound = base[i];
+    const sound = sounds[i];
     if (!sound || !MACHINES[sound.machine]) return;
     setMachine(track, sound.machine, sound.params);
     track.mix = { ...track.mix, ...sound.mix };
     changed++;
   });
+  return changed;
+}
+
+/**
+ * KEEP KIT: the kit that is on becomes the song's own, so ORIGINAL means this one from now on.
+ * project.ownKit remembers its name, and the sounds the song came with for `dropOwnKit`. Returns
+ * what to remember for the song (see keepSongKit in sets.js), or null when no kit is on.
+ */
+export function keepKit(project) {
+  if (!project.kit) return null;
+  const { name, base } = project.kit;
+  project.ownKit = { name, key: Math.random().toString(36).slice(2, 10), base: project.ownKit?.base ?? base };
+  delete project.kit;
+  return ownKitOf(project);
+}
+
+/** The song's own kit as it is remembered: { name, key, sounds }, each sound with its track's name; or null. */
+export function ownKitOf(project) {
+  if (!project.ownKit) return null;
+  const { name, key } = project.ownKit;
+  const sounds = project.kit?.base ?? project.tracks.map(soundOf);
+  return { name, key, sounds: structuredClone(project.tracks.map((t, i) => ({ track: t.name, ...sounds[i] }))) };
+}
+
+/** Dresses a freshly built song in the kit that was kept for it. Tracks that are no longer the same keep their sound. */
+export function wearOwnKit(project, kept) {
+  const base = project.tracks.map(soundOf);
+  wear(project, structuredClone(project.tracks.map((t, i) => (kept.sounds[i]?.track === t.name ? kept.sounds[i] : null))));
+  project.ownKit = { name: kept.name, key: kept.key, base };
+  return project;
+}
+
+/** Back to the sounds the song came with, before any KEEP KIT. Returns how many tracks changed. */
+export function dropOwnKit(project) {
+  const base = project.ownKit?.base;
+  if (!base) return 0;
+  const changed = wear(project, base);
+  delete project.ownKit;
   delete project.kit;
   return changed;
 }

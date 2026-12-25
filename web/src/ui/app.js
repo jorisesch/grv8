@@ -11,23 +11,24 @@ import {
 } from '../model/machines.js';
 import { LFO_RATES, LFO_WAVES, lfoSlots, rateLabel } from '../model/lfo.js';
 import {
-  KITS, PRESETS, activeKit, applyKit, restoreOriginalKit, deleteUserKit, deleteUserPreset, kitFromProject, saveUserKit, saveUserPreset, userKits, userPresets,
+  KITS, PRESETS, activeKit, applyKit, restoreOriginalKit, deleteUserKit, deleteUserPreset, dropOwnKit, keepKit, kitFromProject, saveUserKit, saveUserPreset, userKits, userPresets,
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
   MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, TRACK_LENGTHS, addTrack, captureScene, clonePart, cloneStep, copyTrack, emptyProject, fillParts, lengthAt, lengthStop, makePart, recallScene, removeTrack, restoreTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
-import { allSets, findSet, findSong, locate, placeOf } from '../model/sets.js';
+import { allSets, findSet, findSong, locate, placeOf, saveSongKit } from '../model/sets.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
 import { infinityLabel } from '../model/songs-infinity.js';
-import { FORMS, buildForm, chainBars } from '../model/forms.js';
+import { FORMS, addSlot, buildForm, chainBars, moveSlot } from '../model/forms.js';
 import { randomFill } from '../model/drum-moves.js';
 import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
 import { songKey } from '../model/key.js';
 import { ROOTS, SCALES, HISTORY, floorNote, genDefaults, genOf, generate, rootOf, settle, withKey } from '../model/gen.js';
 import { askText, pick, pickGrouped } from './dialog.js';
 import { editSet, newSet, pickFromSongs } from './sets.js';
+import { bindFormDrag } from './form.js';
 import { usesSamples } from '../engine/samples.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
@@ -92,6 +93,11 @@ export class App {
     this.seq.setPlayMode('dj', 0);
     this.bindKeys();
     store.addEventListener('change', (e) => this.onChange(e.detail.what));
+    // undo and redo of KEEP KIT also reach the song in the list
+    store.addEventListener('undone', ({ detail }) => {
+      const { name, ownKit } = this.project;
+      if (name === detail.name && ownKit?.key !== detail.ownKit?.key) saveSongKit(this.project);
+    });
     this.renderAll();
     setInterval(() => this.pollStats(), 1000);
   }
@@ -369,6 +375,7 @@ export class App {
       }).map(([mode, title]) => h('button.small.toggle', {
         title, dataset: { mode }, on: { click: () => this.seq.setPlayMode(mode) },
       }, mode.toUpperCase())));
+    bindFormDrag(this);
     this.djLine = h('div.dj-line');
     const side = h('aside.side',
       h('div.panel-title.edit-head.parts-head', 'PARTS', h('div.title-actions',
@@ -382,8 +389,8 @@ export class App {
       h('div.fill-row', this.fillPick,
         h('button.mini', { on: { click: () => this.setFillPart() }, title: 'Mark or unmark the current part as a fill; a song can have several' }, 'FILL PART ±')),
       h('div.panel-title', this.playModes, h('div.title-actions',
-        h('button.mini', { on: { click: () => this.pickForm() }, title: 'Rebuild the chain from a song form' }, 'FORM'),
-        h('button.mini', { on: { click: () => this.addToSong() }, title: 'Append the current part to the chain' }, '+ADD'))),
+        h('button.mini', { on: { click: () => this.pickForm() }, title: 'Rebuild the row from a ready-made song form' }, 'FORM'),
+        h('button.mini', { on: { click: () => this.addToSong() }, title: 'Add the current part at the end. Or drag any part into the row, to where it should play' }, '+ADD'))),
       this.djLine,
       this.songList);
 
@@ -480,6 +487,7 @@ export class App {
       this.seq.genHistory.clear();
       this.genBase = null;
       if (!this.project.parts.some((p) => p.id === this.seq.partId)) this.seq.partId = this.project.parts[0]?.id;
+      this.seq.refindSlot();
       this.store.engine?.setMaster(this.masterValues());
     }
     if (what === 'master' || what === 'tempo' || what === 'all') this.store.engine?.setMaster(this.masterValues());
@@ -771,6 +779,7 @@ export class App {
   }
 
   renderParts() {
+    if (this.formDrag) return; // the dragged key has to stay in the page; drawn when it is let go
     const { seq } = this;
     const fills = this.project.fills ?? [];
     const fillNow = seq.fillPart();
@@ -778,7 +787,7 @@ export class App {
     this.partGrid.replaceChildren(...this.project.parts.map((p) => h('button.part', {
       class: [p.id === seq.partId ? 'current' : '', p.id === seq.queued ? 'queued' : '', fills.includes(p.id) ? 'is-fill' : '', this.hold?.partId === p.id ? 'held' : ''].join(' ').trim() || null,
       style: { '--part': p.color },
-      title: 'Click to play next (switches at the end of the current part)',
+      title: 'Click to play next (switches at the end of the current part). Drag it into the row below to add it to the song',
       on: { click: () => this.cuePart(p.id) },
     }, h('span.part-name', p.name), h('span.part-len', `${p.length}`))));
     this.partGrid.classList.toggle('many', this.project.parts.length > 12);
@@ -802,6 +811,7 @@ export class App {
   }
 
   renderSong() {
+    if (this.formDrag) return;
     const { seq } = this;
     for (const button of this.playModes.children) {
       const active = button.dataset.mode === seq.playMode;
@@ -812,20 +822,20 @@ export class App {
     this.renderDj();
     const song = this.project.song;
     if (!song.length) {
-      this.songList.replaceChildren(h('div.empty', 'Add parts to build a song.'));
+      this.songList.replaceChildren(h('div.empty', this.phone ? 'This song has no arrangement.' : 'Drag parts here, in the order they should play.'));
       return;
     }
     this.songList.replaceChildren(...song.map((entry, idx) => {
       const p = this.project.parts.find((x) => x.id === entry.part);
-      const cur = seq.songMode && idx === seq.songIndex;
+      const cur = seq.songMode && !seq.slotGone && idx === seq.songIndex;
       const next = seq.playing && seq.queuedSong === idx;
       return h('div.chip', { class: [cur ? 'current' : '', next ? 'queued' : ''].join(' ').trim() || null, style: { '--part': p?.color ?? '#555' } },
-        h('button.chip-name', { on: { click: () => this.jumpSong(idx) }, title: 'Jump here' }, p?.name ?? '??'),
+        h('button.chip-name', { on: { click: () => this.jumpSong(idx) }, title: `Slot ${idx + 1} of ${song.length}. Click: play from here. Drag: move it, or off the row to take it out` }, p?.name ?? '??'),
         h('button.chip-rep', { on: { click: () => this.cycleRepeat(idx) }, title: 'Repeats' },
           cur && seq.playing ? `${seq.songRepeat + 1}/${entry.repeat}` : `×${entry.repeat}`),
         h('button.chip-x', { on: { click: () => this.removeSong(idx) }, title: 'Remove' }, '×'));
     }));
-    this.follow(this.songList, this.project, seq.songMode ? seq.songIndex : -1);
+    this.follow(this.songList, this.project, seq.songMode && !seq.slotGone ? seq.songIndex : -1);
   }
 
   // ------------------------------------------------------------------ DJ mode
@@ -1225,16 +1235,27 @@ export class App {
   async pickKit() {
     const mine = userKits();
     const on = activeKit(this.project);
+    const own = this.project.ownKit?.name;
     const mark = (name) => (name === on ? '● ' : '');
     const choice = await pick('KITS', [
-      { label: `${on ? '' : '● '}ORIGINAL`, detail: 'the song\'s own sounds', value: { original: true } },
+      ...(on ? [{ label: `KEEP ${on}`, detail: 'make it this song\'s own kit', value: { keep: true } }] : []),
+      { label: `${on ? '' : '● '}ORIGINAL`, detail: own ? `${own}, kept as the song's own` : 'the song\'s own sounds', value: { original: true } },
+      ...(own ? [{ label: 'AS IT CAME', detail: 'the sounds from before KEEP', value: { drop: true } }] : []),
       ...KITS.map((kit) => ({ label: `${mark(kit.name)}${kit.name}`, detail: kit.detail, value: { kit } })),
       ...mine.map((kit) => ({ label: `${mark(kit.name)}★ ${kit.name}`, detail: 'saved here', value: { kit } })),
       { label: 'SAVE AS KIT…', detail: 'kept in this browser', value: { save: true } },
       ...(mine.length ? [{ label: 'DELETE A SAVED KIT…', detail: '', value: { del: true } }] : []),
     ]);
     if (!choice) return;
-    if (choice.original) {
+    if (choice.keep) {
+      let where;
+      this.store.edit('all', (p) => { keepKit(p); where = saveSongKit(p); });
+      if (where === 'full') this.say('KEPT FOR NOW, BUT NO ROOM ON THIS DEVICE TO REMEMBER IT', true, 4000);
+      else this.say(`${on} IS NOW ${this.project.name}'S OWN KIT (UNDO TO GO BACK)`, false, 3500);
+    } else if (choice.drop) {
+      this.store.edit('all', (p) => { dropOwnKit(p); saveSongKit(p); });
+      this.say(`${this.project.name} SOUNDS AS IT CAME (UNDO TO GO BACK)`, false, 3500);
+    } else if (choice.original) {
       if (!on) { this.say('ALREADY THE SONG\'S OWN SOUNDS'); return; }
       let n = 0;
       this.store.edit('all', (p) => { n = restoreOriginalKit(p); });
@@ -1630,7 +1651,7 @@ export class App {
     const idx = this.project.parts.indexOf(part);
     this.store.edit('parts', (p) => {
       p.parts.splice(idx, 1);
-      p.song = p.song.filter((s) => s.part !== part.id);
+      this.seq.editForm(() => { p.song = p.song.filter((s) => s.part !== part.id); });
       p.fills = (p.fills ?? []).filter((id) => id !== part.id);
       p.fillPart = p.fills[0] ?? null;
     });
@@ -1749,7 +1770,14 @@ export class App {
 
   addToSong() {
     const id = this.seq.partId;
-    this.store.edit('song', (p) => p.song.push({ part: id, repeat: 1 }));
+    this.addSlotAt(id);
+  }
+
+  /** The form: put a part in, move a slot, take one out. All of it also while the song plays. */
+  addSlotAt(partId, at = this.project.song.length) { this.store.edit('song', (p) => this.seq.editForm(() => addSlot(p, partId, at))); }
+  moveSlotTo(from, to) {
+    if (to === from || to === from + 1) return;
+    this.store.edit('song', (p) => this.seq.editForm(() => moveSlot(p, from, to)));
   }
 
   jumpSong(idx) {
@@ -1767,7 +1795,7 @@ export class App {
     });
   }
 
-  removeSong(idx) { this.store.edit('song', (p) => p.song.splice(idx, 1)); }
+  removeSong(idx) { this.store.edit('song', (p) => this.seq.editForm(() => p.song.splice(idx, 1))); }
 
   /** Rebuilds the chain from a song form, using the parts by their names. */
   async pickForm() {
@@ -1776,6 +1804,7 @@ export class App {
     })));
     if (!id) return;
     const chain = buildForm(this.project, id);
+    this.seq.slotGone = false;
     this.store.edit('song', (p) => { p.song = chain; });
     if (this.seq.songMode) { this.seq.songIndex = 0; this.seq.songRepeat = 0; }
     else if (!this.seq.playing) this.seq.setPlayMode('song', 0);

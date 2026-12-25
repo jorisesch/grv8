@@ -58,6 +58,9 @@ export function addTrack(project, machine) {
   return project.tracks.length - 1;
 }
 
+/** The sounds a project remembers for each track, for when a kit comes off (see presets.js). */
+const keptSounds = (project) => [project.kit?.base, project.ownKit?.base].filter(Boolean);
+
 /** Append a silent, independent copy without renumbering any existing tracks. */
 export function copyTrack(project, index) {
   const dest = project.tracks.length;
@@ -84,8 +87,7 @@ export function copyTrack(project, index) {
     scene?.mutes.push(true);
     scene?.solos?.push(false);
   }
-  const baseSounds = project.kit?.base;
-  if (baseSounds?.[index]) baseSounds[dest] = structuredClone(baseSounds[index]);
+  for (const sounds of keptSounds(project)) if (sounds[index]) sounds[dest] = structuredClone(sounds[index]);
   return dest;
 }
 
@@ -93,7 +95,7 @@ export function copyTrack(project, index) {
 export function removeTrack(project, index) {
   if (project.tracks.length <= MIN_TRACKS || !project.tracks[index]) return false;
   project.tracks.splice(index, 1);
-  project.kit?.base?.splice(index, 1);
+  for (const sounds of keptSounds(project)) sounds.splice(index, 1);
   for (const part of project.parts) {
     part.tracks.splice(index, 1);
     part.lens?.splice(index, 1);
