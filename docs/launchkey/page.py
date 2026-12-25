@@ -20,7 +20,7 @@ def call(n, x, y, *pts):
     if pts: line([(x, y), *pts])
     dot(n, x, y)
 TOP, LOW = 26, 446
-# what GRV-8 shows on the pads
+# what GRV8 shows on the pads
 for i, t in enumerate(['INTRO', 'BUILD', 'DROP', 'BREAK', 'FILL', 'OUTRO']):
     o.append(f'<text x="{1147 + i * 65.8:.0f}" y="261" text-anchor="middle" class="pad">{t}</text>')
 for i, t in enumerate(['KICK', 'CLAP', 'HAT', 'BASS', 'ACID', 'STAB', 'PAD']):
@@ -85,7 +85,7 @@ cols = ''.join(
     f'<div class="it"><span class="n">{n}</span><div><b class="t">{t}</b><span>{d}</span></div></div>' for n, t, d in its
   ) + '</section>' for h, its in items)
 html = f'''<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>GRV-8 with the Launchkey 49 MK4</title>
+<html><head><meta charset="utf-8"><title>GRV8 with the Launchkey 49 MK4</title>
 <style>
 @page {{ size: 297mm 210mm; margin: 0; }}
 * {{ box-sizing: border-box; }}
@@ -94,6 +94,7 @@ body {{ width: 297mm; height: 210mm; padding: 7.5mm 11mm 7mm; font: 500 7.3pt/1.
   display: flex; flex-direction: column; gap: 2.4mm; letter-spacing: 0.01em; overflow: hidden; }}
 header {{ display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 2.2pt solid #111114; padding-bottom: 2mm; }}
 h1 {{ font: 800 22pt/1 "Inter Display", Inter, sans-serif; letter-spacing: -0.02em; margin: 0; }}
+h1 .dot {{ display: inline-block; width: 0.2em; height: 0.2em; border-radius: 50%; background: #ff4f2e; margin-left: 0.1em; vertical-align: 0.24em; }}
 h1 .x {{ font-weight: 300; margin: 0 0.18em; }}
 h1 .lk {{ font-weight: 600; }}
 .sub {{ font: 500 8pt/1.3 Inter, sans-serif; text-align: right; color: #45454b; }}
@@ -125,7 +126,7 @@ code {{ font: 600 7pt "JetBrains Mono", monospace; background: #ececf0; padding:
 .note {{ font-size: 6.4pt; color: #6a6a72; text-align: right; margin-top: -1.6mm; }}
 </style></head><body>
 <header>
-  <h1>GRV-8<span class="x">×</span><span class="lk">Launchkey 49 MK4</span></h1>
+  <h1>GRV8<span class="dot"></span><span class="x">×</span><span class="lk">Launchkey 49 MK4</span></h1>
   <div class="sub">One-page controller manual<br><b>PLUG IN · PRESS POWER · PLAY</b></div>
 </header>
 <div class="kbwrap">{svg}</div>
@@ -150,7 +151,7 @@ code {{ font: 600 7pt "JetBrains Mono", monospace; background: #ececf0; padding:
   <div class="box"><h4>START</h4><ol class="steps">
     <li><b>Chrome</b> (Mac or PC): <code>npm run dev</code>, press power, allow MIDI devices when Chrome asks.</li>
     <li><b>iPad / Mac app</b>: <code>./ipad/install.sh --open</code>, pick your iPad or My&nbsp;Mac (Designed for iPad), press Run.</li>
-    <li>Plug in the Launchkey by USB. GRV-8 says <b>LAUNCHKEY MK4 CONNECTED</b> and lights it up. Safari has no MIDI: use Chrome or the app.</li>
+    <li>Plug in the Launchkey by USB. GRV8 says <b>LAUNCHKEY MK4 CONNECTED</b> and lights it up. Safari has no MIDI: use Chrome or the app.</li>
   </ol></div>
 </div>
 </body></html>'''

@@ -1,6 +1,6 @@
 {
-  "name": "GRV-8",
-  "short_name": "GRV-8",
+  "name": "GRV8",
+  "short_name": "GRV8",
   "description": "SuperCollider groovebox",
   "start_url": "./",
   "scope": "./",

@@ -1,4 +1,4 @@
-// Renders GRV-8's built-in sample set into web/public/samples/*.wav (48 kHz mono).
+// Renders GRV8's built-in sample set into web/public/samples/*.wav (48 kHz mono).
 // Every sample is synthesized here: shouts are formant synthesis, hits are modal
 // metal, noise and filters. Nothing is taken from a record, film or broadcast.
 // Usage: synthdefs/build-samples.sh  (calls sclang samples.scd <outdir>, then trims).

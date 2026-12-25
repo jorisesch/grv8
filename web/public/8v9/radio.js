@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joris Esch
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Four-bar, 120 BPM renders of GRV-8's synthesized kits. The audio clock owns
+// Four-bar, 120 BPM renders of GRV8's synthesized kits. The audio clock owns
 // the whole rotation, so throttling the page's animation never delays a beat.
 const $ = (selector) => document.querySelector(selector);
 const play = $('#play');
@@ -233,12 +233,12 @@ document.addEventListener('visibilitychange', () => {
 if ('audioSession' in navigator) navigator.audioSession.type = 'playback';
 if ('mediaSession' in navigator && 'MediaMetadata' in window) {
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: '8v9', artist: 'GRV-8 Drum Radio', artwork: [{ src: '../icon-512.png', sizes: '512x512', type: 'image/png' }],
+    title: '8v9', artist: 'GRV8 Drum Radio', artwork: [{ src: '../icon-512.png', sizes: '512x512', type: 'image/png' }],
   });
   navigator.mediaSession.setActionHandler?.('play', () => listen());
   navigator.mediaSession.setActionHandler?.('pause', pause);
 }
-// Full songs use GRV-8's sequencer. Never start the drum loop over a song.
+// Full songs use GRV8's sequencer. Never start the drum loop over a song.
 if (new URLSearchParams(location.search).get('song')?.trim()) {
   location.replace('../' + location.search + location.hash);
 } else {

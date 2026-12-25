@@ -3,7 +3,7 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "version": "0.1.0",
-  "description": "iPad app shell for GRV-8: the built web app inside a web view, for offline use",
+  "description": "iPad app shell for GRV8: the built web app inside a web view, for offline use",
   "scripts": {
     "sync": "cap sync ios",
     "open": "cap open ios"

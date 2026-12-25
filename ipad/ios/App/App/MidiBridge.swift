@@ -2,7 +2,7 @@ import UIKit
 import Capacitor
 import CoreMIDI
 
-/// The web view on iPad and Mac has no Web MIDI, so this plugin hands GRV-8 the MIDI ports
+/// The web view on iPad and Mac has no Web MIDI, so this plugin hands GRV8 the MIDI ports
 /// through CoreMIDI. The web side (web/src/midi/native.js) wraps it to look like Web MIDI.
 ///
 ///   list() -> { inputs: [{ id, name }], outputs: [{ id, name }] }
@@ -27,19 +27,19 @@ public class MidiBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     private let lock = NSLock()
 
     override public func load() {
-        MIDIClientCreateWithBlock("GRV-8" as CFString, &client) { [weak self] note in
+        MIDIClientCreateWithBlock("GRV8" as CFString, &client) { [weak self] note in
             guard note.pointee.messageID == .msgSetupChanged else { return }
             DispatchQueue.main.async {
                 self?.connectSources()
                 self?.notifyListeners("devices", data: [:])
             }
         }
-        MIDIInputPortCreateWithBlock(client, "GRV-8 in" as CFString, &inPort) { [weak self] list, refCon in
+        MIDIInputPortCreateWithBlock(client, "GRV8 in" as CFString, &inPort) { [weak self] list, refCon in
             guard let self = self, let refCon = refCon else { return }
             let id = Unmanaged<NSString>.fromOpaque(refCon).takeUnretainedValue() as String
             self.receive(list, from: id)
         }
-        MIDIOutputPortCreate(client, "GRV-8 out" as CFString, &outPort)
+        MIDIOutputPortCreate(client, "GRV8 out" as CFString, &outPort)
         connectSources()
     }
 
@@ -153,7 +153,7 @@ final class MidiSplitter {
     func feed(_ bytes: [UInt8]) -> [[UInt8]] {
         var out: [[UInt8]] = []
         for b in bytes {
-            // real-time bytes may arrive anywhere; GRV-8 only listens to start, continue and stop,
+            // real-time bytes may arrive anywhere; GRV8 only listens to start, continue and stop,
             // so clock (F8, 24 a beat) and active sensing (FE) are dropped here instead of
             // flooding the bridge (and Xcode's console) with a message each
             if b >= 0xF8 {
@@ -217,7 +217,7 @@ final class ClockWatch {
         if ms > average * 3 + 5 || ms * 4 < average {
             if now - lastLog > 1_000_000_000 { // at most one line a second
                 lastLog = now
-                NSLog("GRV-8 MIDI clock from %@: tick after %.1f ms, expected about %.1f ms", name, ms, average)
+                NSLog("GRV8 MIDI clock from %@: tick after %.1f ms, expected about %.1f ms", name, ms, average)
             }
             return
         }

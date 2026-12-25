@@ -108,7 +108,14 @@ export class Screen {
 
   drawSplash() {
     const t = performance.now() / 1000;
-    this.text('GRV-8', W / 2, 98 + this.spare / 2, { size: 34, weight: 800, align: 'center' });
+    const c = this.ctx;
+    const y = 98 + this.spare / 2;
+    this.text('GRV8', W / 2, y, { size: 34, weight: 800, align: 'center' });
+    // the red dot of the logo
+    c.fillStyle = ACCENT;
+    c.beginPath();
+    c.arc(W / 2 + c.measureText('GRV8').width / 2 + 9, y - 12, 4, 0, Math.PI * 2);
+    c.fill();
     this.text('SUPERCOLLIDER GROOVEBOX', W / 2, 122 + this.spare / 2, { size: 10, color: DIM, align: 'center' });
     const blink = Math.floor(t * 2) % 2 === 0;
     this.text(this.app.bootMessage ?? 'PRESS ANY KEY TO POWER ON', W / 2, 168 + this.spare / 2, { size: 11, color: blink ? ACCENT : DIM, align: 'center', weight: 700 });

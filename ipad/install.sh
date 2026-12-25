@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds GRV-8 and puts it on the iPad or iPhone that is connected. Run it again whenever the app says it
+# Builds GRV8 and puts it on the iPad or iPhone that is connected. Run it again whenever the app says it
 # is no longer available (a free Apple ID signs apps for 7 days) or after
 # changing the web app. Needs a Mac with Xcode 15 or newer and Node 22 or newer.
 #
@@ -90,5 +90,5 @@ if ! xcrun devicectl device install app --device "$device" "$app"; then
   exit 1
 fi
 echo
-echo "RESULT: INSTALLED on $device_name. GRV-8 is good for another 7 days."
+echo "RESULT: INSTALLED on $device_name. GRV8 is good for another 7 days."
 echo "First time only: on the device open Settings > General > VPN & Device Management and trust your Apple ID."

@@ -1,4 +1,4 @@
-# GRV-8 on the iPad as an app
+# GRV8 on the iPad as an app
 
 This folder wraps the built web app (`web/dist/`) in a native iPad app, so it starts from its own
 icon, runs full screen, needs no internet, and plays through the silent switch. It uses
@@ -31,7 +31,7 @@ The script ends with a RESULT line that says what happened: INSTALLED on which i
 ## On an iPhone
 
 The same app installs on an iPhone: connect the iPhone instead of the iPad and follow the same
-steps (choose the iPhone in Xcode's top bar the first time). GRV-8 shows its phone layout there,
+steps (choose the iPhone in Xcode's top bar the first time). GRV8 shows its phone layout there,
 which is for playing only (no editing). `./ipad/install.sh` installs on whichever of the two is connected; with
 both connected, pick one with `IPAD=<identifier> ./ipad/install.sh`.
 

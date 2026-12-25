@@ -1,4 +1,4 @@
-// Hooks MIDI controllers up to GRV-8: asks for MIDI, finds a known controller among the ports,
+// Hooks MIDI controllers up to GRV8: asks for MIDI, finds a known controller among the ports,
 // starts its driver and keeps its lights in step. Plugging in or out is picked up as it happens.
 
 import { requestMidi } from './access.js';

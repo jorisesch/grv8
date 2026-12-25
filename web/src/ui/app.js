@@ -393,8 +393,8 @@ export class App {
     // name index.html: Capacitor serves the app's own index.html for any path without a file extension, such as manual/.
     this.side = h('aside.side',
       h('div.engine', { title: 'Sound engine: SuperCollider (scsynth) running in this page' }, this.engineLed, this.engineText, this.cpuText),
-      h('div.brand', h('span.logo', 'GRV-8'),
-        h('a.help', { title: 'The GRV-8 manual', 'aria-label': 'Manual', ...(window.Capacitor ? { href: 'manual/index.html' } : { href: 'manual/', target: '_blank', rel: 'noopener' }) }, '?')));
+      h('div.brand', h('span.logo', 'GRV8'),
+        h('a.help', { title: 'The GRV8 manual', 'aria-label': 'Manual', ...(window.Capacitor ? { href: 'manual/index.html' } : { href: 'manual/', target: '_blank', rel: 'noopener' }) }, '?')));
 
     // the tracks: rows with their beats in PART, a narrow list in TRACK
     this.trackList = h('div.track-list');
@@ -472,7 +472,7 @@ export class App {
     this.modes = new Modes(this);
 
     this.overlay = h('div.power', { on: { click: () => this.powerOn() } },
-      h('div.power-inner', h('div.logo-big', 'GRV-8'),
+      h('div.power-inner', h('div.logo-big', 'GRV8'),
         this.store.preview ? h('div.power-song', '▶  ' + this.project.name) : null,
         h('div.power-sub', this.store.preview ? 'CLICK OR PRESS ANY KEY TO PLAY' : 'CLICK OR PRESS ANY KEY TO START THE ENGINE')));
 

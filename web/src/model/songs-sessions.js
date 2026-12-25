@@ -1,4 +1,4 @@
-// Saved GRV-8 sessions. Each lane references sparse 16-step bars. Expand
+// Saved GRV8 sessions. Each lane references sparse 16-step bars. Expand
 // each occurrence independently so edits never leak across sections.
 import blindfold from './blindfold.json' with { type: 'json' };
 import afterglow from './umbra/afterglow.json' with { type: 'json' };

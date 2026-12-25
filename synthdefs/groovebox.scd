@@ -1,4 +1,4 @@
-// GRV-8 groovebox: SynthDef sources.
+// GRV8 groovebox: SynthDef sources.
 //
 // Compile with ./synthdefs/build.sh (which runs it through compile.scd). It writes one .scsyndef per SynthDef into
 // web/public/synthdefs/, which both engines load: SuperSonic (scsynth in WASM)
@@ -167,7 +167,7 @@ defs.add(SynthDef(\gb_sweep, { |out=16, rev=20, dly=22, key=24, amp=0.35, pan=0,
 // ---------------------------------------------------------------- 808 circuits
 //
 // A drum set modelled on how the TR-808's circuits make their sounds, used by the 808
-// kit. The drums above are GRV-8's own sketches, used by the other kits and the songs.
+// kit. The drums above are GRV8's own sketches, used by the other kits and the songs.
 //   - kick, snare, toms: a short trigger pulse rings a resonant filter (the 808's
 //     bridged-T networks), so the body is a ringing filter, not an oscillator.
 //     Ringz answers a one-sample impulse with a ring of height 1, so the ~1 ms pulse
