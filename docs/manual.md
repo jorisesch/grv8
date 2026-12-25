@@ -43,7 +43,9 @@ The built-in songs live in `web/src/model/songs*.js` as plain notation, and are 
 
 ### Dice
 
-DICE in SONG gives every track of the part you hear new steps, in key, in time and over the same chords; sounds and lengths stay. The change is there at once, and the part plays one round more, so you hear all of it before the song goes on. UNDO goes back roll by roll. While the song is stopped, it changes the part that PLAY starts with. A track that is empty in this part but plays elsewhere stays empty; in a part without any steps every track joins in. Risers, cymbals and samples stay where they are. Hold a row in PART and choose KEEP for a track DICE has to leave as it is (it says KEPT): the next rolls work around it.
+Every part in SONG has a die: it gives every track of that part new steps, in key, in time and over the same chords; sounds and lengths stay. On the part you hear the change is there at once and the part plays one round more, so you hear all of it before the song goes on; tap another part's row to hear it next. UNDO goes back roll by roll. A track that is empty in this part but plays elsewhere stays empty; in a part without any steps every track joins in. Risers, cymbals and samples stay where they are. Hold a row in PART and choose KEEP for a track the dice have to leave as it is (it says KEPT): the next rolls work around it.
+
+NEW SONG, the key with the die at the top of SONG, writes a whole song at random (style, tempo, key, sounds, parts, fills, name; see [`web/src/model/song-dice.js`](../web/src/model/song-dice.js)). While a song plays it is the next one and mixes in when the part you hear ends, then goes round until another is rolled or picked. Press again before it comes in for another. It is an ordinary song: SAVE keeps it, and one that was never changed or saved is gone when the next comes in. SET > + ADD SONG > + NEW SONG > DICE puts one at the end of the set.
 
 ## On an iPad
 

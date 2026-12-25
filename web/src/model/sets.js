@@ -206,9 +206,11 @@ export function moreToSave(project) {
 /**
  * A song started from nothing and never saved is kept when another one takes its place. One started in
  * a set is among your songs from the start (`draft` is 'set'), and what was written since goes into it.
+ * A diced song nobody wrote in (`draft` is 'dice') is not kept: SAVE does that.
  * Returns the song, or null when there is nothing to keep.
  */
 export function keepDraft(project) {
+  if (project.draft === 'dice') return null;
   if (!project.draft || (project.draft !== 'set' && songOf(project)) || !project.parts.some((p) => p.tracks.some((row) => row.some(Boolean)))) return null;
   return keepSong(project, keepName(project));
 }

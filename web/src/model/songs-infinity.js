@@ -317,23 +317,26 @@ export function buildUmbra(seed) {
 /**
  * One episode of INFINITY. `prev` is the episode before (its project's `infinity` field), so the
  * set keeps a thread through it; without it the set starts. `seed` makes it repeatable.
+ * `want` fixes some of the choices for a song of its own (see song-dice.js): name, flavor, bpm, swing,
+ * drums { clap, chat, ohat, perc }, kick [bar, fourth bar], bass, form and moves.
  */
-export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev = null, channel = prev?.channel ?? INFINITY_NAME) {
+export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev = null, channel = prev?.channel ?? INFINITY_NAME, want = {}) {
   const rng = seeded(seed);
   const episode = prev ? prev.episode + 1 : 0;
   const seconds = prev ? prev.seconds + prev.length : 0;
   const umbra = channel === UMBRA_NAME;
   const flavors = umbra ? ['melodic', 'techno', 'ebm'] : Object.keys(FLAVORS);
-  const flavor = umbra && !prev ? 'melodic' : prev && rng() < 0.5 ? prev.flavor : pick(rng, flavors);
-  const { root, bpm } = nextKey(rng, prev, seconds);
+  const flavor = want.flavor ?? (umbra && !prev ? 'melodic' : prev && rng() < 0.5 ? prev.flavor : pick(rng, flavors));
+  const { root, bpm: wave } = nextKey(rng, prev, seconds);
+  const bpm = want.bpm ?? wave;
   const mode = pick(rng, FLAVORS[flavor].modes);
   const scaleIdx = SCALES.findIndex(([name]) => name === MODES[mode]);
   const scale = SCALES[scaleIdx][1];
   const prog = pick(rng, PROGRESSIONS);
   const bassBase = 36 + (root > 5 ? root - 12 : root); // between f#1 and f2
   const leadBase = 60 + root;
-  const drums = pick(rng, DRUMS[flavor]);
-  const bassPat = pick(rng, BASS[flavor]);
+  const drums = want.drums ?? pick(rng, DRUMS[flavor]);
+  const bassPat = want.bass ?? pick(rng, BASS[flavor]);
   const bassFill = flavor !== 'ebm' && rng() < 0.5 ? pick(rng, BASS_FILLS) : bassPat;
   const percHits = pick(rng, [3, 5, 5, 7]);
   const perc = drums.perc ?? euclid(16, percHits, 1 + Math.floor(rng() * 3)).map((on, i) => (on ? (i % 4 === 2 ? 'x' : 'o') : '.')).join('');
@@ -349,18 +352,19 @@ export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev =
   const lead2 = leadLine(rng, leadStyle, scale, leadBase - (leadStyle === 'acid' || leadStyle === 'riff' ? 12 : 0), prog);
   const palette = umbra && (!prev ? 'umbra-ii-grain'
     : pick(rng, ['umbra-ii-grain', 'umbra-ii-sync', 'umbra-ii'].filter((id) => id !== prev.palette)));
-  const drums808 = !umbra && flavor !== 'techno' && rng() < 0.25;
+  const drums808 = !umbra && !want.flavor && flavor !== 'techno' && rng() < 0.25;
   const kit = umbra ? umbraTracks(palette) : [...(drums808 ? KIT_808 : style.kit.slice(0, 5)), ...style.kit.slice(5, 6), LEADS[voice], style.kit[6]];
   kit[0] = vary(rng, kit[0]);
   kit[6] = vary(rng, kit[6]);
   const pad = padLine(scale, leadBase - 24, prog);
-  const kick = kickLine(pick(rng, KICKS));
+  const kick = kickLine(want.kick ?? pick(rng, KICKS));
   const groove = [line('kick', kick), line('clap', `${drums.clap}   ${drums.clap}   ${drums.clap}   ${drums.clap.slice(0, -1)}o`), line('chat', drums.chat), line('ohat', drums.ohat), line('perc', perc)];
 
   const project = buildSong({
-    name: channel,
+    name: want.name ?? channel,
     bpm,
-    swing: FLAVORS[flavor].swing,
+    swing: want.swing ?? FLAVORS[flavor].swing,
+    moves: want.moves,
     tracks: kit,
     master: { duck: 0.6, duckRelease: 0.2, revSize: 0.75, dlyFb: 0.5 },
     parts: {
@@ -385,7 +389,7 @@ export function buildInfinity(seed = Math.floor(Math.random() * 2 ** 31), prev =
     song: [['INTRO', 1]],
   });
   // every form but SHORT CUT: an episode should have time to settle before the next mix
-  project.song = buildForm(project, pick(rng, FORMS.filter((f) => f.id !== 'short')).id);
+  project.song = buildForm(project, want.form ?? pick(rng, FORMS.filter((f) => f.id !== 'short')).id);
 
   // G on the hats, percussion, bass and lead: they drift a little each time they come round (the
   // way Infinite DJ's Mutation did), and keep being pulled back towards what they started as.
