@@ -190,9 +190,7 @@ export class App {
     storage.set(MODE_KEY, mode);
     this.modes.release();
     this.clearSelection();
-    const held = steps(was) && !steps(mode);
     this.syncPlayMode();
-    if (held && this.cue) this.seq.mixNext(); // the song that waited while the part was edited
     // a part added while the song plays is the one to write now, not the one playing
     const { fresh } = this;
     this.fresh = null;
@@ -893,7 +891,7 @@ export class App {
     this.modes.renderSave();
   }
 
-  /** A song of the set, picked on the screen or on a key: it comes next, and once more mixes it in at the end of the part. */
+  /** A song of the set, picked on the screen or on a key: it is the next one, and comes when the song that plays is over. */
   playSlot(k) {
     const at = this.setAt();
     const i = at?.set.slots.findIndex((s) => s.k === k) ?? -1;
@@ -901,19 +899,10 @@ export class App {
     const { song } = at.set.slots[i];
     if (!this.seq.playing) { this.loadSong(song.id, placeOf(at.set, i)); return; }
     if (this.seq.mix) { this.say('A SONG IS MIXING IN: WAIT UNTIL IT IS THERE', true); return; }
-    if (this.seq.mixSoon && this.nextUp()?.place?.k === k) { this.seq.mixNext(false); this.say(`${song.name} WAITS FOR THE END OF THIS SONG`); return; }
     if (!at.gone && i === at.i) {
-      this.cue = null;
-      this.seq.mixNext(false);
+      this.cue = null; // back to the order of the set
       this.say(`${song.name} IS PLAYING`);
-    } else if (this.nextUp()?.place?.k === k) {
-      this.cue = k; // asked for by hand, so SONG lets it in too
-      this.seq.mixNext();
-      this.say(`${song.name} MIXES IN WHEN THIS PART ENDS`, false, 2600);
-    } else {
-      this.cue = k;
-      this.seq.mixNext(false);
-    }
+    } else this.cue = k;
     this.modes.render();
   }
 

@@ -91,7 +91,6 @@ export class Sequencer extends EventTarget {
     // Without a pick only the 'dj' play mode goes on to the next song. A picked one also comes in while
     // a song goes round, but never into a part that is held to be edited (waits).
     this.dj = null;
-    this.mixSoon = false;  // NEXT SONG was asked for: the mix starts when this part ends
     this.mix = null;       // while a song mixes into the next: { plan, b, step, tied }
     this.midiOut = null;   // tracks that play on an external synth (see midi/out.js)
     this.ticker = makeTicker(20, () => { this.tick(); this.midiOut?.flush(this.engine); });
@@ -135,7 +134,6 @@ export class Sequencer extends EventTarget {
     this.queuedSong = null;
     this.fillUntil = 0;
     this.mix = null;
-    this.mixSoon = false;
     this.engine?.panic();
     this.midiOut?.stop();
     this.emit('transport', { playing: false });
@@ -151,7 +149,6 @@ export class Sequencer extends EventTarget {
     if (!this.playing) { this.partId = partId; this.emit('part', { partId }); return; }
     this.queued = partId;
     this.queuedSong = songIdx;
-    this.mixSoon = false;
     this.emit('queue', { partId: this.queued });
   }
 
@@ -167,17 +164,11 @@ export class Sequencer extends EventTarget {
   /** Is a next song asked for by hand? */
   get picked() { return !!this.dj?.picked?.(); }
 
-  /** The next song mixes in when this part ends: it was asked for, or it was picked in a song without an order. */
-  get comesNow() { return !this.waits && (this.mixSoon || (this.picked && !this.songMode)); }
+  /** A picked song comes at the end of the form. A song without an order has none, so there it comes when this part ends. */
+  get comesNow() { return !this.waits && this.picked && !this.songMode; }
 
   /** How many more parts play before a picked song mixes in at the end of the form. */
   get partsLeft() { return this.songMode ? Math.max(0, this.project.song.length - 1 - this.songIndex) : 0; }
-
-  /** Mix into the next song when this part ends, rather than at the end of the form. */
-  mixNext(on = true) {
-    this.mixSoon = on && this.playing && !!this.dj && !this.mix;
-    this.emit('queue', { partId: this.queued });
-  }
 
   /**
    * Changes the form (project.song) through `fn` and keeps the place in it: the slot that plays and
@@ -276,7 +267,6 @@ export class Sequencer extends EventTarget {
   advance() {
     this.stepIndex = 0;
     const asked = this.comesNow && !this.queued && !this.mix;
-    if (!this.waits) this.mixSoon = false;
     if (asked) this.startMix(this.partId);
     const gone = this.slotGone;
     const prevIdx = gone ? this.songIndex - 1 : this.songIndex;
