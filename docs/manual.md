@@ -9,10 +9,10 @@ The illustrated manual for players is at [www.esch.nyc/grv8/manual](https://www.
 
 A set can be made, renamed, copied, deleted, reordered (drag the grip) and given any song, twice if you like, also while it plays. **KEEP THE OPEN SONG** puts a copy of the project in the list; keeping it under the same name again replaces that copy. A changed built-in set stores only its own order, so RESET brings the original back. On a phone, sets are for playing only.
 
-Both load a song (undo brings yours back). PLAY runs the whole arrangement; press PART to loop one part instead. UMBRA and INFINITY are sets of one song that plays forever, so picking one also switches DJ on. The built-in songs live in
+Both load a song (Ctrl+Z brings yours back). PLAY runs the whole arrangement; press PART to loop one part instead. UMBRA and INFINITY are sets of one song that plays forever, so picking one also switches DJ on. The built-in songs live in
 [`web/src/model/songs.js`](../web/src/model/songs.js), [`songs-more.js`](../web/src/model/songs-more.js), [`songs-edm.js`](../web/src/model/songs-edm.js) and [`songs-prog.js`](../web/src/model/songs-prog.js) as plain notation, and are a good place to copy ideas from:
 
-**NEW** in the top bar starts a clean song: one empty 16-step part, no chain, fills or scenes. **EMPTY** uses the eight starter sounds at 120 BPM; **KEEP THESE SOUNDS** keeps the open song's tracks, tempo and master and clears every note. Undo brings the old song back. (`emptyProject` in [`web/src/model/project.js`](../web/src/model/project.js).)
+**NEW SONG** in the top bar starts a clean song: one empty 16-step part, no chain, fills or scenes. **EMPTY** uses the eight starter sounds at 120 BPM; **KEEP THESE SOUNDS** keeps the open song's tracks, tempo and master and clears every note. Ctrl+Z brings the old song back. (`emptyProject` in [`web/src/model/project.js`](../web/src/model/project.js).)
 
 **FORM** in the song panel rearranges the song's parts into another shape: classic, short,
 big build, double drop, breakdown, journey or DJ tool. It picks parts by name (INTRO, VERSE,
@@ -36,7 +36,7 @@ Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move t
 
 ## Playing
 
-* **Space** play / stop · **1–0** select track · **Shift+number** mute · **Q W E R T Y** pages · **Tab** grid ⇄ code · **F** (hold) fill · **G** (hold) stutter · **Ctrl+Z** undo
+* **Space** play / stop · **1–0** select track · **Shift+number** mute · **Q W E R T Y** pages · **Tab** grid ⇄ code · **F** (hold) fill · **G** (hold) stutter · **Ctrl+Z** undo · **Ctrl+Shift+Z** redo (keyboard only: there are no buttons for them)
 * **Step keys**: click to toggle a trig. Hold (or right-click / shift-click) to select steps, then turn encoders to **lock** a parameter on just those steps. Double-click an encoder to remove its lock.
 * **TRIG** page: note, velocity, length, probability and retrig (2 to 8 hits inside the step) of the selected steps; part length, swing and tempo.
 * **NOTE** page (key N): the notes of the selected track across the whole screen, sixteen steps at a time. Each row is a note of the scale (SCALE and ROOT on the GEN page; ALL 12 for every semitone), so a drag stays in key; Shift moves octaves. In a chord only the note you drag moves; the NOTE knob moves the whole chord. Tap an empty spot to add a note; above or below a note that makes a chord. Tap a note to remove it. Hold a note to select its step for the knobs. For higher or lower notes, drag an empty spot or the note names, scroll, or press ↑ ↓; an arrow at the edge marks a note out of view. A drum track shows how hard each step hits.
@@ -56,7 +56,7 @@ Songs are saved in the browser on each device; use **SAVE** / **LOAD** to move t
 * After an hour of playback without user input, GRV-8 asks “Are you still there?” Playback continues while the question is open. Yes resets the hour and No stops playback.
 * **Fills**: FILL PART ± marks the current part as a fill; a song can have several, and the button next to it picks which one FILL plays. Press **F** on a track to light it: with F lit on some tracks, FILL changes only those tracks and the rest carry on. With no F lit, FILL changes every track. Hold that button for a new drum fill, led by the kick: it is added to the song as one more fill part (FILL 4, FILL 5, ...) and nothing is replaced. Every built-in song keeps the fill and the build it was written with, and adds two drum fills (FILL 2, FILL 3) and a second build (BUILD 2, played the second time the chain builds); which moves a song gets is in [`web/src/model/song-moves.js`](../web/src/model/song-moves.js).
 * **STUTTER** (hold) loops the last sixteenth note of the whole mix. Release to return to the live groove.
-* **Tracks**: **+** adds a track (up to 16), **−** removes the selected one, NAME renames it. **SCENES** 1 to 4 remember which tracks are muted and which are soloed. Mute or solo some tracks with M and S, then tap an empty scene number to save that; tap a lit number to get it back, hold a number to overwrite it, and CLR then a number empties it. The line under the row says what each scene holds, and hovering a scene outlines the M and S buttons it would change.
+* **Tracks**: **+TRACK** adds a track (up to 16), CPY copies the selected one, NME renames it, DEL removes it. **+PART** makes a new empty part. **SCENES** 1 to 4 remember which tracks are muted and which are soloed. Mute or solo some tracks with M and S, then tap an empty scene number to save that; tap a lit number to get it back, hold a number to overwrite it, and CLR then a number empties it. The line under the row says what each scene holds, and hovering a scene outlines the M and S buttons it would change.
 
 ## MIDI controllers
 

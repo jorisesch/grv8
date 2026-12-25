@@ -627,7 +627,7 @@ html.phone .logo { font-size: 14px; }
 html.phone .menu { flex: 1; min-width: 0; justify-content: flex-end; }
 html.phone .menu .small { flex: none; }
 /* new, undo, redo and save belong to editing */
-html.phone .menu .small:nth-of-type(-n+4) { display: none; }
+html.phone .menu .small:nth-of-type(-n+2) { display: none; }
 html.phone .menu .small.songs { display: none; } /* the song name in the bottom bar opens the list */
 html.phone .menu a.small.help { display: inline-flex; } /* the nth-of-type rule above also catches the one <a> */
 
