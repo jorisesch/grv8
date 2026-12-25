@@ -11,7 +11,7 @@ import {
 } from '../model/machines.js';
 import { LFO_RATES, LFO_WAVES, lfoSlots, rateLabel } from '../model/lfo.js';
 import {
-  KITS, PRESETS, activeKit, applyKit, restoreOriginalKit, deleteUserKit, deleteUserPreset, dropOwnKit, keepKit, kitFromProject, saveUserKit, saveUserPreset, userKits, userPresets,
+  KITS, PRESETS, activeKit, applyKit, kitName, restoreOriginalKit, deleteUserKit, deleteUserPreset, dropOwnKit, keepKit, kitFromProject, saveUserKit, saveUserPreset, userKits, userPresets,
 } from '../model/presets.js';
 import { noteName } from '../model/notation.js';
 import {
@@ -854,6 +854,30 @@ export class App {
     return i >= 0 ? { ...at.set.slots[i].song, place: placeOf(at.set, i) } : nextDjSong(this.project, this.place);
   }
 
+  /** The song after this one as SONG shows it below its own parts, or null when this one goes round. */
+  nextSong() {
+    const { mix } = this.seq;
+    const up = mix ? this.djNext : this.nextUp();
+    // UMBRA and INFINITY go on by themselves
+    if (!up || (up.place?.k === this.place?.k && up.place?.set === this.place?.set)) return null;
+    const key = JSON.stringify([this.project.name, up.place, up.name, !!up.changed, !!mix]);
+    if (this.aheadSong?.key === key) return this.aheadSong.song;
+    const b = mix ? mix.b : up.channel ? null : up.build(); // an endless song is only written when it comes in
+    const song = {
+      name: up.name,
+      about: b ? `KIT ${kitName(b)} · ${b.bpm} BPM` : 'WRITTEN WHEN IT COMES IN',
+      parts: (b?.song ?? []).map((e) => {
+        const p = b.parts.find((x) => x.id === e.part);
+        return { name: p?.name ?? '??', color: p?.color ?? '#555', long: p ? `${p.length / 16} BAR${p.length > 16 ? 'S' : ''}` : '', repeat: e.repeat };
+      }),
+    };
+    this.aheadSong = { key, song };
+    return song;
+  }
+
+  /** Was the song changed since it was opened or saved? */
+  get unsaved() { return this.store.undoStack.at(-1) !== this.savedAt; }
+
   /** A song of the set, picked on the screen or on a key: it comes next, and once more mixes it in at the end of the part. */
   playSlot(k) {
     const at = this.setAt();
@@ -949,6 +973,7 @@ export class App {
     if (whole && song.name !== this.project.name) this.renameSong(song.name);
     if (this.project.draft) { delete this.project.draft; this.store.save(); } // from here on SAVE decides what is kept
     const rest = !whole && moreToSave(this.project);
+    if (!rest) this.savedAt = this.store.undoStack.at(-1);
     this.say(whole ? `${song.name} SAVED: IT OPENS LIKE THIS FROM NOW ON`
       : rest ? `ONLY ${part.name} IS SAVED. MORE OF ${song.name} CHANGED: SAVE IN SONG KEEPS IT ALL`
         : `${part.name} SAVED IN ${song.name}, WITH THE SOUND OF ITS TRACKS`, false, rest ? 5000 : 3000);
@@ -1007,6 +1032,7 @@ export class App {
         keepDraft(this.project);
         this.store.replace(b, false);
         this.store.forget(); // UNDO must not bring the last song back under this one
+        this.savedAt = this.store.undoStack.at(-1);
         this.track = 0;
         this.selSteps.clear();
         this.stepPage = 0;
@@ -1744,10 +1770,8 @@ export class App {
       { label: 'NEW', detail: 'empty', value: 'new' },
       { label: 'REPEAT', detail: 'the same part again: change one and all change', value: 'repeat' },
       { label: 'COPY', detail: 'starts the same, then goes its own way', value: 'copy' },
-      { label: 'NEW DRUM FILL', detail: 'one bar, plays at once from its key', value: 'fill' },
     ]);
     if (how === 'new') this.newPart();
-    if (how === 'fill') this.newFill();
     if (how !== 'repeat' && how !== 'copy') return;
     const from = parts.filter((p) => how === 'copy' || !fills.includes(p.id));
     const part = from.length < 2 ? from[0] : await pick(`${how.toUpperCase()} WHICH PART?`, from.map((p) => ({ label: p.name, detail: fills.includes(p.id) ? 'fill' : '', value: p })));
@@ -1905,7 +1929,7 @@ export class App {
     this.store.edit('parts', (p) => { p.parts.push(part); toggleFill(p, part.id); });
     this.seq.fillIndex = this.project.fills.indexOf(part.id);
     this.renderParts();
-    this.say(`${part.name} IS A NEW DRUM FILL: ITS RED KEY PLAYS IT AT ONCE`, false, 3500);
+    this.say(`${part.name} IS A NEW DRUM FILL: TAP IT IN SONG, OR HOLD FILL`, false, 3500);
   }
 
   bindFill() {
@@ -2263,6 +2287,7 @@ export class App {
     this.cue = null;
     const kept = keepDraft(this.project);
     this.store.replace(project);
+    this.savedAt = this.store.undoStack.at(-1);
     this.seq.partId = this.project.parts[0].id;
     // from the top, going round what the mode says
     this.seq.setPlayMode(PLAYS[this.mode], 0);

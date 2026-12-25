@@ -94,7 +94,7 @@ test('after a guest song the set goes on where it was', () => {
   assert.equal(nextDjSong(guest.build(), place).id, set.slots[1].song.id);
 });
 
-test('SONG lists the order, then what is left out of it, then the fills', async () => {
+test('SONG lists the order, then what is left out of it; the fills have a row of their own', async () => {
   const { Modes } = await import('../src/ui/modes.js');
   const part = (id) => ({ id, name: id });
   const project = {
@@ -102,10 +102,10 @@ test('SONG lists the order, then what is left out of it, then the fills', async 
     song: [{ part: 'B', repeat: 1 }, { part: 'A', repeat: 2 }, { part: 'B', repeat: 1 }],
   };
   const all = Modes.prototype.entries.call({ project });
-  assert.deepEqual(all.map((e) => e.name), ['B', 'A', 'B', 'C', 'F']);
+  assert.deepEqual(all.map((e) => e.name), ['B', 'A', 'B', 'C']);
   assert.deepEqual(all.slice(0, 3).map((e) => e.repeats), [-1, -1, 0]);
-  assert.deepEqual(all.map((e) => !!e.slot), [true, true, true, false, false]);
-  assert.deepEqual(all.map((e) => !!e.fill), [false, false, false, false, true]);
+  assert.deepEqual(all.map((e) => !!e.slot), [true, true, true, false]);
+  assert.deepEqual(Modes.prototype.fillEntries.call({ project }).map((e) => e.name), ['F']);
 });
 
 test('every button of the modes calls something the app has', async () => {

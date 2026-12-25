@@ -3,13 +3,20 @@
 
 import { h } from './dom.js';
 
-const MENU_MS = 550;  // a press that stays put this long opens the row's menu
+export const MENU_MS = 550;  // a press that stays put this long opens the row's menu
 const HOLD_MS = 220;  // on a touch screen, a list that scrolls is dragged from after this long
 const SLOP = 6;       // pixels a press may wander and still be a tap
 const REACH = 14;     // how far beside a list still counts as on it
 
 const scrolls = (el) => el.scrollHeight > el.clientHeight + 1;
 const inside = (box, x, y) => x >= box.left - REACH && x <= box.right + REACH && y >= box.top - REACH && y <= box.bottom + REACH;
+
+/** The click that follows a drag or a hold must not also press the row, or what lies over it by then. */
+export const eatClick = () => {
+  const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
+  window.addEventListener('click', eat, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 60);
+};
 
 /** The gap a height falls in: 0 before the first row, n after the last. */
 export function gapAt(boxes, y) {
@@ -69,13 +76,6 @@ export function bindDrag(app, { list, rows: ordered = '.row', what, land, out, h
       if (by) { list.scrollTop += by; show(); }
     }, 16);
     show();
-  };
-
-  /** The click that follows a drag or a hold must not also press the row, or what lies over it by then. */
-  const eatClick = () => {
-    const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
-    window.addEventListener('click', eat, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 60);
   };
 
   /** The press stayed where it was: the row's menu, while the finger is still down. */

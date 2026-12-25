@@ -23,7 +23,7 @@ export const MAX_GLIDE = 20;
 
 /**
  * What DJ mode plays after this project: a song with a `place` in a set, or null to keep looping (a
- * song that is in no set). UMBRA and INFINITY go on forever when they have the set to themselves;
+ * song that is in no set, or alone in its set). UMBRA and INFINITY go on forever when they have the set to themselves;
  * among other songs they play one episode and move on.
  */
 export function nextDjSong(project, place = null) {
@@ -35,6 +35,7 @@ export function nextDjSong(project, place = null) {
       place,
     };
   }
+  if (at && !at.gone && at.set.slots.length < 2) return null;
   const next = at && nextPlace(at);
   if (!next) return null;
   const set = findSet(next.set);

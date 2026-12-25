@@ -10,7 +10,7 @@ A set holds songs, a song holds parts, a part holds tracks. **SET**, **SONG**, *
 | Mode | Screen | Plays | The sixteen keys | SAVE keeps |
 | --- | --- | --- | --- | --- |
 | SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | play a song next; twice: mix it in when the part ends. It comes in SONG too; in PART and TRACK it waits (SET pulses) until you go back | the set |
-| SONG | its parts in order, then its fills | the song, round and round | a part plays next, a fill (red key) at once | the song |
+| SONG | its fills in a row, its parts in order, then (below a line, only to look at) the next song of the set | on through the set, as in SET; a song alone in its set, or in none, goes round | a part plays next | the song |
 | PART | its tracks, sixteen steps wide | the part | open a track | the part, with the sound of its tracks |
 | TRACK | one track, sixteen steps large | the part | the steps | the part the track sits in |
 
@@ -32,11 +32,11 @@ The built-in songs live in `web/src/model/songs*.js` as plain notation, and are 
 
 ## Parts
 
-* The song is one list: the parts in their order, then the fills, which have no place in it. Drag a row to move it, tap ×1 for how many times in a row it plays, × deletes it. Hold a row (or right-click) for REPEAT, COPY, RENAME and DELETE. At most 64 parts.
+* The song is one list: the parts in their order. The fills, which have no place in it, stand in a row over it: tap one to play it, hold it (or right-click) for COPY, RENAME and DELETE, + writes a new one. Below the line at the end is the next song. What you changed and did not save is gone when that one comes in; the screen says so. Drag a row to move it, tap ×1 for how many times in a row it plays, × deletes it. Hold a row (or right-click) for REPEAT, COPY, RENAME and DELETE. At most 64 parts.
 * **REPEAT** is the same part again: change one and all change. **COPY** starts the same and then goes its own way.
 * A tapped part plays when the current one ends and the song goes on from there. A part added while the song plays is the one PART opens next.
 * **FORM** puts the parts in a ready-made order by their names (INTRO, VERSE, BUILD, DROP, BREAK, OUTRO and similar): classic, short, big build, double drop, breakdown, journey or DJ tool. See [`web/src/model/forms.js`](../web/src/model/forms.js).
-* **Fills**: every built-in song keeps the fill and the build it was written with, and adds two drum fills (FILL 2, FILL 3) and a second build (BUILD 2); which moves a song gets is in [`web/src/model/song-moves.js`](../web/src/model/song-moves.js). + ADD PART > NEW DRUM FILL writes one led by the kick; PART > MORE > MAKE IT A FILL turns any part into one.
+* **Fills**: every built-in song keeps the fill and the build it was written with, and adds two drum fills (FILL 2, FILL 3) and a second build (BUILD 2); which moves a song gets is in [`web/src/model/song-moves.js`](../web/src/model/song-moves.js). + at the end of the FILLS row writes one led by the kick; PART > MORE > MAKE IT A FILL turns any part into one.
 * **For the whole song**, in SONG: KIT, LEVELS (the volume of all tracks side by side) and MASTER (key Y). MORE > SWING OF THE SONG sets how late every second step comes.
 
 ## On an iPad

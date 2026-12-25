@@ -248,3 +248,8 @@ test('a new song that was never saved is kept when another takes its place', () 
   assert.equal(sets.keepDraft(inSet).id, first.id);
   assert.ok(first.build() && sets.findSong(first.id).build().parts[0].tracks.some((row) => row.some(Boolean)));
 });
+
+test('a song that is alone in its set goes round', () => {
+  const set = createSet('ALONE', slots('voltage'));
+  assert.equal(nextDjSong(set.slots[0].song.build(), placeOf(set, 0)), null);
+});
