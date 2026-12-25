@@ -55,10 +55,23 @@ export function dicePart(project, part, rng = Math.random) {
   const elsewhere = project.parts.some((p) => p !== part && p.tracks.some((row, ti) => pitched(ti) && row.some(Boolean)));
   if (!project.key && !elsewhere && rolled.some(([ti]) => pitched(ti))) setSongKey(project, { root: homeOf(project), scale: 0 });
   for (const [ti, row] of rolled) {
+    if (pitched(ti)) keepSweep(part.tracks[ti], row);
     part.tracks[ti] = row;
     delete part.home?.[ti]; // a track with GEN on goes on from here
   }
   return rolled.map(([ti]) => ti);
+}
+
+/** A filter sweep or a way from left to right written into the steps goes on under the new notes: each takes what the step before it had. */
+function keepSweep(old, row) {
+  for (const key of ['cutoff', 'pan']) {
+    let now = old.find((s) => s?.locks?.[key] != null)?.locks[key];
+    if (now == null) continue;
+    row.forEach((s, i) => {
+      now = old[i]?.locks?.[key] ?? now;
+      if (s) s.locks = { ...s.locks, [key]: now };
+    });
+  }
 }
 
 /** The root of a song read as minor; one without notes yet takes it from its first melodic track. */

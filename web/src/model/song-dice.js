@@ -1,9 +1,11 @@
 // DICE for a whole song: a new one from nothing, with a style, tempo, key, sounds, parts, fills and name of
-// its own. INFINITY's writer does the notes (songs-infinity.js); here it is told what to write, dressed in
-// sounds taken from several kits, and its parts are arranged a little differently every time. What comes
-// out is an ordinary song: nothing in it goes on changing by itself.
+// its own. Trance has a writer of its own (song-trance.js). For the others INFINITY's writer does the notes
+// (songs-infinity.js); here it is told what to write, dressed in sounds taken from several kits, and its
+// parts are arranged a little differently every time. What comes out is an ordinary song: nothing in it
+// goes on changing by itself.
 
 import { buildInfinity } from './songs-infinity.js';
+import { buildTrance } from './song-trance.js';
 import { BREAK_FILL_MOVES, BUILD_MOVES, FILL_MOVES, GARNISH } from './drum-moves.js';
 import { FORMS } from './forms.js';
 import { SCALES, seeded } from './gen.js';
@@ -43,7 +45,7 @@ export const DICE_STYLES = [
   { name: 'ACID', from: 'acid', bpm: [124, 135], drums: [null, 'acid', '909', '808'], bass: [null], lead: [null], pad: [null, 'techno', 'umbra-dark'] },
   { name: 'BODY MUSIC', from: 'ebm', trim: 0.85, bpm: [114, 127], drums: [null, 'synthwave', 'techno'], bass: [null, null, 'synthwave', 'umbra-ii-sync'], lead: [null, 'umbra-ii-sync', 'acid'], pad: [null, 'techno', 'umbra-dark'] },
   { name: 'MELODIC', from: 'melodic', bpm: [120, 126], drums: [null, '909', 'umbra'], bass: [null, 'umbra', 'umbra-ii', 'umbra-ii-grain'], lead: [null, null, 'umbra', 'umbra-ii', 'umbra-ii-grain'], pad: [null, 'umbra', 'umbra-ii', 'umbra-ii-grain'] },
-  { name: 'TRANCE', from: 'melodic', bpm: [134, 140], drums: ['trance', 'supersaw'], bass: ['trance', 'umbra-ii'], lead: ['trance', 'supersaw', 'umbra'], pad: ['trance', 'supersaw', 'umbra-ii'] },
+  { name: 'TRANCE', bpm: [134, 140], write: buildTrance }, // the only style with a writer of its own
   { name: 'GARAGE', from: 'house', bpm: [129, 134], swing: 0.3, beats: GARAGE, basses: ['R... .... ..R. ..O.', 'R..R .... ..R. .5..', '..R. .R.. ..R. .O.R'], drums: ['garage'], bass: ['garage', '808', null], lead: ['garage', null, '808'], pad: [null, 'garage'] },
   { name: 'BREAKS', from: 'acid', bpm: [124, 134], beats: BREAKS, drums: ['909', 'digital', null], bass: [null], lead: [null], pad: [null, 'umbra-gr'] },
   { name: 'DRUM & BASS', from: 'melodic', bpm: [170, 175], beats: JUNGLE, basses: ['R... .... ..R. ....', 'R... ..R. .... 5...', 'R..R .... ..R. O...'], snare: true, drums: ['digital', 'garage'], bass: ['umbra-dark', 'umbra', '808'], lead: [null, 'umbra-ii-grain', '808'], pad: ['umbra-gr', 'umbra-ii-grain', 'digital'] },
@@ -99,6 +101,33 @@ function arrange(project, rng) {
   only('OUTRO', ...pick(rng, [[KICK, HAT, PERC, BASS], [KICK, HAT, PERC, PAD], [KICK, CLAP, HAT]]));
 }
 
+/** A song by INFINITY's writer, in the clothes of a style. */
+function infinitySong(style, { name, bpm, moves, beat, rng }) {
+  const project = buildInfinity(Math.floor(rng() * 2 ** 31), null, undefined, {
+    name,
+    flavor: style.from,
+    bpm,
+    swing: style.swing,
+    kick: beat?.slice(0, 2),
+    drums: beat?.[2],
+    bass: style.basses && pick(rng, style.basses),
+    form: pick(rng, FORMS).id,
+    moves,
+  });
+  dress(project, style, rng);
+  arrange(project, rng);
+
+  // the second build goes the other way
+  const id = (part) => project.parts.find((p) => p.name === part)?.id;
+  const builds = project.song.filter((e) => e.part === id('BUILD'));
+  if (builds[1] && id('BUILD 2')) builds[1].part = id('BUILD 2');
+  // an ordinary song: nothing changes by itself, and it isn't an episode
+  project.key = { root: project.infinity.root, scale: project.tracks[LEAD].gen.scale };
+  for (const t of project.tracks) delete t.gen;
+  delete project.infinity;
+  return project;
+}
+
 /** A new song. The same seed (and the same names taken) gives the same song. */
 export function diceSong(seed = Math.floor(Math.random() * 2 ** 31), { taken = [], style: wanted = null } = {}) {
   const rng = seeded(seed);
@@ -107,28 +136,10 @@ export function diceSong(seed = Math.floor(Math.random() * 2 ** 31), { taken = [
   const fills = Object.keys(beat ? BREAK_FILL_MOVES : FILL_MOVES);
   const first = pick(rng, fills);
   const garnish = () => Math.floor(rng() * GARNISH.length);
-  const project = buildInfinity(Math.floor(rng() * 2 ** 31), null, undefined, {
-    name: diceName(rng, taken),
-    flavor: style.from,
-    bpm: style.bpm[0] + Math.floor(rng() * (style.bpm[1] - style.bpm[0] + 1)),
-    swing: style.swing,
-    kick: beat?.slice(0, 2),
-    drums: beat?.[2],
-    bass: style.basses && pick(rng, style.basses),
-    form: pick(rng, FORMS).id,
-    moves: { breaks: !!beat, build: pick(rng, Object.keys(BUILD_MOVES)), fills: [[first, garnish()], [pick(rng, fills.filter((f) => f !== first)), garnish()]] },
-  });
-  dress(project, style, rng);
-  arrange(project, rng);
-
-  // the second build goes the other way
-  const id = (name) => project.parts.find((p) => p.name === name)?.id;
-  const builds = project.song.filter((e) => e.part === id('BUILD'));
-  if (builds[1] && id('BUILD 2')) builds[1].part = id('BUILD 2');
-  // an ordinary song: nothing changes by itself, and it isn't an episode
-  project.key = { root: project.infinity.root, scale: project.tracks[LEAD].gen.scale };
-  for (const t of project.tracks) delete t.gen;
-  delete project.infinity;
+  const name = diceName(rng, taken);
+  const bpm = style.bpm[0] + Math.floor(rng() * (style.bpm[1] - style.bpm[0] + 1));
+  const moves = { breaks: !!beat, build: pick(rng, Object.keys(BUILD_MOVES)), fills: [[first, garnish()], [pick(rng, fills.filter((f) => f !== first)), garnish()]] };
+  const project = style.write ? style.write({ name, bpm, moves, rng }) : infinitySong(style, { name, bpm, moves, beat, rng });
   project.diced = style.name;
   return project;
 }

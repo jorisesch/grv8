@@ -26,7 +26,7 @@ import { nextDjSong } from '../model/dj.js';
 import { infinityLabel } from '../model/songs-infinity.js';
 import { FORMS, addSlot, buildForm, chainBars, moveSlot } from '../model/forms.js';
 import { randomFill } from '../model/drum-moves.js';
-import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
+import { ARP_WAYS, euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
 import { dicePart, rollRole } from '../model/roll.js';
 import { diceAbout, diceSong } from '../model/song-dice.js';
 import { keyOf, pc, songKey } from '../model/key.js';
@@ -457,7 +457,7 @@ export class App {
     // copy and paste of a step's settings; shown while a step is selected
     const tool = (label, title, fn) => h('button.step-page.step-tool', { title, on: { click: fn } }, label);
     this.stepTools = h('div.step-tools', { hidden: true },
-      tool('COPY', 'Copy the selected step: accent and velocity, length, chance, retrig and its own knob values (Ctrl/Cmd+C)', () => this.copyStep()),
+      tool('COPY', 'Copy the selected step: accent and velocity, length, chance, retrig, arp and its own knob values (Ctrl/Cmd+C)', () => this.copyStep()),
       tool('PASTE', 'Paste those settings onto the selected steps and keep their notes (Ctrl/Cmd+V)', () => this.pasteStep(false)),
       tool('PASTE+NOTE', 'Paste the settings and the note as well (Ctrl/Cmd+Shift+V)', () => this.pasteStep(true)));
     const stepKeyRow = h('div.step-keys', ...groups);
@@ -639,6 +639,7 @@ export class App {
       { spec: { key: 'len', label: 'LENGTH', min: 1, max: 32, def: 1 }, scope: 'step' },
       { spec: { key: 'prob', label: 'CHANCE', min: 0, max: 1, def: 1 }, scope: 'step' },
       { spec: { key: 'retrig', label: 'RETRIG', min: 0, max: RETRIGS.length - 1, def: 0 }, scope: 'step' },
+      { spec: { key: 'arp', label: 'ARP', min: 0, max: ARP_WAYS.length - 1, def: 0 }, scope: 'step' },
     ];
   }
 
@@ -709,6 +710,11 @@ export class App {
             const n = s?.retrig ?? 1;
             v = Math.max(0, RETRIGS.indexOf(n));
             text = s ? (n > 1 ? `×${n}` : 'OFF') : '--';
+            stepUnit = 1 / spec.max;
+          } else if (spec.key === 'arp') {
+            disabled = !s || !t.pitched || !(s.notes?.length > 1); // it goes through a chord
+            v = Math.max(0, ARP_WAYS.findIndex(([way]) => way === (s?.arp ?? '')));
+            text = disabled ? '--' : ARP_WAYS[v][1];
             stepUnit = 1 / spec.max;
           }
           else text = s ? `${Math.round(v * 100)}${spec.key === 'prob' ? '%' : ''}` : '--';
@@ -1748,9 +1754,9 @@ export class App {
         }, group);
         if (steps.length) this.seq.audition(ti, { ...steps[0], len: 2 });
       } else {
-        const v = spec.key === 'len' ? Math.round(raw) : spec.key === 'retrig' ? RETRIGS[Math.round(raw)] : raw;
+        const v = spec.key === 'len' ? Math.round(raw) : spec.key === 'retrig' ? RETRIGS[Math.round(raw)] : spec.key === 'arp' ? ARP_WAYS[Math.round(raw)][0] : raw;
         this.store.edit('steps', () => {
-          for (const s of this.selectedStepObjs()) { if (spec.key === 'retrig' && v === 1) delete s.retrig; else s[spec.key] = v; }
+          for (const s of this.selectedStepObjs()) { if (v === (spec.key === 'retrig' ? 1 : '')) delete s[spec.key]; else s[spec.key] = v; }
         }, group);
       }
     }

@@ -64,3 +64,13 @@ export function thin(steps) {
     return keep && s.vel < 1 ? null : cloneStep(s);
   });
 }
+
+/** The ways an ARP step goes through its chord; '' plays the notes together. */
+export const ARP_WAYS = [['', 'OFF'], ['up', 'UP'], ['down', 'DOWN'], ['updown', 'UP+DOWN']];
+
+/** The notes of a chord in the order an arpeggio plays them, once round. */
+export function arpOrder(notes, way) {
+  const up = [...notes].sort((a, b) => a - b);
+  if (way === 'down') return up.reverse();
+  return way === 'updown' ? [...up, ...up.slice(1, -1).reverse()] : up;
+}

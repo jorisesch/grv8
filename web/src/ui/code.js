@@ -154,8 +154,8 @@ export class CodeView {
       const tracks = this.app.project.tracks;
       const fresh = { ...part, lens: undefined, tracks: part.tracks.map(() => new Array(part.length).fill(null)) };
       applyNotation(fresh, tracks, text);
-      // keep locks and retrigs from the old steps (the notation has no sign for them)
-      fresh.tracks.forEach((steps, ti) => steps.forEach((s, i) => { const old = part.tracks[ti][i % Math.max(1, Math.min(part.lens?.[ti] ?? part.length, part.length))]; if (s && old?.locks) s.locks = { ...old.locks }; if (s && old?.retrig) s.retrig = old.retrig; }));
+      // keep locks, retrigs and arpeggios from the old steps (the notation has no sign for them)
+      fresh.tracks.forEach((steps, ti) => steps.forEach((s, i) => { const old = part.tracks[ti][i % Math.max(1, Math.min(part.lens?.[ti] ?? part.length, part.length))]; if (s && old?.locks) s.locks = { ...old.locks }; if (s && old?.retrig) s.retrig = old.retrig; if (s && old?.arp) s.arp = old.arp; }));
       // a track that looped inside the part keeps its length when the new text still loops that way
       const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
       const lens = fresh.tracks.map((steps, ti) => {
@@ -185,7 +185,7 @@ export class CodeView {
     try {
       const old = part.tracks[ti];
       const steps = parseTrack(this.text.value, track, old);
-      steps.forEach((s, i) => { if (s && old[i]?.retrig) s.retrig = old[i].retrig; });
+      steps.forEach((s, i) => { for (const k of ['retrig', 'arp']) if (s && old[i]?.[k]) s[k] = old[i][k]; });
       if (printTrack(part, track, ti) !== printTrack({ length: steps.length, tracks: [steps] }, track, 0)) {
         store.edit('code', () => {
           setTrackLength(part, ti, steps.length);
