@@ -139,6 +139,9 @@ button.machine { flex: 0 1 auto; min-width: 90px; height: 44px; overflow: hidden
 .quiet::after { content: ''; position: absolute; inset: -6px -8px; } /* a finger needs more than it shows */
 .scr-status.news { color: #f0f0f0; }
 .scr-status.error { color: var(--accent); }
+/* the part on the screen is not the one you hear */
+.scr-status.apart, .mode.apart b { color: #ffb02e; }
+.choose.apart { border-color: #ffb02e; }
 
 /* the lists */
 .divide { flex: none; margin: 6px 0 0 4px; display: flex; align-items: baseline; gap: 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; color: var(--soft); }

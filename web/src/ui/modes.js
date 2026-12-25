@@ -447,7 +447,6 @@ export class Modes {
 
   /** The same for a part that is not in the order: a fill while stopped, or one left out. */
   tapPart(id) {
-    this.app.touched = id;
     if (this.leaving()) return;
     if (this.seq.playing && this.seq.queued === id) this.stay();
     else this.app.cuePart(id);
@@ -463,7 +462,6 @@ export class Modes {
     const { seq, app, project } = this;
     seq.unqueue();
     seq.refindSlot();
-    app.touched = seq.partId;
     app.say(`STAYING IN ${project.parts.find((p) => p.id === seq.partId)?.name}`);
   }
 
@@ -837,6 +835,11 @@ export class Modes {
     this.status.classList.toggle('news', !!show);
     const name = (id) => project.parts.find((p) => p.id === id)?.name ?? '';
     const part = name(seq.partId);
+    const heard = app.heardElsewhere();
+    this.status.classList.toggle('apart', !!heard && !show);
+    this.modeBtns.part.el.classList.toggle('apart', !!heard);
+    this.part.el.classList.toggle('apart', !!heard);
+    const edit = name(app.editPart()?.id);
     const loop = `${name(app.editPart()?.id)} ${seq.playing ? 'GOES ROUND' : 'IS OPEN'}`;
     const up = seq.playing && app.cue;
     const next = mode === 'set' || mode === 'song' || up ? app.nextUp()?.name : null;
@@ -850,6 +853,7 @@ export class Modes {
       : mode === 'song' ? { levels: 'HOW LOUD EACH TRACK IS, THE SAME IN EVERY PART', mst: 'THE WHOLE SONG GOES THROUGH THESE' }[app.page] : null;
     this.status.textContent = show ? msg.text
       : seq.mix ? `${songName(seq.mix.b)} IS MIXING IN`
+        : heard ? `YOU EDIT ${edit}, YOU HEAR ${part}${seq.queued === app.editPart().id ? `. ${edit} COMES WHEN ${part} ENDS` : ''}`
         : seq.playing && seq.queued ? `${name(seq.queued)} COMES NEXT, WHEN ${part} ENDS`
           : up && next && seq.waits ? `NEXT: ${next}. IT WAITS WHILE ${part} GOES ROUND. SET OR SONG MOVES ON`
           : up && next && (seq.comesNow || !left) ? `${next} COMES WHEN ${part} ENDS`

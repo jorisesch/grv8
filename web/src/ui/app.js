@@ -103,8 +103,6 @@ export class App {
     this.track = 0;
     this.stepPage = 0;
     this.ahead = null; // a part picked while another one plays: on the screen already, not heard yet
-    this.touched = null; // the part last tapped or made: PART opens it
-    this.touchedSlot = null; // and its place in the order, when it was tapped there
     this.selSteps = new Set();
     this.hoverStep = null;
     this.playStep = -1;
@@ -153,7 +151,6 @@ export class App {
   /** PART and TRACK: opens another part. While a part plays, the new one is on the screen at once and heard when the old one ends. */
   openPart(id, songIdx = null) {
     const { seq } = this;
-    this.touched = id;
     this.selSteps.clear();
     if (seq.playing && id === seq.partId) {
       // it is open already; another place in the order that repeats it still comes next
@@ -166,14 +163,16 @@ export class App {
     this.cuePart(id, songIdx);
     if (!seq.playing) return;
     this.ahead = id;
+    this.message = null; // the line that says what you edit and what you hear says it all
     this.renderAll();
     this.codeView.syncFromPart(true);
   }
 
-  /** Where a slot is in the order now, or null when it is gone. */
-  slotOf(slot) {
-    const i = slot ? this.project.song.indexOf(slot) : -1;
-    return i < 0 ? null : i;
+  /** The part you hear, when PART or TRACK shows another one: one that still has to come in, or the one of a selected step. */
+  heardElsewhere() {
+    if (!this.seq.playing || this.phone || !['part', 'track'].includes(this.mode)) return null;
+    const heard = this.seq.part();
+    return heard && heard !== this.editPart() ? heard : null;
   }
 
   /** Back to showing the part that plays. */
@@ -223,11 +222,10 @@ export class App {
     storage.set(MODE_KEY, mode);
     this.modes.release();
     this.clearSelection();
-    const cued = this.seq.queuedSong != null;
+    const { queued, queuedSong } = this.seq;
     this.syncPlayMode();
-    // the part to write is the one last tapped or made, whatever plays
-    const { touched } = this;
-    if (steps(mode) && !steps(was) && this.project.parts.some((p) => p.id === touched)) this.openPart(touched, cued || touched !== this.seq.partId ? this.slotOf(this.touchedSlot) : null);
+    // PART and TRACK open the part you hear; one that was picked in SONG still comes next, and the screen goes along
+    if (steps(mode) && !steps(was) && queued && !this.seq.queued) this.seq.cue(queued, queuedSong);
     if (held) this.say(`${held} WAITS UNTIL YOU ARE BACK IN SONG OR SET`, false, 4000);
     this.modes.renderMode();
     this.showEntry();
@@ -976,7 +974,6 @@ export class App {
     this.track = 0;
     this.store.preview = false;
     this.heldKey = null;
-    this.touched = null;
     this.store.replace(project, false);
     this.markSaved();
     const { song, parts } = this.project;
@@ -1156,8 +1153,7 @@ export class App {
         this.cue = null;
         keepDraft(this.project);
         this.heldKey = null;
-        this.touched = null;
-        this.store.replace(b, false);
+            this.store.replace(b, false);
         this.markSaved();
         this.track = 0;
         this.selSteps.clear();
@@ -1448,8 +1444,6 @@ export class App {
     this.store.edit('steps', (p) => { rolled = dicePart(p, part); });
     if (rolled.length) {
       if (seq.playing) seq.oneMore();
-      this.touched = part.id; // PART opens it
-      this.touchedSlot = this.project.song[seq.songIndex]?.part === part.id ? this.project.song[seq.songIndex] : null;
     }
     this.renderBpm();
     this.renderAll();
@@ -1982,8 +1976,6 @@ export class App {
   }
 
   cuePart(id, songIdx = null) {
-    this.touched = id;
-    this.touchedSlot = this.project.song[songIdx] ?? null;
     this.seq.cue(id, songIdx);
     if (!this.seq.playing) { this.selSteps.clear(); this.renderAll(); this.codeView.syncFromPart(true); }
     else this.say(`NEXT: ${this.project.parts.find((p) => p.id === id)?.name}`);
@@ -2022,10 +2014,8 @@ export class App {
     const part = makePart(`PART ${n}`, tracks, '', 16, PART_COLORS[parts.length % PART_COLORS.length]);
     const at = this.project.song.length;
     this.putPart(part, at);
-    this.touched = part.id;
-    this.touchedSlot = this.project.song[at];
     if (!this.seq.playing) this.jumpSong(at);
-    this.say(`${part.name} IS NUMBER ${at + 1}, STILL EMPTY. PRESS PART TO WRITE IT`, false, 3500);
+    this.say(`${part.name} IS NUMBER ${at + 1}, STILL EMPTY. ${this.seq.playing ? 'TO WRITE IT, PRESS PART AND PICK IT AT THE TOP' : 'PRESS PART TO WRITE IT'}`, false, 3500);
   }
 
   /** A new part and its place in the order, as one change. */
@@ -2043,8 +2033,6 @@ export class App {
     const copy = clonePart(src, `${base} ${n}`);
     if (this.project.fills?.includes(src.id)) { // a copy of a fill is a fill
       this.store.edit('parts', (p) => { p.parts.push(copy); toggleFill(p, copy.id); });
-      this.touched = copy.id;
-      this.touchedSlot = null;
       if (at == null) this.openPart(copy.id);
       this.say(`${copy.name} IS A COPY OF ${src.name}`, false, 3000);
       return;
@@ -2052,8 +2040,6 @@ export class App {
     const now = song[this.seq.songIndex]?.part === src.id ? this.seq.songIndex : song.findIndex((e) => e.part === src.id);
     const to = at ?? (now < 0 ? song.length : now + 1);
     this.putPart(copy, to);
-    this.touched = copy.id;
-    this.touchedSlot = song[to];
     if (at == null) this.openPart(copy.id, to);
     else if (!this.seq.playing) this.jumpSong(to);
     this.say(`${copy.name} IS A COPY OF ${src.name}, NUMBER ${to + 1} OF THE SONG`, false, 3500);
