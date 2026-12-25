@@ -227,6 +227,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .tbtn.arm { width: 44px; font-size: 11px; }
 /* two or three keys that are one control: one of the choices is lit */
 .seg { flex: none; display: flex; align-items: center; border-radius: 3px; background: #0b0b0d; }
+html:not(.phone) .head-key.dice { min-width: 112px; } /* pressed again and again, often without looking */
 .seg .head-key { border-radius: 0; }
 .seg .head-key.on { color: #111; background: #ececec; }
 .seg .head-key.gen.on { background: #58d6a8; }

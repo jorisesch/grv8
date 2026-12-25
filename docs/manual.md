@@ -59,7 +59,8 @@ Songs are saved in the browser on each device; use SONG > MORE > **SAVE TO A FIL
 ## Tracks and steps
 
 * Every part has the same tracks with the same sounds; a track can be empty in a part. PART shows them as rows with **M** (mute, in every part), **S** (solo) and **FILL**: lit on some tracks, the FILL key changes only those; lit on none, it changes all.
-* **Hold a row** in PART to clear that track in this part only, or to copy, rename or delete it in every part. While something is soloed or muted, a sign at the bottom right of the screen says so in every mode; a tap on it ends it.
+* **Hold a row** in PART to clear that track in this part only, to keep it from DICE, or to copy, rename or delete it in every part. While something is soloed or muted, a sign at the bottom right of the screen says so in every mode; a tap on it ends it.
+* **DICE** in PART gives every track of the part new steps at once, in key, in time and over the same chords; sounds and lengths stay. UNDO brings the part before it back, roll by roll. A track that is empty in this part but plays elsewhere stays empty; in a part without any steps every track joins in. Risers, cymbals and samples stay where they are. Hold a row and choose KEEP for a track DICE has to leave as it is (it says KEPT): the next rolls work around it.
 * PART opens the part you tapped or made last, whatever plays.
 * **TRACK** shows one track, sixteen steps at a time. Tap to add or remove, drag for pitch or how hard. Each row is a note of the scale (the key of the song, at the bottom right: tap it to choose another, AUTO follows the notes but never moves the rows of an open track; SCALE and ROOT on GEN set it for one track; ALL 12 for every semitone). Tapping above or below a note makes a chord; the NOTE knob moves the whole chord. For other octaves drag an empty spot or the note names, scroll, or press ↑ ↓.
 * **From track to track**: hold the TRACK key, in any mode, and the sixteen keys are the tracks: tap one and it is open, let go and they are what they were (in TRACK: steps). ‹ and › before the track's name go to the one before or after; the page and the sixteen steps you look at stay. On a keyboard: 1–0. PART shows all of them again.
@@ -80,7 +81,7 @@ Songs are saved in the browser on each device; use SONG > MORE > **SAVE TO A FIL
 
 ## Keys
 
-**Space** play / stop · **Z X C V** SET SONG PART TRACK · **1–0** the first ten of the sixteen keys (in TRACK: open a track) · **Shift+number** mute · **Q W E R T U** STEPS SOUND MIX FX LFO GEN, **I** the faders (in TRACK) · **Y** MASTER · **← →** which sixteen steps · **Tab** grid ⇄ text · **F** (hold) fill · **G** (hold) stutter · **Ctrl+Z** undo · **Ctrl+Shift+Z** redo
+**Space** play / stop · **Z X C V** SET SONG PART TRACK · **1–0** the first ten of the sixteen keys (in TRACK: open a track) · **Shift+number** mute · **Q W E R T U** STEPS SOUND MIX FX LFO GEN, **I** the faders (in TRACK) · **Y** MASTER · **← →** which sixteen steps · **Tab** grid ⇄ text · **F** (hold) fill · **G** (hold) stutter · **D** DICE (in PART) · **Ctrl+Z** undo · **Ctrl+Shift+Z** redo
 
 ## MIDI controllers
 
