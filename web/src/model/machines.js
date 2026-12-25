@@ -156,11 +156,11 @@ export const MACHINES = {
       p('release', 'RELEASE', 0.01, 5, 1.87, 'exp', 's'),
     ],
   },
-  u2hs: penumbra('u2hs', 'HS2', 'lead', 'DENS', 'DTUN'),
-  u2va: penumbra('u2va', 'VA2', 'bass', 'PWM', 'DTUN'),
-  u2wt: penumbra('u2wt', 'WT2', 'pad', 'POS', 'SCAN'),
-  u2gr: penumbra('u2gr', 'GR2', 'pad', 'SIZE', 'SPRD'),
-  u2pls: penumbra('u2pls', 'PLS2', 'lead', 'SYNC', 'ENV'),
+  u2hs: penumbra('u2hs', 'HS2', 'lead', 'DENSITY', 'DETUNE'),
+  u2va: penumbra('u2va', 'VA2', 'bass', 'WIDTH', 'DETUNE'),
+  u2wt: penumbra('u2wt', 'WT2', 'pad', 'POSITION', 'SCAN'),
+  u2gr: penumbra('u2gr', 'GR2', 'pad', 'SIZE', 'SPREAD'),
+  u2pls: penumbra('u2pls', 'PLS2', 'lead', 'SYNC', 'ENVELOPE'),
   // layer places the second stack of saws: octave down, unison (0) or octave up.
   ssaw: {
     def: 'gb_ssaw', label: 'SUPERSAW', kind: 'synth', pitched: true, role: 'lead',

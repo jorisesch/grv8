@@ -1,7 +1,7 @@
 # GRV-8
 
 A groovebox for EDM, built on SuperCollider. Songs are made of parts (intro, build, drop,
-fill, outro…) that you edit on a step grid or as live code and chain into a song. It runs in
+fill, outro…) that you write on a grid or as text and put in order, and sets are made of songs. It runs in
 the browser, as an iPad and Mac app, and with a Novation Launchkey MK4.
 
 **Play it now: [www.esch.nyc/grv8](https://www.esch.nyc/grv8/)** (works offline after the first visit). The manual: [www.esch.nyc/grv8/manual](https://www.esch.nyc/grv8/manual/).
