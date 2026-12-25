@@ -201,13 +201,14 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .head-key.swing { min-width: 98px; touch-action: none; cursor: ns-resize; }
 .scr-head > .head-key.on { color: #111; background: #ececec; }
 
-/* TRACK: the picture beside the list of pages */
+/* TRACK: the picture */
 .display { flex: 1; min-width: 0; min-height: 0; display: flex; overflow: hidden; }
 /* the canvas is taken out of the flow so it always fits whole; in the flow it grew past a short display and lost its footer line */
 .screen { flex: 1; position: relative; min-width: 0; min-height: 0; }
 .screen-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: top; touch-action: none; }
 
-.page-list { flex: 0 0 74px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 2px; }
+/* what the eight knobs under them turn: six keys, the open one lit */
+.page-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .page {
   min-width: 50px; padding: 6px 10px; border-radius: 2px; border: 1px solid #0008;
   background: linear-gradient(180deg, var(--key-hi), var(--key)); color: var(--dim);
@@ -219,8 +220,9 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .page.on::before { background: var(--accent); box-shadow: 0 0 5px var(--accent); }
 .page.live { color: var(--accent); }
 .page:active { transform: translateY(1px); box-shadow: 0 1px 0 #0009; }
-.page-list .page { flex: 1 0 34px; max-height: 48px; min-width: 0; padding: 0 0 0 20px; text-align: left; font-size: 12px; letter-spacing: 0.08em; }
-.page-list .page::before { top: 50%; margin-top: -2px; left: 8px; }
+.page-list .page { height: 44px; font-size: 13px; color: var(--soft); }
+.page-list .page::before { display: none; }
+.page-list .page.on { color: #111; background: #ececec; }
 
 /* ------------------------------------------------------------- under the screen */
 
@@ -401,8 +403,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
   html:not(.phone) .under-key { font-size: 12px; letter-spacing: 0.02em; }
   html:not(.phone) .tlabels { width: 70px; }
   html:not(.phone) .tbtn { width: 32px; }
-  html:not(.phone) .page-list { flex-basis: 66px; }
-  html:not(.phone) .page-list .page { padding-left: 17px; letter-spacing: 0.02em; }
+  html:not(.phone) .page-list { gap: 8px; }
 }
 /* a low window: everything a little flatter, the screen keeps its height */
 @media (max-height: 760px) and (min-width: 961px) {
@@ -410,8 +411,9 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
   .pad, .step-keys .step { height: 56px; }
   .fader { height: 40px; }
   .mode { flex-basis: 78px; }
+  .mode small { display: none; }
   .knob svg { width: 36px; height: 36px; }
-  .page-list .page { flex-basis: 28px; }
+  .page-list .page { height: 38px; }
 }
 
 /* ------------------------------------------------------------- phone */

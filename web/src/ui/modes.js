@@ -101,7 +101,7 @@ export class Modes {
     this.partList = h('div.list.part-list', { role: 'group', 'aria-label': 'Parts of the song' });
     const body = h('div.scr-body',
       on('set', this.setList),
-      this.partList, app.trackList, app.display, on('track', app.pageList));
+      this.partList, app.trackList, app.display);
     this.status = h('div.scr-status', { role: 'status' });
     // one more of what the list holds, always in the same place under it
     const add = (mode, label, title, click) => on(mode, h('button.add.edit', { title, on: { click } }, label));
@@ -140,7 +140,7 @@ export class Modes {
 
     // the knobs: the hot controls on the whole mix, and in TRACK the eight for its page
     this.faders = hotSpecs.map((spec) => this.fader(spec));
-    this.knobRow = h('section.knob-row', app.encoders, h('div.faders', ...this.faders.map((f) => f.el)));
+    this.knobRow = h('section.knob-row', on('track', app.pageList), app.encoders, h('div.faders', ...this.faders.map((f) => f.el)));
 
     this.pads = Array.from({ length: KEYS }, (_, k) => {
       const name = h('b');

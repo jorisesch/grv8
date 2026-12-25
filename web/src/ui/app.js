@@ -343,7 +343,7 @@ export class App {
     // one track: the picture, its pages, encoders
     this.pageBtns = Object.fromEntries(PAGES.map((pg) => [pg, h('button.page', {
       on: { click: () => this.setPage(pg) },
-      title: { trig: 'Sixteen steps of this track, large: tap to add or remove, drag to change (Q)', src: 'The sound (W)', mix: 'Level, pan, sends (E)', fx: 'Insert effects for this track (R)', lfo: 'Two LFOs for this track (T)', gen: 'Generate: Euclidean rhythm, dice, scale, and how much a G track evolves (U)', hot: 'Hot knobs on the whole mix: filter, echo, wash, rise (I). Lit while one is turned up.' }[pg],
+      title: { trig: 'Sixteen steps of this track, large: tap to add or remove, drag to change (Q)', src: 'The sound (W)', mix: 'Level, pan, sends (E)', fx: 'Insert effects for this track (R)', lfo: 'Two LFOs for this track (T)', gen: 'Generate: Euclidean rhythm, dice, scale, and how much it changes by itself (U)', hot: 'Hot knobs on the whole mix: filter, echo, wash, rise (I). Lit while one is turned up.' }[pg],
     }, pg === 'trig' ? 'STEPS' : pg.toUpperCase())]));
     this.recBtn = h('button.head-key.rec', { on: { click: () => this.toggleRec() }, title: 'Record knob moves: while playing, SRC, MIX and FX knobs are written into the steps as they pass' }, 'REC');
     this.machineBtn = h('button.machine', { title: 'What makes the sound of this track', on: { click: () => this.pickMachine() } });
