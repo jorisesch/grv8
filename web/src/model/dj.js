@@ -1,4 +1,4 @@
-// DJ mode: the built-in songs play one after another, forever, in album order. Each song mixes
+// DJ mode: the songs of a set play one after another (sets.js says which is next). Each song mixes
 // into the next while its last part runs, the way a DJ would blend two records:
 //
 //   bars 1-4   A plays; B's hats, claps and percussion fade in on B's pattern
@@ -13,7 +13,7 @@
 
 import { MACHINES } from './machines.js';
 import { infinityContinues, infinityNext } from './songs-infinity.js';
-import { SONGS, songAlbums } from './songs.js';
+import { findSet, locate, nextPlace } from './sets.js';
 
 export const MIX_BARS = 16;
 export const CUT_BARS = 4;
@@ -21,29 +21,24 @@ export const SWAP_BAR = 8;
 /** Tempos further apart than this cut instead of gliding. */
 export const MAX_GLIDE = 20;
 
-/** Built-in song ids in the order DJ mode plays them: album by album, as the SONGS list shows. */
-export function djOrder() {
-  return songAlbums().flatMap((a) => a.songs.filter(s => !s.channel).map((s) => s.id));
-}
-
-/** The song after `id` in DJ order (the first one when id is unknown), wrapping round. */
-export function nextSongId(id, order = djOrder()) {
-  const i = order.indexOf(id);
-  return order[(i + 1) % order.length];
-}
-
-/** Channels are opt-in. Unlisted projects keep looping while being edited. */
-export function nextDjSong(project) {
-  if (infinityContinues(project)) {
+/**
+ * What DJ mode plays after this project: a song with a `place` in a set, or null to keep looping (a
+ * song that is in no set). UMBRA and INFINITY go on forever when they have the set to themselves;
+ * among other songs they play one episode and move on.
+ */
+export function nextDjSong(project, place = null) {
+  const at = locate(project, place);
+  if (infinityContinues(project) && (!at || at.set.slots.length < 2)) {
     return {
       name: `${project.name} ${project.infinity.episode + 2}`,
       build: () => infinityNext(project),
+      place,
     };
   }
-  const current = SONGS.find(s => !s.channel && s.name === project.name);
-  if (!current) return null;
-  const id = nextSongId(current.id);
-  return SONGS.find(s => s.id === id);
+  const next = at && nextPlace(at);
+  if (!next) return null;
+  const set = findSet(next.set);
+  return { ...set.slots[next.i].song, place: next };
 }
 
 /** A track's job in a mix: kick and bass hand over, drums and music fade. */

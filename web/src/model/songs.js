@@ -617,11 +617,12 @@ export function songFromSearch(search) {
 }
 
 /**
- * The song list, grouped for the SONGS dialog. To regroup, edit this table only: an album is a
- * name, a line about it and the ids of its songs. A song left out of every album shows up under
- * OTHER, so nothing can get lost.
+ * The built-in sets (your own live in sets.js): a set is a list of songs that DJ mode plays in order. To regroup, edit this table
+ * only: a set is a name, a line about it and the ids of its songs. A song left out of every set
+ * shows up under OTHER, so nothing can get lost. UMBRA and INFINITY hold one song each, which
+ * plays forever.
  */
-export const ALBUMS = [
+export const SETS = [
   { name: 'FESTIVAL', about: 'MAIN STAGE EDM', songs: ['first-light', 'skyline', 'stargate', 'pulse-code', 'slapback', 'paper-planes', 'hammerfall'] },
   { name: 'HOUSE', about: 'MELODIC, DEEP, PIANO', songs: ['glass-house', 'halogen', 'mirage', 'sunlit'] },
   { name: 'TRANCE', about: 'UPLIFTING TO PSY', songs: ['rooftops', 'aurora-line', 'strobe-garden', 'northern-light', 'high-tide', 'glass-arrow', 'red-shift', 'event-horizon'] },
@@ -636,15 +637,16 @@ export const ALBUMS = [
   { name: 'CLIFF EDGE', about: 'MELODIC HOUSE & TECHNO · B2B ABOVE THE FJORD', songs: ['cliff-line', 'high-pulpit', 'fjord-glass', 'midnight-sun'] },
   { name: 'ST BARTHS', about: 'BEACH CLUB AT SUNSET', songs: ['salt-linen', 'sundowner', 'palm-shadow'] },
   { name: 'BASS & BREAKS', about: 'DRUM & BASS, GARAGE, DUBSTEP', songs: ['night-bus', 'afterburn', 'overpass', 'low-tide', 'kite-string', 'low-orbit'] },
-  { name: 'UMBRA', about: 'DARK MELODIC TECHNO · PENUMBRA', songs: ['afterglow', 'wire', 'penumbra', 'black-ice-umbra', 'dark-matter'] },
-  { name: 'INFINITY', about: 'GENERATED SETS · FRESH EPISODES IN DJ MODE', songs: ['umbra', 'infinity'] },
+  { name: 'PENUMBRA', about: 'DARK MELODIC TECHNO', songs: ['afterglow', 'wire', 'penumbra', 'black-ice-umbra', 'dark-matter'] },
+  { name: 'UMBRA', about: 'PLAYS FOREVER · DARK MELODIC TECHNO', songs: ['umbra'] },
+  { name: 'INFINITY', about: 'PLAYS FOREVER · MIXED STYLES', songs: ['infinity'] },
 ];
 
-/** The albums with their songs looked up: [{ name, about, songs: [song] }]. */
-export function songAlbums() {
+/** The sets with their songs looked up: [{ name, about, songs: [song] }]. */
+export function songSets() {
   const byId = new Map(SONGS.map((x) => [x.id, x]));
   const used = new Set();
-  const out = ALBUMS.map((a) => ({ name: a.name, about: a.about, songs: a.songs.map((id) => byId.get(id)).filter((x) => x && !used.has(x.id) && used.add(x.id)) }));
+  const out = SETS.map((a) => ({ name: a.name, about: a.about, songs: a.songs.map((id) => byId.get(id)).filter((x) => x && !used.has(x.id) && used.add(x.id)) }));
   const rest = SONGS.filter((x) => !used.has(x.id));
   if (rest.length) out.push({ name: 'OTHER', about: '', songs: rest });
   return out.filter((a) => a.songs.length);
