@@ -106,7 +106,7 @@ export class Modes {
     this.quiet = h('button.quiet', { hidden: true, on: { click: () => app.endQuiet() } });
     this.head = h('header.scr-head',
       on('set', this.set.el), on('song', this.song.el), on('song', this.kit.el), on('part', this.part.el), on('track', this.trackSeg), on('track', this.track.el),
-      on('track', app.machineBtn), on('track', app.presetBtn), on('track', app.recBtn),
+      on('track', app.machineBtn), on('track', app.presetBtn),
       this.entrySeg, app.lenBox, this.genSeg, h('span.break'),
       h('span.grow'),
       this.bankSeg, this.levels, this.master,

@@ -141,6 +141,31 @@ test('nothing picked: a song and a part go round, and a mix that has begun ends 
   assert.ok(s.mix, 'opening another mode does not cut it off');
 });
 
+test('a mix that is called off leaves the song at the last place of the part that plays', () => {
+  const s = playing();
+  s.dj = { next: () => findSong('skyline').build(), picked: () => false };
+  s.setPlayMode('dj');
+  s.startMix();
+  s.cancelMix();
+  assert.equal(s.mix, null);
+  const { song } = s.project;
+  assert.equal(s.songIndex, song.findLastIndex((e) => e.part === s.partId));
+});
+
+test('a place picked in SONG is still the place when its part was opened in PART', () => {
+  const s = playing();
+  const { song } = s.project;
+  const at = song.findLastIndex((e, i) => song.findIndex((x) => x.part === e.part) < i); // a part that comes more than once
+  s.setPlayMode('song');
+  s.setPlayMode('part');
+  s.cue(song[at].part, at);
+  s.advance();
+  s.advance();
+  s.setPlayMode('song');
+  assert.equal(s.songIndex, at);
+  assert.equal(s.partId, song[at].part);
+});
+
 test('SWING goes from what the song has itself to the most there is, and back', () => {
   const s = playing();
   for (const own of [0, 0.12, 1]) {

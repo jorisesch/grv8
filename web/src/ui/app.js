@@ -96,11 +96,11 @@ export class App {
     this.stepPage = 0;
     this.ahead = null; // a part picked while another one plays: on the screen already, not heard yet
     this.touched = null; // the part last tapped or made: PART opens it
+    this.touchedSlot = null; // and its place in the order, when it was tapped there
     this.selSteps = new Set();
     this.hoverStep = null;
     this.playStep = -1;
     this.flash = new Float64Array(MAX_TRACKS);
-    this.recording = false;
     this.message = null;
     this.powered = false;
     this.mode = MODES.includes(storage.get(MODE_KEY)) ? storage.get(MODE_KEY) : 'set';
@@ -155,6 +155,12 @@ export class App {
     this.codeView.syncFromPart(true);
   }
 
+  /** Where a slot is in the order now, or null when it is gone. */
+  slotOf(slot) {
+    const i = slot ? this.project.song.indexOf(slot) : -1;
+    return i < 0 ? null : i;
+  }
+
   /** Back to showing the part that plays. */
   leaveAhead() {
     if (!this.ahead) return;
@@ -191,6 +197,9 @@ export class App {
     const was = this.mode;
     const steps = (m) => m === 'part' || m === 'track'; // between these two the part on the screen stays, also when it is still to come
     if (!steps(mode) || !steps(this.mode)) this.ahead = null;
+    // what you change has to stay: a song on its way in steps back, and waits as it does for any open part
+    const held = steps(mode) && !this.phone && this.seq.mix ? this.djNext.name : null;
+    if (held) { this.seq.cancelMix(); this.renderBpm(); }
     this.mode = mode;
     this.heldKey = null;
     if (this.message && !this.message.error) this.message = null; // what was said about a press in the last mode
@@ -200,7 +209,8 @@ export class App {
     this.syncPlayMode();
     // the part to write is the one last tapped or made, whatever plays
     const { touched } = this;
-    if (steps(mode) && !steps(was) && this.project.parts.some((p) => p.id === touched)) this.openPart(touched);
+    if (steps(mode) && !steps(was) && this.project.parts.some((p) => p.id === touched)) this.openPart(touched, this.slotOf(this.touchedSlot));
+    if (held) this.say(`${held} WAITS UNTIL YOU ARE BACK IN SONG OR SET`, false, 4000);
     this.modes.renderMode();
     this.showEntry();
     this.renderKnobs();
@@ -378,7 +388,6 @@ export class App {
       on: { click: () => { if (this.shown !== 'track') this.setMode('track'); this.setPage(pg); } }, // from any mode: this page of the open track
       title: { trig: 'Sixteen steps of this track, large: tap to add or remove, drag to change (Q)', src: 'The sound (W)', mix: 'Level, pan, sends (E)', fx: 'Insert effects for this track (R)', lfo: 'Two LFOs for this track (T)', gen: 'Generate: Euclidean rhythm, dice, scale, and how much it changes by itself (U)', hot: 'Hot knobs on the whole mix: filter, echo, wash, rise (I). Lit while one is turned up.' }[pg],
     }, PAGE_NAMES[pg] ?? pg.toUpperCase())]));
-    this.recBtn = h('button.head-key.rec', { on: { click: () => this.toggleRec() }, title: 'Record knob moves: while playing, SOUND, MIX and FX knobs are written into the steps as they pass' }, 'REC');
     this.machineBtn = h('button.machine', { title: 'What makes the sound of this track', on: { click: () => this.pickMachine() } });
     this.knobs = Array.from({ length: 8 }, (_, i) => new Knob({
       onInput: (u) => this.knobInput(i, u),
@@ -551,7 +560,6 @@ export class App {
       r.arm.classList.toggle('on', !!t.fillArm);
     });
     this.renderMachine();
-    this.recBtn.classList.toggle('on', this.recording);
   }
 
   renderPages() {
@@ -640,8 +648,6 @@ export class App {
         stepMode = locks != null;
         locked = locks != null && locks[spec.key] != null;
         v = locked ? locks[spec.key] : base;
-        // while a knob move is being recorded, the knob shows the value going into the steps
-        if (this.recShow?.key === spec.key && performance.now() < this.recShow.until) { v = this.recShow.value; locked = true; }
         if (spec.key === 'transpose') stepUnit = 1 / 48;
       } else if (scope === 'level') {
         v = this.project.tracks[item.ti].mix.amp;
@@ -1315,7 +1321,7 @@ export class App {
     seq.addEventListener('step', (e) => {
       const { step, hits } = e.detail;
       this.playStep = step;
-      if (this.seq.recorded) { this.seq.recorded = false; this.store.changed('steps'); }
+      if (this.seq.evolved) { this.seq.evolved = false; this.store.changed('steps'); }
       const now = performance.now();
       hits?.forEach((ti) => { this.flash[ti] = now; this.trackRows[ti].led.classList.add('hit'); });
       setTimeout(() => hits?.forEach((ti) => { this.trackRows[ti]?.led.classList.remove('hit'); }), 90);
@@ -1482,13 +1488,6 @@ export class App {
     this.store.edit('all', () => { t.name = name; });
   }
 
-  toggleRec() {
-    this.recording = !this.recording;
-    if (!this.recording) this.seq.rec = null;
-    this.renderTracks();
-    this.say(this.recording ? 'REC ON: PLAY AND TURN SOUND, MIX OR FX KNOBS' : 'REC OFF');
-  }
-
   /** Sound presets for the selected track's machine: built in, plus the ones saved in this browser. */
   async pickPreset() {
     const t = this.curTrack();
@@ -1636,16 +1635,6 @@ export class App {
         else if (spec.key === 'rate') lfo.rate = LFO_RATES[n];
         else lfo.depth = Math.abs(raw) < 0.02 ? 0 : raw;
       }, group);
-      return;
-    }
-    if ((scope === 'param' || scope === 'mix') && this.recording && this.seq.playing && !this.selSteps.size && spec.key !== 'transpose') {
-      // recording: the sequencer writes the value into each trig of this track as it plays
-      this.store.checkpoint(`rec:${ti}`);
-      const prev = this.seq.rec?.track === ti ? this.seq.rec.values : {};
-      this.seq.rec = { track: ti, values: { ...prev, [spec.key]: raw }, until: performance.now() + 450 };
-      this.recShow = { key: spec.key, value: raw, until: performance.now() + 450 };
-      this.knobs[i].draw(u);
-      this.say(`REC ${spec.label} ${formatParam(spec, raw)}`, false, 600);
       return;
     }
     if ((scope === 'param' || scope === 'mix') && this.selSteps.size) {
@@ -1912,6 +1901,7 @@ export class App {
 
   cuePart(id, songIdx = null) {
     this.touched = id;
+    this.touchedSlot = this.project.song[songIdx] ?? null;
     this.seq.cue(id, songIdx);
     if (!this.seq.playing) { this.selSteps.clear(); this.renderAll(); this.codeView.syncFromPart(true); }
     else this.say(`NEXT: ${this.project.parts.find((p) => p.id === id)?.name}`);
@@ -1951,6 +1941,7 @@ export class App {
     const at = this.project.song.length;
     this.putPart(part, at);
     this.touched = part.id;
+    this.touchedSlot = this.project.song[at];
     if (!this.seq.playing) this.jumpSong(at);
     this.say(`${part.name} IS NUMBER ${at + 1}, STILL EMPTY. PRESS PART TO WRITE IT`, false, 3500);
   }
@@ -1971,6 +1962,7 @@ export class App {
     if (this.project.fills?.includes(src.id)) { // a copy of a fill is a fill
       this.store.edit('parts', (p) => { p.parts.push(copy); toggleFill(p, copy.id); });
       this.touched = copy.id;
+      this.touchedSlot = null;
       if (at == null) this.openPart(copy.id);
       this.say(`${copy.name} IS A COPY OF ${src.name}`, false, 3000);
       return;
@@ -1979,6 +1971,7 @@ export class App {
     const to = at ?? (now < 0 ? song.length : now + 1);
     this.putPart(copy, to);
     this.touched = copy.id;
+    this.touchedSlot = song[to];
     if (at == null) this.openPart(copy.id, to);
     else if (!this.seq.playing) this.jumpSong(to);
     this.say(`${copy.name} IS A COPY OF ${src.name}, NUMBER ${to + 1} OF THE SONG`, false, 3500);
@@ -2176,7 +2169,7 @@ export class App {
       { label: 'REVERSE', detail: 'play the track backwards', value: 'reverse' },
       { label: 'THIN', detail: 'drop every other hit', value: 'thin' },
       { label: 'CLEAR TRACK', detail: 'remove this track\'s steps in this part', value: 'clear' },
-      { label: 'CLEAR LOCKS', detail: 'remove locked and recorded knob values from this track in this part', value: 'unlock' },
+      { label: 'CLEAR LOCKS', detail: 'remove the steps\' own knob values from this track in this part', value: 'unlock' },
       { label: 'DOUBLE PART LENGTH', detail: 'repeat the whole part to twice its length', value: 'double' },
     ]);
     if (!tool || !this.project.parts.includes(part) || t !== this.curTrack()) return;

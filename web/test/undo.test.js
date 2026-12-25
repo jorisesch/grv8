@@ -65,3 +65,28 @@ test('an edit that changes nothing is no step, and one turned back by hand leave
   assert.equal(store.dirty, false);
   clearTimeout(store.saveTimer);
 });
+
+test('SAVE goes dark only while the song is what was saved, whatever was undone or changed after it', () => {
+  const store = open();
+  let saved = JSON.stringify(store.project);
+  const save = () => { saved = JSON.stringify(store.project); store.forget(); };
+  const same = (what) => assert.equal(store.dirty, JSON.stringify(store.project) !== saved, what);
+  // saved, undone, then changed in another way
+  bpm(store, 150);
+  save();
+  store.undo();
+  bpm(store, 160);
+  assert.ok(store.dirty);
+  let seed = 7;
+  const roll = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  for (let i = 0; i < 600; i++) {
+    const what = roll(8);
+    if (what === 0) save();
+    else if (what < 3) store.undo();
+    else if (what === 3) store.redo();
+    else if (what < 6) bpm(store, 150 + roll(4));
+    else store.edit('steps', (p) => { const row = p.parts[0].tracks[roll(3)]; const k = roll(4); row[k] = row[k] ? null : { vel: 0.8, prob: 1, len: 1 }; });
+    same(`${i}: ${what}`);
+  }
+  clearTimeout(store.saveTimer);
+});

@@ -9,7 +9,7 @@ A set holds songs, a song holds parts, a part holds tracks. **SET**, **SONG**, *
 
 | Mode | Screen | Plays | The sixteen keys | SAVE keeps |
 | --- | --- | --- | --- | --- |
-| SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | make a song the next one: it comes when the song that plays is over, and SONG shows it below the line. In PART and TRACK it waits (SET pulses) until you go back | the set |
+| SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | make a song the next one: it comes when the song that plays is over, and SONG shows it below the line. In PART and TRACK it waits (SET pulses) until you go back, even when it was already mixing in | the set |
 | SONG | its fills in a row, its parts in order, then (below a line, only to look at) the next song of the set | on through the set, as in SET; a song alone in its set, or in none, goes round | a part plays next | the song |
 | PART | its tracks, sixteen steps wide | the part | open a track | the part, with the sound of its tracks |
 | TRACK | one track, sixteen steps large | the part | the steps | the part the track sits in |
@@ -66,7 +66,6 @@ Songs are saved in the browser on each device; use SONG > MORE > **SAVE TO A FIL
 * **Length**: 16, 32, 48 or 64 steps per track and part. − and + beside LENGTH, or hold a section key and let go to make the track end there; what is added repeats the last sixteen. Hold a section key and tap another to copy its sixteen steps there (with a mouse: MORE > PATTERN TOOLS > COPY TO). A note written further on makes the track that long, with its repeats written out. The part is as long as its longest track; shorter ones go round inside it, drawn fainter. Older songs with other lengths go up to the next multiple of 16.
 * **One step**: hold a step key (or right-click it), then turn the knobs: velocity, length, chance and retrig, or its own value for any SOUND, MIX or FX knob (a red bar). Double-tap the knob to remove that value. COPY, PASTE and PASTE+NOTE (Ctrl/Cmd+C, V, Shift+V) work while a step is selected.
 * **Slides** (ACID only): a note of LENGTH 2 or more that reaches the next note makes that one slide in.
-* **REC**: while the song plays, a turned SOUND, MIX or FX knob is written into every step of that track as it passes.
 * **MORE > PATTERN TOOLS**: euclid, random, shift, reverse, thin, clear, clear locks, double the part length.
 
 ## The knobs
@@ -104,7 +103,7 @@ has no MIDI, so on an iPad or Mac without Chrome use the app.
 | Knob page ▲ ▼ | Previous / next page: STEPS SOUND MIX FX LFO GEN MASTER and the four faders |
 | Scene ▶ (right of the pads) | FILL: tap plays the fill to the end of the bar, hold keeps it going |
 | Function | STUTTER loops the last sixteenth of the mix while held |
-| Play, Stop, Record, Loop | Play, stop, REC, switch between SONG and PART |
+| Play, Stop, Loop | Play, stop, switch between SONG and PART |
 | Undo | Undo. Shift + Undo: redo |
 | Pitch wheel | The FILTER fader: down closes a low pass, up opens a high pass, letting go turns it off |
 | Mod wheel | The RISE fader |

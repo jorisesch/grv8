@@ -305,7 +305,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p class="intro">A set is a list of songs that plays from top to bottom, every song mixed into the next. After the last one it starts again.</p>
   <figure><a class="zoom" href="img/set.jpg"><img class="shot" src="img/set.jpg" width="1180" height="820" alt="SET: the songs of the set TRANCE in a list, one of them playing and the next one marked NEXT, with a key for each song below." loading="lazy"></a><figcaption><b>SET</b>: what plays, what comes next, and a key for every song.</figcaption></figure>
   <ul class="list">
-    <li>Tap a song, or its key, to play it <b>next</b>. It comes when the song that plays is over; the screen says how many parts are left, and SONG shows it below the line. Changed your mind? Tap another one, or the song that plays to go back to the order of the set. In PART and TRACK the part goes round for as long as you work on it: the song waits and <b>SET</b> pulses until you go back to SET or SONG. When nothing plays, a tap opens the song.</li>
+    <li>Tap a song, or its key, to play it <b>next</b>. It comes when the song that plays is over; the screen says how many parts are left, and SONG shows it below the line. Changed your mind? Tap another one, or the song that plays to go back to the order of the set. In PART and TRACK the part goes round for as long as you work on it: the song waits and <b>SET</b> pulses until you go back to SET or SONG. When nothing plays, a tap opens the song. That also holds for a song that was already mixing in: it steps back, so nothing you change is lost.</li>
     <li><b>Drag</b> a row to move it. <b>×</b> takes a song out of the set; the song itself stays. <span class="key">+ Add song</span> lists every song, yours first; the list stays open for more. <span class="key">+ New song</span> above that list starts an empty one that is in the set at once. All of this works while the set plays.</li>
     <li>The name at the top opens another set. <span class="key">More</span> makes a new set, copies, renames or deletes one.</li>
     <li><span class="key">Save</span> keeps the changes to the set.</li>
@@ -417,8 +417,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <h3>More</h3>
   <ul class="list">
     <li><b>Slides</b> (ACID only): a note of LENGTH 2 or more that reaches the next note makes that one slide in. Such steps show a small arrow.</li>
-    <li><span class="key red">Rec</span> records knob moves. While the song plays, turn a SOUND, MIX or FX knob and the value is written into each step of that track as it passes.</li>
-    <li><span class="key">More</span> › <b>Pattern tools</b>: spread hits evenly, a random pattern, shift, reverse, thin out, clear the track or its recorded knob values.</li>
+    <li><span class="key">More</span> › <b>Pattern tools</b>: spread hits evenly, a random pattern, shift, reverse, thin out, clear the track or its steps' own knob values.</li>
     <li><span class="key">More</span> also copies the track (muted at first), renames it or deletes it, in every part.</li>
   </ul>
 </section>
@@ -603,7 +602,7 @@ pad:   <span class="n">a3+c4+e4</span> _ _ _   . . . .   <span class="c">chords 
       <tr><td>Knob page ▲ ▼</td><td>Previous or next page: STEPS, SOUND, MIX, FX, LFO, GEN, MASTER and the four faders.</td></tr>
       <tr><td>Scene ▶</td><td>FILL: tap plays the fill to the end of the bar, hold keeps it going.</td></tr>
       <tr><td>Function</td><td>STUTTER loops the last sixteenth of the mix while held.</td></tr>
-      <tr><td>Play, Stop, Record, Loop</td><td>Play, stop, REC, switch between SONG and PART.</td></tr>
+      <tr><td>Play, Stop, Loop</td><td>Play, stop, switch between SONG and PART.</td></tr>
       <tr><td>Undo</td><td>Undo. Shift + Undo: redo.</td></tr>
       <tr><td>Pitch wheel</td><td>The FILTER fader: down closes a low pass, up opens a high pass, letting go turns it off.</td></tr>
       <tr><td>Mod wheel</td><td>The RISE fader.</td></tr>

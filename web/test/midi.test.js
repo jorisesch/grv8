@@ -40,7 +40,7 @@ function rig(names = ['Launchkey MK4 49 MIDI', 'Launchkey MK4 49 DAW']) {
   const calls = [];
   const log = (name) => (...a) => calls.push([name, ...a]);
   const host = {
-    playing: false, songMode: false, recording: false, page: 'trig', trackIndex: 0, trackCount: 10, partCount: 3, hasFill: true,
+    playing: false, songMode: false, page: 'trig', trackIndex: 0, trackCount: 10, partCount: 3, hasFill: true,
     part: (i) => (i < 3 ? { name: `P${i}`, color: '#ff0000', current: i === 0, queued: i === 1 } : null),
     currentPart: () => ({ name: 'P0' }),
     track: (i) => (i < 10 ? { name: `T${i}`, mute: i === 2, solo: false, arm: false, selected: i === 0, level: 0.5, levelText: '50%' } : null),

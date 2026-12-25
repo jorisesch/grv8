@@ -128,7 +128,6 @@ html:not(.phone) .under { display: none; }
 .choose b { display: block; }
 .choose.kit { display: flex; align-items: center; gap: 9px; font-size: 14px; }
 .head-key { flex: none; height: 44px; padding: 0 13px; font-size: 12px; white-space: nowrap; }
-.head-key.rec.on { color: #111; background: var(--accent); box-shadow: 0 0 10px rgba(255,79,46,0.5); }
 button.machine { flex: 0 1 auto; min-width: 90px; height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; background: #070707; border: 1px solid var(--line); border-radius: 3px; padding: 0 12px; font: 700 13px var(--mono); }
 .grow { flex: 1; }
 .scr-body { flex: 1; min-height: 0; display: flex; gap: 12px; }

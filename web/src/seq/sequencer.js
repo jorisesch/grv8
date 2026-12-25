@@ -84,7 +84,7 @@ export class Sequencer extends EventTarget {
     this.nextTime = 0;
     this.pos = 0;          // steps since play, the LFO clock
     this.fillIndex = 0;    // which of the project's fill parts FILL plays
-    this.rec = null;       // { track, values, until }: knob moves being recorded
+    this.evolved = false;  // GEN wrote a change into the part
     this.genHomes = new GenHomes(); // what tracks with GEN on drift around
     this.tied = [];        // per track: { note, until } of the last note, for slides
     // DJ mode (see model/dj.js): { next() -> project, picked() -> bool, waits() -> bool, started(plan), handover(project, plan) }.
@@ -276,7 +276,7 @@ export class Sequencer extends EventTarget {
     } else if (this.queued) {
       this.partId = this.queued;
       this.queued = null;
-      if (this.songMode) {
+      if (this.songMode || this.queuedSong != null) { // PART keeps the place too, for when SONG goes on from here
         const song = this.project.song;
         // the entry that was picked; else the current one when it is this part; else its first entry
         let idx = song[this.queuedSong]?.part === this.partId ? this.queuedSong
@@ -337,11 +337,14 @@ export class Sequencer extends EventTarget {
     this.dj.started?.(plan, b);
   }
 
-  /** Ends a mix early: A just carries on. */
+  /** Ends a mix early: A just carries on, from the last place in its order of the part that plays. */
   cancelMix() {
     if (!this.mix) return;
     this.mix = null;
-    if (this.songMode && this.project.song.length) this.songIndex = this.project.song.length - 1;
+    const { song } = this.project;
+    const at = song.findLastIndex((e) => e.part === this.partId);
+    this.songIndex = at >= 0 ? at : Math.max(0, song.length - 1);
+    this.songRepeat = 0;
   }
 
   /** How late every second step of a song comes, 0 to 1: its own swing, and what the SWING effect adds towards the most there is. */
@@ -449,17 +452,11 @@ export class Sequencer extends EventTarget {
           if (next) {
             this.genHomes.wrote(part.id, ti, next);
             for (let k = 0; k < part.length; k++) part.tracks[ti][k] = k < tl ? next[k] : null;
-            this.recorded = true;
+            this.evolved = true;
           }
         }
       }
       const step = stepAt(src, ti, i);
-      // Recording knob moves: the value is written into each trig the playhead passes.
-      const rec = this.rec;
-      if (rec && rec.track === ti && step && src === part && performance.now() < rec.until) {
-        step.locks = { ...(step.locks ?? {}), ...rec.values };
-        this.recorded = true;
-      }
       if (!step || track.mute || (anySolo && !track.solo)) return;
       if ((step.prob ?? 1) < 1 && Math.random() > step.prob) return;
       // DJ mode: while mixing into the next song this track fades, hands over or morphs
