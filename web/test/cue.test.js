@@ -49,7 +49,7 @@ test('outside song mode, cueing the playing part keeps it looping and drops anot
   assert.equal(s.partId, 'BUILD');
 });
 
-test('PART holds the current part, SONG wraps the chain and DJ alone triggers a mix', () => {
+test('PART holds the current part, SONG wraps the chain and with nothing picked DJ alone triggers a mix', () => {
   const s = seqFor(['INTRO', 'BUILD', 'DROP']);
   let mixes = 0;
   s.dj = { next: () => { mixes++; return null; } };
@@ -71,7 +71,7 @@ test('PART holds the current part, SONG wraps the chain and DJ alone triggers a 
   assert.equal(mixes, 1);
 });
 
-test('changing between DJ and SONG preserves repeats and cancels a pending mix', () => {
+test('changing between DJ and SONG preserves repeats and lets a mix that has begun go on', () => {
   const s = seqFor(['INTRO', 'DROP']);
   s.project.song[0].repeat = 4;
   s.setPlayMode('song', 0);
@@ -81,9 +81,9 @@ test('changing between DJ and SONG preserves repeats and cancels a pending mix',
   s.setPlayMode('song');
   assert.equal(s.songRepeat, 1);
   s.setPlayMode('dj', 1);
-  s.mix = {};
+  const mix = s.mix = {};
   s.setPlayMode('song');
-  assert.equal(s.mix, null);
+  assert.equal(s.mix, mix);
   assert.equal(s.playMode, 'song');
 });
 

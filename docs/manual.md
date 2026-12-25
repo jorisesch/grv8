@@ -9,7 +9,7 @@ A set holds songs, a song holds parts, a part holds tracks. **SET**, **SONG**, *
 
 | Mode | Screen | Plays | The sixteen keys | SAVE keeps |
 | --- | --- | --- | --- | --- |
-| SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | play a song next; twice: mix it in when the part ends | the set |
+| SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | play a song next; twice: mix it in when the part ends. It also comes when another mode is opened: in SONG after the last part, in PART and TRACK when the part ends | the set |
 | SONG | its parts in order, then its fills | the song, round and round | a part plays next, a fill (red key) at once | the song |
 | PART | its tracks, sixteen steps wide | the part | open a track | the part, with the sound of its tracks |
 | TRACK | one track, sixteen steps large | the part | the steps | the part the track sits in |

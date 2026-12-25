@@ -86,7 +86,8 @@ export class Sequencer extends EventTarget {
     this.rec = null;       // { track, values, until }: knob moves being recorded
     this.genHomes = new GenHomes(); // what tracks with GEN on drift around
     this.tied = [];        // per track: { note, until } of the last note, for slides
-    // DJ mode (see model/dj.js): { next() -> project, started(plan), handover(project, plan) }
+    // DJ mode (see model/dj.js): { next() -> project, picked() -> bool, started(plan), handover(project, plan) }.
+    // Without a pick only the 'dj' play mode goes on to the next song; a picked one comes in every play mode.
     this.dj = null;
     this.mixSoon = false;  // NEXT SONG was asked for: the mix starts when this part ends
     this.mix = null;       // while a song mixes into the next: { plan, b, step, tied }
@@ -158,9 +159,18 @@ export class Sequencer extends EventTarget {
     this.emit('queue', { partId: null });
   }
 
-  /** DJ mode: mix into the next song when this part ends, rather than at the end of the form. */
+  /** Is a next song asked for by hand? It wins over going round, whatever goes round. */
+  get picked() { return !!this.dj?.picked?.(); }
+
+  /** The next song mixes in when this part ends: it was asked for, or it was picked and the part would go round for ever. */
+  get comesNow() { return this.mixSoon || (this.picked && !this.songMode); }
+
+  /** How many more parts play before a picked song mixes in at the end of the form. */
+  get partsLeft() { return this.songMode ? Math.max(0, this.project.song.length - 1 - this.songIndex) : 0; }
+
+  /** Mix into the next song when this part ends, rather than at the end of the form. */
   mixNext(on = true) {
-    this.mixSoon = on && this.playing && this.playMode === 'dj' && !!this.dj && !this.mix;
+    this.mixSoon = on && this.playing && !!this.dj && !this.mix;
     this.emit('queue', { partId: this.queued });
   }
 
@@ -210,7 +220,6 @@ export class Sequencer extends EventTarget {
     if (!['dj', 'song', 'part'].includes(mode)) throw new RangeError('Unknown play mode');
     if (!song.length) mode = 'part';
     if (mode === this.playMode && index == null) return;
-    if (mode !== 'dj') { this.cancelMix(); this.mixSoon = false; }
     const wasChain = this.songMode;
     this.playMode = mode;
     // Drop a pending chain jump, but keep a part explicitly cued from the grid.
@@ -261,7 +270,7 @@ export class Sequencer extends EventTarget {
 
   advance() {
     this.stepIndex = 0;
-    const asked = this.mixSoon && !this.queued;
+    const asked = this.comesNow && !this.queued && !this.mix;
     this.mixSoon = false;
     if (asked) this.startMix(this.partId);
     const gone = this.slotGone;
@@ -295,7 +304,7 @@ export class Sequencer extends EventTarget {
       this.partId = song[this.songIndex].part;
       // DJ mode: reaching the last entry of the chain (or coming round to the top) starts the mix
       const last = song.length - 1;
-      if (this.playMode === 'dj' && this.dj && !this.mix && ((this.songIndex === last && prevIdx !== last) || (prevIdx === last && this.songIndex === 0))) this.startMix();
+      if ((this.playMode === 'dj' || this.picked) && this.dj && !this.mix && ((this.songIndex === last && prevIdx !== last) || (prevIdx === last && this.songIndex === 0))) this.startMix();
     }
     this.emit('queue', { partId: this.queued });
     const at = this.nextTime;
@@ -333,7 +342,7 @@ export class Sequencer extends EventTarget {
     this.dj.started?.(plan, b);
   }
 
-  /** Ends a mix early: A just carries on (DJ switched off). */
+  /** Ends a mix early: A just carries on. */
   cancelMix() {
     if (!this.mix) return;
     this.mix = null;
@@ -383,7 +392,7 @@ export class Sequencer extends EventTarget {
     const at = this.nextTime;
     this.later(at, () => {
       this.emit('part', { partId: this.partId });
-      this.emit('song', { on: true, index: this.songIndex, repeat: 0 });
+      this.emit('song', { on: this.songMode, index: this.songIndex, repeat: 0 });
     });
   }
 

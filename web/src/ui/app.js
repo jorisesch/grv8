@@ -858,12 +858,12 @@ export class App {
       this.seq.mixNext(false);
       this.say(`${song.name} IS PLAYING`);
     } else if (this.nextUp()?.place?.k === k) {
+      this.cue = k; // asked for by hand, so it comes also when another mode is opened
       this.seq.mixNext();
       this.say(`${song.name} MIXES IN WHEN THIS PART ENDS`, false, 2600);
     } else {
       this.cue = k;
       this.seq.mixNext(false);
-      this.say(`NEXT SONG: ${song.name}. TAP IT AGAIN TO MIX IT IN NOW`, false, 2600);
     }
     this.modes.render();
   }
@@ -977,6 +977,7 @@ export class App {
   /** What the sequencer asks DJ mode for: the next song, and the handover when the mix is over. */
   bindDj() {
     this.seq.dj = {
+      picked: () => !!this.cue,
       next: () => {
         this.djNext = this.nextUp();
         const b = this.djNext?.build();
@@ -1157,6 +1158,7 @@ export class App {
     this.pendingPlay = null;
     this.seq.stop(); this.playStep = -1;
     this.ahead = null;
+    this.cue = null;
     this.renderPlayhead(); this.codeView.markStep(-1);
   }
 
