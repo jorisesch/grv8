@@ -243,10 +243,10 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p class="intro">Open GRV-8 and click anywhere (or press any key) to start the engine: browsers only allow sound after a click. The light next to the logo turns green when it is ready.</p>
   <ul class="list">
     <li>Press <span class="key">▶</span> or <kbd>Space</kbd> to play. The play triangle breathes green until you do.</li>
-    <li><span class="key">New</span> starts a clean song: one empty part and no chain, on the eight starter sounds or keeping the sounds and tempo of the song you have open.</li>
+    <li><span class="key">New song</span> starts a clean song: one empty part and no chain, on the eight starter sounds or keeping the sounds and tempo of the song you have open.</li>
     <li><span class="key">Songs</span> opens the list of every song, <span class="key">Sets</span> the sets they are played in. Every song is made of parts (intro, build, drop, break…) that you can switch while it plays.</li>
     <li>Drag the tempo up or down, scroll on it, or double-click it to type a number.</li>
-    <li><span class="key">Undo</span> and <span class="key">Redo</span> (<kbd>Ctrl Z</kbd>, <kbd>Ctrl Shift Z</kbd>) take back anything, including loading a song.</li>
+    <li><kbd>Ctrl Z</kbd> takes back anything, including loading a song, and <kbd>Ctrl Shift Z</kbd> puts it back. On a Mac, <kbd>⌘ Z</kbd> works too.</li>
     <li><span class="key">Save</span> downloads the song as a file, <span class="key">Load</span> opens one. Your work is also kept in the browser on that device.</li>
   </ul>
   <div class="note"><p>After one visit online, GRV-8 keeps working with no connection, so it plays fine on a plane. Everything it needs, the engine and all sounds included, is stored on the device.</p></div>
@@ -259,8 +259,8 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <div class="side-fig">
     <div>
       <p class="intro"><span class="key">Songs</span> is one long list of every song. <span class="key">Sets</span> is where songs get an order: a set is a list of songs that DJ plays from top to bottom. Click a set to fold it open and pick the song to start from. Choose a play mode above the arrangement. <b>DJ</b> mixes into the next song, <b>SONG</b> repeats the arrangement and <b>PART</b> repeats the selected part.</p>
-      <p>Loading a song replaces what you had, and <b>Undo</b> brings yours back. To hold on to a song of yours, choose <b>+ Keep the open song</b> at the top of the Songs list: it then sits among the others and can go into a set.</p>
-      <p>To write your own, press <span class="key">New</span>. <b>Empty</b> gives you one blank 16-step part on the eight starter sounds at 120 BPM; <b>Keep these sounds</b> keeps the open song's tracks and tempo and clears every note. Add parts with <span class="key">New</span> and chain them with <span class="key">+Add</span>.</p>
+      <p>Loading a song replaces what you had (<kbd>Ctrl Z</kbd> brings yours back). To hold on to a song of yours, choose <b>+ Keep the open song</b> at the top of the Songs list: it then sits among the others and can go into a set.</p>
+      <p>To write your own, press <span class="key">New song</span>. <b>Empty</b> gives you one blank 16-step part on the eight starter sounds at 120 BPM; <b>Keep these sounds</b> keeps the open song's tracks and tempo and clears every note. Add parts with <span class="key">+Part</span> and drag them into the row below.</p>
       <h3>Form</h3>
       <p><span class="key">Form</span> rearranges the song's parts into another shape: classic, short, big build, double drop, breakdown, journey or DJ tool. It picks parts by name (INTRO, VERSE, BUILD, DROP, BREAK, OUTRO and similar), so it works on your own songs too.</p>
     </div>
@@ -305,7 +305,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
         <li><b>Arrange the form</b> by dragging, also while it plays. Drag a part into the row to add it, as often as you like. Drag a slot to move it, or off the row to take it out. If the row is long enough to scroll, press a moment before you drag on a touch screen.</li>
       </ul>
     </div>
-    <figure><a class="zoom" href="img/side.jpg"><img class="shot" src="img/side.jpg" width="284" height="360" alt="The parts panel: INTRO, BUILD, DROP, BREAK, FILL and OUTRO, the FILL and STUTTER buttons, and the song chain." loading="lazy"></a><figcaption>Parts, FILL and STUTTER, and the song chain.</figcaption></figure>
+    <figure><a class="zoom" href="img/side.jpg"><img class="shot" src="img/side.jpg" width="304" height="457" alt="The parts panel: INTRO, BUILD, DROP, BREAK, FILL and OUTRO, the FILL and STUTTER buttons, and the song chain." loading="lazy"></a><figcaption>Parts, FILL and STUTTER, and the song chain.</figcaption></figure>
   </div>
 
   <h3>Fills</h3>
@@ -314,7 +314,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p>Each track has an <span class="key">F</span> button. With F lit on some tracks, FILL changes only those tracks and the rest carry on. With no F lit, FILL changes every track.</p>
 
   <h3>Part buttons</h3>
-  <p><span class="key">NEW</span>, <span class="key">CPY</span>, <span class="key">NME</span>, <span class="key">CLR</span> and <span class="key">DEL</span> work on the part you are editing. <span class="key">Tools</span> below the step keys edits the selected track in that part. Double Part Length affects every track in the part. All of it can be undone.</p>
+  <p><span class="key">+PART</span> makes a new empty part. <span class="key">CPY</span>, <span class="key">NME</span>, <span class="key">CLR</span> and <span class="key">DEL</span> work on the part you are editing. <span class="key">Tools</span> below the step keys edits the selected track in that part. Double Part Length affects every track in the part. All of it can be undone.</p>
 </section>
 
 <!-- ============================================================ -->
@@ -332,9 +332,9 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
           <tr><td><span class="key">G</span></td><td>Let the track evolve (see <a href="#gen">Generative tracks</a>).</td></tr>
         </tbody>
       </table></div>
-      <p><span class="key">NEW</span> adds a track (up to 16). <span class="key">CPY</span> duplicates its sound, settings and steps across all parts. The copy starts muted, including in saved scenes. <span class="key">NME</span> renames the selected track and <span class="key">DEL</span> removes it from every part. Number keys <kbd>1</kbd>–<kbd>0</kbd> select tracks.</p>
+      <p><span class="key">+TRACK</span> adds a track (up to 16). <span class="key">CPY</span> duplicates its sound, settings and steps across all parts. The copy starts muted, including in saved scenes. <span class="key">NME</span> renames the selected track and <span class="key">DEL</span> removes it from every part. Number keys <kbd>1</kbd>–<kbd>0</kbd> select tracks.</p>
     </div>
-    <figure><a class="zoom" href="img/tracks.jpg"><img class="shot" src="img/tracks.jpg" width="204" height="493" alt="The track list: KICK, CLAP, C.HAT, O.HAT, SWEEP, BASS, STAB and PAD, each with M, S, F and G buttons, and the scene buttons below." loading="lazy"></a></figure>
+    <figure><a class="zoom" href="img/tracks.jpg"><img class="shot" src="img/tracks.jpg" width="204" height="464" alt="The track list: KICK, CLAP, C.HAT, O.HAT, SWEEP, BASS, STAB and PAD, each with M, S, F and G buttons, and the scene buttons below." loading="lazy"></a></figure>
   </div>
 
   <h3>Scenes</h3>

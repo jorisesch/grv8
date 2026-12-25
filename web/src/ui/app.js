@@ -162,6 +162,9 @@ export class App {
     }
   }
 
+  /** Undo lives on the keyboard (and on the Launchkey), so messages mention it only where there is likely to be one. */
+  get undoHint() { return window.matchMedia('(any-pointer: fine)').matches ? ' (CTRL+Z TO GO BACK)' : ''; }
+
   get phone() { return !!this.phoneMq?.matches; }
 
   /** Phone layout on or off, following the window size. */
@@ -283,9 +286,7 @@ export class App {
     this.nameEl = h('input.project-name', { spellcheck: false, on: { change: (e) => this.store.edit('meta', (p) => { p.name = e.target.value.toUpperCase().slice(0, 24); }) } });
     const fileInput = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, on: { change: (e) => this.importFile(e.target.files[0]) } });
     this.menu = h('div.menu',
-      h('button.small', { on: { click: () => this.newSong() }, title: 'Start a new empty song (undo brings this one back)' }, 'NEW'),
-      h('button.small', { on: { click: () => this.store.undo() }, title: 'Undo (ctrl+z)' }, 'UNDO'),
-      h('button.small', { on: { click: () => this.store.redo() }, title: 'Redo (ctrl+shift+z)' }, 'REDO'),
+      h('button.small', { on: { click: () => this.newSong() }, title: 'Start a new empty song' }, 'NEW SONG'),
       h('button.small', { on: { click: () => this.exportFile() }, title: 'Save the project as a JSON file' }, 'SAVE'),
       h('button.small', { on: { click: () => fileInput.click() }, title: 'Load a project JSON file' }, 'LOAD'),
       h('button.small.songs', { on: { click: () => this.pickSong() }, title: 'Every song, in one list' }, 'SONGS'),
@@ -313,7 +314,7 @@ export class App {
     const action = (label, title, click) => h('button.mini', { title, 'aria-label': `${label} — ${title}`, on: { click } }, label);
     const strip = h('aside.tracks',
       h('div.panel-title.edit-head', 'TRACKS', this.cpuTexts[1], h('div.title-actions',
-        action('NEW', `New track (up to ${MAX_TRACKS})`, () => this.addTrack()),
+        action('+TRACK', `New track (up to ${MAX_TRACKS})`, () => this.addTrack()),
         action('CPY', 'Copy this track across all parts, initially muted', () => this.copyTrack()),
         action('NME', 'Rename the selected track', () => this.renameTrack()),
         action('DEL', 'Delete this track from all parts', () => this.removeTrack()))),
@@ -379,7 +380,7 @@ export class App {
     this.djLine = h('div.dj-line');
     const side = h('aside.side',
       h('div.panel-title.edit-head.parts-head', 'PARTS', h('div.title-actions',
-        action('NEW', 'New empty part', () => this.newPart()),
+        action('+PART', 'New empty part', () => this.newPart()),
         action('CPY', 'Copy this part', () => this.copyPart()),
         action('NME', 'Rename this part', () => this.renamePart(this.editPart().id)),
         action('CLR', 'Clear all steps of this part', () => this.clearPart()),
@@ -1188,7 +1189,7 @@ export class App {
     if (this.project.tracks.length <= MIN_TRACKS) { this.say(`KEEP AT LEAST ${MIN_TRACKS} TRACKS`, true); return; }
     const name = this.curTrack().name;
     this.store.edit('all', (p) => removeTrack(p, this.track));
-    this.say(`REMOVED ${name} (UNDO TO GO BACK)`, false, 3000);
+    this.say(`REMOVED ${name}${this.undoHint}`, false, 3000);
   }
 
   async renameTrack() {
@@ -1251,10 +1252,10 @@ export class App {
       let where;
       this.store.edit('all', (p) => { keepKit(p); where = saveSongKit(p); });
       if (where === 'full') this.say('KEPT FOR NOW, BUT NO ROOM ON THIS DEVICE TO REMEMBER IT', true, 4000);
-      else this.say(`${on} IS NOW ${this.project.name}'S OWN KIT (UNDO TO GO BACK)`, false, 3500);
+      else this.say(`${on} IS NOW ${this.project.name}'S OWN KIT${this.undoHint}`, false, 3500);
     } else if (choice.drop) {
       this.store.edit('all', (p) => { dropOwnKit(p); saveSongKit(p); });
-      this.say(`${this.project.name} SOUNDS AS IT CAME (UNDO TO GO BACK)`, false, 3500);
+      this.say(`${this.project.name} SOUNDS AS IT CAME${this.undoHint}`, false, 3500);
     } else if (choice.original) {
       if (!on) { this.say('ALREADY THE SONG\'S OWN SOUNDS'); return; }
       let n = 0;
@@ -1269,7 +1270,7 @@ export class App {
     } else {
       let n = 0;
       this.store.edit('all', (p) => { n = applyKit(p, choice.kit); });
-      this.say(`KIT ${choice.kit.name}: ${n} SOUNDS CHANGED (UNDO TO GO BACK)`, false, 3000);
+      this.say(`KIT ${choice.kit.name}: ${n} SOUNDS CHANGED${this.undoHint}`, false, 3000);
     }
   }
 
@@ -1642,7 +1643,7 @@ export class App {
   clearPart() {
     const part = this.editPart();
     this.store.edit('steps', () => { part.tracks = part.tracks.map(() => new Array(part.length).fill(null)); });
-    this.say(`CLEARED ${part.name} (CTRL+Z TO UNDO)`);
+    this.say(`CLEARED ${part.name}${this.undoHint}`);
   }
 
   deletePart() {
@@ -1659,7 +1660,7 @@ export class App {
     if (this.hold) this.hold.partId = this.seq.partId;
     this.seq.queued = null;
     this.seq.queuedSong = null;
-    this.say(`DELETED ${part.name} (CTRL+Z TO UNDO)`);
+    this.say(`DELETED ${part.name}${this.undoHint}`);
     this.renderAll();
     this.codeView.syncFromPart(true);
   }
@@ -1709,7 +1710,7 @@ export class App {
     this.store.edit('parts', (p) => { p.parts.push(part); toggleFill(p, part.id); });
     this.seq.fillIndex = this.project.fills.indexOf(part.id);
     this.renderParts();
-    this.say(`NEW FILL: ${part.name} (CTRL+Z TO UNDO)`);
+    this.say(`NEW FILL: ${part.name}${this.undoHint}`);
   }
 
   bindFill() {
@@ -1809,7 +1810,7 @@ export class App {
     if (this.seq.songMode) { this.seq.songIndex = 0; this.seq.songRepeat = 0; }
     else if (!this.seq.playing) this.seq.setPlayMode('song', 0);
     this.renderSong();
-    this.say(`FORM: ${FORMS.find((f) => f.id === id).name} · ${chainBars(this.project, chain)} BARS (UNDO TO GO BACK)`, false, 3000);
+    this.say(`FORM: ${FORMS.find((f) => f.id === id).name} · ${chainBars(this.project, chain)} BARS${this.undoHint}`, false, 3000);
   }
 
   /** Pattern tools for the selected track in the current part. */
@@ -1855,7 +1856,7 @@ export class App {
     }
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say(`${tool.toUpperCase()} · ${t.name} (UNDO TO GO BACK)`);
+    this.say(`${tool.toUpperCase()} · ${t.name}${this.undoHint}`);
   }
 
   bindBpm() {
@@ -1987,7 +1988,7 @@ export class App {
     this.selSteps.clear();
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say('NEW SONG: TAP STEPS TO WRITE (CTRL+Z BRINGS THE OLD ONE BACK)', false, 4000);
+    this.say(`NEW SONG: TAP STEPS TO WRITE${this.undoHint}`, false, 4000);
   }
 
   /** Replaces the project with a song from the lists (undo brings the old one back). `place` is its slot in the set it was picked from. */

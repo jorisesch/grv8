@@ -83,7 +83,7 @@ export function bindFormDrag(app) {
     } else if (land && p.list === songList) {
       const from = app.project.song.indexOf(p.slot); // the song can have changed under the finger
       if (from >= 0 && p.gap != null) app.moveSlotTo(from, p.gap);
-      else if (from >= 0) { app.removeSong(from); app.say(`${p.name} TAKEN OUT OF THE SONG (UNDO TO GO BACK)`, false, 2600); }
+      else if (from >= 0) { app.removeSong(from); app.say(`${p.name} TAKEN OUT OF THE SONG${app.undoHint}`, false, 2600); }
     }
     app.renderParts();
     app.renderSong();
