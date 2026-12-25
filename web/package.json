@@ -15,7 +15,6 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.20.0",
     "supersonic-scsynth": "0.106.0",
     "supersonic-scsynth-core": "0.106.0"
   },

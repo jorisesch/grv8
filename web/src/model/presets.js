@@ -316,6 +316,9 @@ const soundOf = (track) => ({ machine: track.machine, params: { ...track.params 
 /** The kit that is on, or null when the song plays its own sounds. */
 export function activeKit(project) { return project.kit?.name ?? null; }
 
+/** What to call the sounds a project has now: the kit it wears, the one kept as its own, or ORIGINAL. */
+export function kitName(project) { return activeKit(project) ?? project.ownKit?.name ?? 'ORIGINAL'; }
+
 /** Puts back the sounds the song had before any kit. Returns how many tracks changed. */
 export function restoreOriginalKit(project) {
   const base = project.kit?.base;

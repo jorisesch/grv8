@@ -68,6 +68,9 @@ export class Store extends EventTarget {
     try { localStorage.setItem(KEY, JSON.stringify(this.project)); } catch (e) { console.warn('autosave failed', e); }
   }
 
+  /** Starts afresh: nothing before now can come back. DJ mode does this when the next song takes over. */
+  forget() { this.undoStack = []; this.redoStack = []; this.pending = null; }
+
   undo() { this.swap(this.undoStack, this.redoStack); }
   redo() { this.swap(this.redoStack, this.undoStack); }
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MACHINES, FX_PARAMS } from '../src/model/machines.js';
 import { applyLfos, lfoValue, LFO_WAVES } from '../src/model/lfo.js';
-import { addTrack, captureScene, copyTrack, demoProject, recallScene, removeTrack, sceneIsOn, toggleFill, validateProject, MAX_TRACKS } from '../src/model/project.js';
+import { addTrack, copyTrack, demoProject, removeTrack, toggleFill, validateProject, MAX_TRACKS } from '../src/model/project.js';
 import { KITS, PRESETS, restoreOriginalKit, applyKit, kitFromProject, roleOfTrack } from '../src/model/presets.js';
 import { voiceMessages } from '../src/seq/sequencer.js';
 import { SONGS, songFromSearch } from '../src/model/songs.js';
@@ -91,12 +91,10 @@ test('voices: a lock beats the LFO, effects travel only when used, acid slides a
 
 test('tracks can be added up to 16 and removed, in every part', () => {
   const p = demoProject();
-  p.scenes[0] = { mutes: p.tracks.map(() => false) };
   while (p.tracks.length < MAX_TRACKS) assert.ok(addTrack(p, 'tom') >= 0);
   assert.equal(addTrack(p, 'tom'), -1);
   assert.equal(new Set(p.tracks.map((t) => t.name)).size, MAX_TRACKS, 'names stay unique');
   for (const part of p.parts) assert.equal(part.tracks.length, MAX_TRACKS);
-  assert.equal(p.scenes[0].mutes.length, MAX_TRACKS);
   const kept = JSON.stringify(p.parts[2].tracks[5]);
   assert.ok(removeTrack(p, 0));
   assert.equal(JSON.stringify(p.parts[2].tracks[4]), kept);
@@ -106,40 +104,14 @@ test('tracks can be added up to 16 and removed, in every part', () => {
 test('a project saved before these features still loads', () => {
   const p = JSON.parse(JSON.stringify(demoProject()));
   for (const t of p.tracks) { delete t.lfos; for (const s of FX_PARAMS) delete t.mix[s.key]; }
-  delete p.fills; delete p.scenes;
+  delete p.fills;
+  p.scenes = [{ mutes: p.tracks.map(() => true) }, null, null, null];
   validateProject(p);
   assert.equal(p.tracks[0].lfos.length, 2);
   assert.equal(p.tracks[0].mix.fxLpf, 20000);
   assert.deepEqual(p.fills, [p.fillPart]);
-  assert.equal(p.scenes.length, 4);
-});
-
-test('a scene keeps mutes and solos, through added and removed tracks and a save', () => {
-  let p = demoProject();
-  p.tracks[1].mute = true;
-  p.tracks[3].solo = true;
-  p.scenes[0] = captureScene(p);
-  assert.ok(sceneIsOn(p, p.scenes[0]));
-  p.tracks[3].solo = false;
-  assert.ok(!sceneIsOn(p, p.scenes[0]), 'a solo change alone leaves the scene');
-  p.tracks[1].mute = false;
-  p.tracks[5].solo = true;
-  addTrack(p, 'tom');
-  removeTrack(p, 0);
-  p = validateProject(JSON.parse(JSON.stringify(p)));
-  recallScene(p, p.scenes[0]);
-  assert.deepEqual(p.tracks.flatMap((t, i) => (t.mute ? [i] : [])), [0]);
-  assert.deepEqual(p.tracks.flatMap((t, i) => (t.solo ? [i] : [])), [2]);
-});
-
-test('a scene saved before solos were stored recalls with no solo', () => {
-  const p = demoProject();
-  p.scenes[0] = { mutes: p.tracks.map((_, i) => i === 1) };
-  validateProject(p);
-  p.tracks[2].solo = true;
-  recallScene(p, p.scenes[0]);
-  assert.ok(p.tracks[1].mute);
-  assert.ok(!p.tracks.some((t) => t.solo));
+  assert.equal(p.scenes, undefined, 'the scenes GRV-8 had are dropped');
+  assert.ok(!p.tracks.some((t) => t.mute));
 });
 
 test('several parts can be fills', () => {
@@ -220,13 +192,13 @@ test('ORIGINAL brings a song\'s own sounds back after one or more kits', async (
 
 test('the code view marks one step span per step, like the parser counts them', async () => {
   const { highlight } = await import('../src/ui/code.js');
-  const { parsePart, printPart } = await import('../src/model/notation.js');
+  const { printPart, tokenize } = await import('../src/model/notation.js');
   for (const song of SONGS) {
     const p = song.build();
     for (const part of p.parts) {
-      for (const line of printPart(part, p.tracks).split('\n').slice(1)) {
+      for (const [ti, line] of printPart(part, p.tracks).split('\n').slice(1).entries()) {
         const spans = (highlight(line).match(/class="st/g) ?? []).length;
-        assert.equal(spans, parsePart(line, p.tracks, null, 1).length, `${song.name} / ${part.name}: ${line}`);
+        assert.equal(spans, tokenize(line.slice(line.indexOf(':') + 1), p.tracks[ti].pitched).length, `${song.name} / ${part.name}: ${line}`);
       }
     }
   }
@@ -275,32 +247,57 @@ test('a track can be longer or shorter than the others in a part', async () => {
   assert.equal(part.length, 16);
   assert.equal(part.lens, undefined);
   // a short track loops inside the part
-  setTrackLength(part, 2, 12);
-  assert.equal(part.length, 16);
-  assert.deepEqual(stepAt(part, 2, 13), part.tracks[2][1]);
+  setTrackLength(part, 4, 32);
+  assert.equal(part.length, 32);
+  assert.deepEqual(stepAt(part, 2, 17), part.tracks[2][1]);
   resizePart(part, 32);
   assert.equal(part.lens, undefined);
-  assert.deepEqual(part.tracks[2][13], part.tracks[2][1]);
+  assert.deepEqual(part.tracks[2][17], part.tracks[2][1]);
 });
 
-test('the STPS knob moves between 4, 8, 16, 32, 48 and 64 steps', async () => {
-  const { TRACK_LENGTHS, lengthAt, lengthStop, restoreTrack, setTrackLength, trackLen } = await import('../src/model/project.js');
-  TRACK_LENGTHS.forEach((len, i) => {
-    assert.equal(lengthStop(len), i);
-    assert.equal(lengthAt(i + 1, len), TRACK_LENGTHS[i + 1] ?? 64);
-    assert.equal(lengthAt(i - 1, len), TRACK_LENGTHS[i - 1] ?? 4);
-  });
-  // an odd length goes to its neighbours, by a click (a whole stop) or a drag (the nearest stop)
-  for (const up of [2, 2.5]) assert.equal(lengthAt(up, 12), 16);
-  for (const down of [1, 0.5]) assert.equal(lengthAt(down, 12), 8);
-  // too short and back again
+test('every track is 16, 32, 48 or 64 steps long', async () => {
+  const { setTrackLength, trackLen, validateProject } = await import('../src/model/project.js');
+  const { parsePart } = await import('../src/model/notation.js');
+  const p = demoProject();
+  const part = p.parts[0];
+  setTrackLength(part, 2, 4);
+  assert.equal(trackLen(part, 2), 16);
+  assert.equal(parsePart('@len 8', p.tracks).length, 16);
+  assert.equal(parsePart('@len 24', p.tracks).length, 32);
+  setTrackLength(part, 2, 24);
+  assert.equal(trackLen(part, 2), 32);
+  // a song saved with an 8 step part, one of its tracks 4 steps long: both repeat until the bar is full
+  const hit = { vel: 0.8, prob: 1, len: 1 };
+  part.length = 8;
+  part.lens = p.tracks.map((_, ti) => (ti === 1 ? 4 : 8));
+  part.tracks = p.tracks.map((_, ti) => Array.from({ length: 8 }, (_, i) => (i === (ti === 1 ? 1 : 6) ? { ...hit } : null)));
+  const old = validateProject(p).parts[0];
+  const on = (ti) => old.tracks[ti].flatMap((s, i) => (s ? [i] : []));
+  assert.equal(old.length, 16);
+  assert.equal(old.lens, undefined);
+  assert.deepEqual(on(0), [6, 14]);
+  assert.deepEqual(on(1), [1, 5, 9, 13]);
+});
+
+test('a note in a higher section makes a track that long, and the longer track sounds the same', async () => {
+  const { endTrack, reachStep, stepAt, trackLen } = await import('../src/model/project.js');
   const part = demoProject().parts[0];
-  const before = JSON.stringify(part);
-  const steps = structuredClone(part.tracks[4]);
-  setTrackLength(part, 4, 4);
-  assert.equal(trackLen(part, 4), 4);
-  restoreTrack(part, 4, steps);
-  assert.equal(JSON.stringify(part), before);
+  const on = () => part.tracks[2].flatMap((s, i) => (s ? [i] : []));
+  part.tracks[2] = part.tracks[2].map((_, i) => (i === 3 ? { vel: 0.8, prob: 1, len: 1 } : null));
+  reachStep(part, 2, 12);
+  assert.equal(trackLen(part, 2), 16, 'inside its length nothing changes');
+  reachStep(part, 2, 37);
+  assert.equal(trackLen(part, 2), 48);
+  assert.equal(part.length, 48, 'the longest track sets the length of the part');
+  assert.deepEqual(on(), [3, 19, 35], 'what it repeated until now is written out');
+  assert.equal(trackLen(part, 0), 16);
+  assert.deepEqual(stepAt(part, 0, 32), part.tracks[0][0]);
+  // set by hand: it ends there, and what that adds is empty
+  endTrack(part, 2, 16);
+  assert.equal(part.length, 16);
+  assert.deepEqual(on(), [3]);
+  endTrack(part, 2, 64);
+  assert.deepEqual([part.length, on()], [64, [3]]);
 });
 
 test('GEN: a pattern from a few numbers, the same every time, in the scale', async () => {
@@ -331,15 +328,14 @@ test('GEN: a pattern from a few numbers, the same every time, in the scale', asy
   assert.equal(own[0].notes[0], 36, 'the pattern given is not changed');
 });
 
-test('GEN: an E track drifts in small steps, stays in the scale, and BACK returns', async () => {
-  const { evolve, genDefaults, generate, scaleNotes, seeded, GenHistory, HISTORY } = await import('../src/model/gen.js');
+test('GEN: a track with GEN on drifts in small steps and stays in the scale', async () => {
+  const { evolve, genDefaults, generate, scaleNotes, seeded } = await import('../src/model/gen.js');
   const bass = { pitched: true, baseNote: 36 };
   const gen = { ...genDefaults(), hits: 6, seed: 3, amount: 0.6, low: 36 };
   const first = generate(bass, 16, gen, []);
   const pool = scaleNotes(bass, first, gen);
   assert.equal(evolve(bass, first, { ...gen, amount: 0 }, seeded(1)), null);
   const rng = seeded(5);
-  const hist = new GenHistory();
   let cur = first;
   let changes = 0;
   for (let loop = 0; loop < 200; loop++) {
@@ -351,22 +347,10 @@ test('GEN: an E track drifts in small steps, stays in the scale, and BACK return
     for (const s of next.filter(Boolean)) assert.ok(pool.includes(s.notes[0]));
     const moved = next.filter((s, i) => JSON.stringify(s) !== JSON.stringify(cur[i])).length;
     assert.ok(moved <= 8, `one loop changes little (${moved} steps)`);
-    hist.push('a', 0, cur);
     cur = next;
   }
   assert.ok(changes > 50);
   assert.ok(cur.filter(Boolean).length >= 2 && cur.filter(Boolean).length <= 12);
-  const h = hist.of('a', 0);
-  assert.equal(h.past.length, HISTORY);
-  const newest = JSON.stringify(cur);
-  const older = hist.go('a', 0, 3, cur);
-  assert.deepEqual(older, h.past[HISTORY - 3]);
-  assert.equal(JSON.stringify(hist.go('a', 0, 0, older)), newest, 'BACK at 0 is the newest again');
-  // evolving on from an earlier version drops the versions after it
-  hist.go('a', 0, 2, cur);
-  hist.push('a', 0, h.past[HISTORY - 2]);
-  assert.equal(h.at, 0);
-  assert.equal(h.past.length, HISTORY - 1);
 
   const kick = { pitched: false };
   let k = generate(kick, 16, { ...genDefaults(), hits: 4 }, []);
@@ -387,32 +371,49 @@ test('GEN: an E track drifts in small steps, stays in the scale, and BACK return
   assert.ok(far / 2000 < 2.5, `on average ${(far / 2000).toFixed(2)} steps differ from home`);
 });
 
-test('GEN: G off brings the original back in every part, or keeps what plays', async () => {
-  const { GenHistory, settle } = await import('../src/model/gen.js');
+test('GEN: LOCK keeps what plays as the pattern', async () => {
+  const { GenHomes, lockPattern } = await import('../src/model/gen.js');
   const p = demoProject();
   const part = p.parts[0];
-  const original = JSON.stringify(part.tracks[0]);
-  const hist = new GenHistory();
+  const homes = new GenHomes();
   const now = part.tracks[0].slice(0, 16);
-  assert.equal(JSON.stringify(hist.home(part, 0, now)), JSON.stringify(now));
-  // the track evolves: the original stays put
+  const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
+  same(homes.home(part, 0, now), now);
+  // the track evolves: what it drifts around stays put, also through a save and load
   const evolved = now.map((s, i) => (i === 3 ? { vel: 0.45, prob: 1, len: 1 } : s));
-  hist.wrote(part.id, 0, evolved);
+  homes.wrote(part.id, 0, evolved);
   for (let k = 0; k < 16; k++) part.tracks[0][k] = evolved[k];
-  assert.equal(JSON.stringify(hist.home(part, 0, evolved)), JSON.stringify(now));
-  // it survives a save and load, and G off returns it
-  const loaded = validateProject(JSON.parse(JSON.stringify(p)));
-  assert.equal(settle(loaded, 0, false), 1);
-  assert.equal(JSON.stringify(loaded.parts[0].tracks[0]), original);
-  assert.equal(loaded.parts[0].home, undefined);
-  // keeping: the evolved steps stay and the original is forgotten
-  assert.equal(settle(p, 0, true), 0);
-  assert.ok(part.tracks[0][3]);
-  assert.equal(part.home, undefined);
-  // a change by hand while evolving becomes the new original
-  hist.home(part, 0, evolved);
+  same(homes.home(part, 0, evolved), now);
+  assert.ok(validateProject(JSON.parse(JSON.stringify(p))).parts[0].home[0]);
+  // a change by hand while evolving becomes the new centre
   const edited = evolved.map((s, i) => (i === 5 ? { vel: 1, prob: 1, len: 1 } : s));
-  assert.ok(hist.home(part, 0, edited)[5]);
+  assert.ok(homes.home(part, 0, edited)[5]);
+  lockPattern(p, 0);
+  assert.ok(part.tracks[0][3], 'the changed step stays');
+  assert.equal(part.home, undefined);
+});
+
+test('text of one track: a line is a bar, and the lines are its length', async () => {
+  const { parseTrack, printTrack } = await import('../src/model/notation.js');
+  const drum = { name: 'Kick', pitched: false };
+  const lead = { name: 'Lead', pitched: true, baseNote: 60 };
+  const steps = parseTrack('1:  X... x... x?... o...\n17: x...', drum);
+  assert.equal(steps.length, 32);
+  assert.deepEqual(steps.map((s, i) => (s ? i : -1)).filter((i) => i >= 0), [0, 4, 8, 12, 16, 20, 24, 28]);
+  const text = printTrack({ length: 32, tracks: [steps] }, drum, 0);
+  assert.equal(text, '1:   X... x... x?... o...\n17:  x... x... x... x...');
+  assert.deepEqual(parseTrack(text, drum), steps);
+  // a track shorter than its part prints its own length only; notes and holds come back as they were
+  const notes = parseTrack('c3 _ _ .  e3+g3! . . .', lead);
+  const part = { length: 64, lens: [16], tracks: [notes] };
+  assert.equal(printTrack(part, lead, 0).split('\n').length, 1);
+  assert.deepEqual(parseTrack(printTrack(part, lead, 0), lead), notes);
+  assert.equal(parseTrack('', drum).length, 16);
+  assert.throws(() => parseTrack('x...\nq', drum), /line 2/);
+  assert.throws(() => parseTrack('x\nx\nx\nx\nx', drum), /64/);
+  // locks stay on steps that stay on
+  steps[4].locks = { cutoff: 1 };
+  assert.deepEqual(parseTrack(text, drum, steps)[4].locks, { cutoff: 1 });
 });
 
 test('the sampler knob covers exactly the built-in sample files, in order', async () => {
@@ -515,7 +516,6 @@ test('copying a track preserves every pattern, independent lengths, locks and or
   p.tracks[1].name = 'LONGKIC2';
   p.tracks[0].solo = true;
   p.tracks[0].midi = { ch: 7 };
-  p.scenes[0] = captureScene(p);
   const part = p.parts[0];
   part.lens = p.tracks.map((_, i) => i ? part.length : 4);
   part.tracks[0][0] = { notes: [36], locks: { amp: 0.4 } };
@@ -527,7 +527,6 @@ test('copying a track preserves every pattern, independent lengths, locks and or
   assert.equal(i, 8);
   assert.equal(copy.name, 'LONGKIC3');
   assert.ok(copy.mute && !copy.solo);
-  assert.ok(sceneIsOn(p, p.scenes[0]));
   assert.equal(part.lens[i], 4);
   for (const a of p.parts) assert.deepEqual(a.tracks[i], a.tracks[0]);
   assert.deepEqual(part.home[i], part.home[0]);
@@ -544,12 +543,10 @@ test('copying a track preserves every pattern, independent lengths, locks and or
   assert.deepEqual(copy.params, original);
 });
 
-test('copying respects the track limit and legacy mute-only scenes', () => {
+test('copying respects the track limit', () => {
   const p = demoProject();
-  p.scenes[1] = { mutes: p.tracks.map(() => false) };
   assert.equal(copyTrack(p, -1), -1);
   while (p.tracks.length < MAX_TRACKS) assert.ok(copyTrack(p, 0) >= 0);
-  assert.equal(p.scenes[1].mutes.length, MAX_TRACKS);
   assert.equal(copyTrack(p, 0), -1);
   assert.equal(p.tracks.length, MAX_TRACKS);
   assert.equal(new Set(p.tracks.map(t => t.name)).size, MAX_TRACKS);

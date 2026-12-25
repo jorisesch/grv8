@@ -25,7 +25,6 @@
     {"id":"fill","name":"FILL","color":"#8ce99a","length":16,"tracks":[[5],[6],[7],[14],[0],[0],[0],[0]]}
   ],
   "fills": ["fill"],
-  "scenes": [null,null,null,null],
   "song": [{"part":"intro","repeat":2},{"part":"groove","repeat":4},{"part":"drop","repeat":4},{"part":"dub","repeat":2},{"part":"break","repeat":2},{"part":"groove","repeat":4},{"part":"drop","repeat":4},{"part":"peak","repeat":4},{"part":"outro","repeat":2}],
   "master": {"volume":0.8,"duck":0.6,"duckRelease":0.18,"revSize":0.7,"revDamp":0.5,"dlyFb":0.45,"lpf":20000,"hpf":20},
   "fillPart": "fill",

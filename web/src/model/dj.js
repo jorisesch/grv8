@@ -58,14 +58,15 @@ function roles(project) {
   return r.map((x, i) => (x === 'kick' && i !== firstKick ? 'drums' : x === 'bass' && i !== firstBass ? 'music' : x));
 }
 
-const hasHits = (part, ti) => ti >= 0 && part.tracks[ti]?.some(Boolean);
+const hasHits = (part, ti) => ti >= 0 && !!part?.tracks[ti]?.some(Boolean);
 
 /**
  * How A mixes into B. A loops the part of its last chain entry that has a kick (an outro without
  * a kick would leave nothing to carry over); B plays the first chain part where its kick and bass
- * both play, then carries on from the chain entry after it.
+ * both play, then carries on from the chain entry after it. `from`: a part of A to loop instead,
+ * when the mix is asked for in the middle of the song.
  */
-export function planMix(a, b) {
+export function planMix(a, b, from = null) {
   const ra = roles(a);
   const rb = roles(b);
   const chainParts = (p) => (p.song.length ? p.song.map((e) => e.part) : [p.parts[0].id]).map((id) => p.parts.find((x) => x.id === id)).filter(Boolean);
@@ -74,7 +75,8 @@ export function planMix(a, b) {
   const ka = ra.indexOf('kick');
   const kb = rb.indexOf('kick');
   const bb = rb.indexOf('bass');
-  const aPart = [...pa].reverse().find((p) => hasHits(p, ka)) ?? pa[pa.length - 1];
+  const here = a.parts.find((p) => p.id === from);
+  const aPart = hasHits(here, ka) ? here : [...pa].reverse().find((p) => hasHits(p, ka)) ?? pa[pa.length - 1];
   let bIdx = pb.findIndex((p) => hasHits(p, kb) && (bb < 0 || hasHits(p, bb)));
   if (bIdx < 0) bIdx = pb.findIndex((p) => hasHits(p, kb));
   if (bIdx < 0) bIdx = 0;
@@ -82,7 +84,7 @@ export function planMix(a, b) {
   return {
     cut,
     bars: cut ? CUT_BARS : MIX_BARS,
-    aPart: cut ? pa[pa.length - 1].id : aPart.id,
+    aPart: cut ? (here ?? pa[pa.length - 1]).id : aPart.id,
     bPart: pb[bIdx].id,
     // the chain entry B continues from once the mix is over
     bNext: cut ? 0 : Math.min(bIdx + 1, Math.max(0, b.song.length - 1)),

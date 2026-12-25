@@ -70,15 +70,74 @@ test('reordering and taking songs out while the set plays keeps the place', () =
   assert.equal(nextDjSong(b.song.build(), place), null);
 });
 
-test('a built-in set can be changed and reset; at its end it carries on into the next one', () => {
+test('a built-in set can be changed and reset, and goes round like your own', () => {
   const festival = findSet('FESTIVAL');
   const before = names(festival);
   saveSlots('FESTIVAL', [festival.slots[2], makeSlot(findSong('terrace'))]);
   assert.ok(findSet('FESTIVAL').edited);
-  assert.deepEqual(play(findSet('FESTIVAL'), 0, 2), ['TERRACE', 'GLASS HOUSE']);
+  assert.deepEqual(play(findSet('FESTIVAL'), 0, 2), ['TERRACE', festival.slots[2].song.name]);
   resetSet('FESTIVAL');
   assert.ok(!findSet('FESTIVAL').edited);
   assert.deepEqual(names(findSet('FESTIVAL')), before);
+});
+
+test('a changed set plays at once, and is only kept by SAVE', () => {
+  const set = createSet('DRAFT', slots('voltage', 'terrace'));
+  const [a, b] = set.slots;
+  sets.draftSlots(set.id, [b, a]);
+  assert.deepEqual(names(findSet(set.id)), ['TERRACE', 'VOLTAGE']);
+  assert.ok(findSet(set.id).unsaved);
+  sets.setDraft(set.id, null); // UNDO
+  assert.deepEqual(names(findSet(set.id)), ['VOLTAGE', 'TERRACE']);
+  sets.draftSlots(set.id, [b]);
+  saveSlots(set.id, findSet(set.id).slots); // SAVE
+  assert.ok(!findSet(set.id).unsaved);
+  assert.deepEqual(names(findSet(set.id)), ['TERRACE']);
+});
+
+test('SAVE SONG: a built-in song opens as it was saved, also from its set, and can go back', () => {
+  const p = findSong('skyline').build();
+  p.bpm = 99;
+  assert.equal(sets.saveSong(p).id, 'skyline');
+  assert.equal(findSong('skyline').build().bpm, 99);
+  assert.equal(allSets().flatMap((s) => s.slots).find((s) => s.song.id === 'skyline').song.build().bpm, 99);
+  assert.equal(allSongs().length, SONGS.length, 'no second song appears');
+  full = true;
+  p.bpm = 98;
+  assert.equal(sets.saveSong(p), null);
+  full = false;
+  assert.equal(findSong('skyline').build().bpm, 99);
+  assert.ok(sets.resetSong('skyline'));
+  assert.notEqual(findSong('skyline').build().bpm, 99);
+});
+
+test('SAVE PART keeps that part and leaves the rest of the song', () => {
+  const p = findSong('skyline').build();
+  const was = findSong('skyline').build();
+  p.bpm = 99;
+  p.parts[0].tracks[0] = p.parts[0].tracks[0].map(() => null);
+  p.parts[1].tracks[0] = p.parts[1].tracks[0].map(() => null);
+  p.tracks[0].mix.amp = 0.123;
+  assert.equal(sets.savePartOf(p, p.parts[1].id).whole, false);
+  const now = findSong('skyline').build();
+  assert.equal(now.bpm, was.bpm);
+  assert.deepEqual(now.parts[0].tracks[0], was.parts[0].tracks[0]);
+  assert.ok(now.parts[1].tracks[0].every((s) => !s));
+  assert.equal(now.tracks[0].mix.amp, 0.123);
+  assert.deepEqual(now.song.map((e) => now.parts.findIndex((x) => x.id === e.part)), was.song.map((e) => was.parts.findIndex((x) => x.id === e.part)));
+  // a new part joins, a fill as a fill
+  p.parts.push({ ...structuredClone(p.parts[1]), id: 'new', name: 'EXTRA' });
+  p.fills = [...p.fills, 'new'];
+  sets.savePartOf(p, 'new');
+  assert.ok(findSong('skyline').build().fills.includes('new'));
+  sets.resetSong('skyline');
+});
+
+test('SAVE SONG on a new song keeps it among yours', () => {
+  const p = emptyProject();
+  p.name = 'FRESH';
+  assert.equal(sets.savePartOf(p, p.parts[0].id).whole, true);
+  assert.ok(findSong(allSongs().find((s) => s.name === 'FRESH').id).own);
 });
 
 test('set names stay unique', () => {
@@ -154,4 +213,33 @@ test('KEEP KIT on an endless song stays in the open episode', async () => {
   applyKit(p, KITS[0]);
   keepKit(p);
   assert.equal(sets.saveSongKit(p), 'project');
+});
+
+test('after SAVE of a part, the app knows whether more of the song is unsaved', () => {
+  const p = sets.findSong('rooftops').build();
+  assert.equal(sets.moreToSave(p), false);
+  p.parts[0].tracks[0][1] = { vel: 0.8, prob: 1, len: 1, retrig: 1 };
+  assert.equal(sets.moreToSave(p), true);
+  sets.savePartOf(p, p.parts[0].id);
+  assert.equal(sets.moreToSave(p), false);
+  p.song.push({ part: p.parts[0].id, repeat: 1 });
+  sets.savePartOf(p, p.parts[0].id);
+  assert.equal(sets.moreToSave(p), true, 'the order is not part of the part');
+  sets.saveSong(p);
+  assert.equal(sets.moreToSave(p), false);
+});
+
+test('a second new song does not take the name of the first', () => {
+  const name = sets.freeSongName('NEW SONG');
+  sets.keepSong({ ...sets.findSong('rooftops').build(), name }, name);
+  assert.notEqual(sets.freeSongName('NEW SONG'), name);
+});
+
+test('a new song that was never saved is kept when another takes its place', () => {
+  const p = { ...sets.findSong('rooftops').build(), name: 'SCRATCH', draft: true };
+  const kept = sets.keepDraft(p);
+  assert.equal(kept.name, 'SCRATCH');
+  assert.equal(kept.build().draft, undefined);
+  assert.equal(sets.keepDraft(p), null, 'once it is among the songs SAVE decides');
+  assert.equal(sets.keepDraft({ ...emptyProject(), draft: true }), null, 'nothing written, nothing kept');
 });

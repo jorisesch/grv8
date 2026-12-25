@@ -38,7 +38,6 @@
   ],
   "fillPart": "fill1",
   "fills": ["fill1","fill2","fill3"],
-  "scenes": [null,null,null,null],
   "song": [{"part":"pmy0zx3yh0","repeat":1},{"part":"pmy0zx3yh1","repeat":1},{"part":"pmy0zx3yh2","repeat":1},{"part":"pmy0zx3yh3","repeat":1},{"part":"pmy0zx3yh4","repeat":1},{"part":"pmy0zx3yh5","repeat":1},{"part":"pmy0zx3yh6","repeat":1},{"part":"pmy0zx3yh7","repeat":1},{"part":"pmy0zx3yh8","repeat":1},{"part":"pmy0zx3yh9","repeat":1},{"part":"pmy0zx3yha","repeat":1},{"part":"pmy0zx3yhb","repeat":1},{"part":"pmy0zx3yhc","repeat":1},{"part":"pmy0zx3yid","repeat":1},{"part":"pmy0zx3yie","repeat":1},{"part":"pmy0zx3yif","repeat":1},{"part":"pmy0zx3yh4","repeat":1},{"part":"pmy0zx3yh5","repeat":1},{"part":"pmy0zx3yh6","repeat":1},{"part":"pmy0zx3yh7","repeat":1},{"part":"pmy0zx3yhb","repeat":1},{"part":"pmy0zx3yhc","repeat":1},{"part":"pmy0zx3yid","repeat":1},{"part":"pmy0zx3yie","repeat":1},{"part":"pmy0zx3yif","repeat":1},{"part":"pmy0zx3yig","repeat":1},{"part":"pmy0zx3yh0","repeat":1},{"part":"pmy0zx3yh1","repeat":1}],
   "master": {"volume":0.8,"duck":0.6,"duckRelease":0.18,"revSize":0.7,"revDamp":0.5,"dlyFb":0.45,"lpf":20000,"hpf":20},
   "bars": [

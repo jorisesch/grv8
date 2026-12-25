@@ -16,16 +16,13 @@ function djOrder() {
 }
 const nextSongId = (id) => nextDjSong(build(id)).id;
 
-test('DJ order runs every regular built-in song once, set by set, and wraps round', () => {
-  const order = djOrder();
-  assert.deepEqual(order, songSets().flatMap((s) => s.songs).filter((s) => !s.channel).map((s) => s.id));
-  assert.equal(nextSongId(order.at(-1)), order[0]);
-});
-
-test('DJ advances through the sets; UMBRA and INFINITY keep playing themselves', () => {
+test('DJ goes round the songs of a set; UMBRA and INFINITY keep playing themselves', () => {
   assert.equal(nextDjSong(build('first-light')).id, 'skyline');
   assert.equal(nextDjSong(build('afterglow')).id, 'wire');
-  assert.equal(nextDjSong(build(djOrder().at(-1))).id, 'first-light');
+  for (const set of songSets().filter((x) => !x.songs[0].channel)) {
+    const ids = set.songs.map((x) => x.id);
+    assert.deepEqual(ids.map(nextSongId), [...ids.slice(1), ids[0]], set.name);
+  }
   assert.equal(nextDjSong({ name: 'MY SESSION' }), null);
   for (const id of ['umbra', 'infinity']) {
     const p = build(id);

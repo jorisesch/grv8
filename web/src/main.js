@@ -2,10 +2,12 @@ import { Store } from './store.js';
 import { App } from './ui/app.js';
 import { songFromSearch } from './model/songs.js';
 import { unlockAudio } from './engine/unlock.js';
+import { storage } from './storage.js';
 
 const song = songFromSearch(location.search);
 const store = new Store(song);
 const app = new App(document.getElementById('app'), store);
+storage.remove('grv8.anthropicKey'); // left by the AI help GRV-8 once had
 window.grv8 = { store, app }; // handy from the devtools console
 
 if (song) {
