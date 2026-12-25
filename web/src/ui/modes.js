@@ -620,9 +620,9 @@ export class Modes {
     const part = name(seq.partId);
     const loop = `${name(app.editPart()?.id)} ${seq.playing ? 'GOES ROUND' : 'IS OPEN'}`;
     const next = mode === 'set' ? app.nextUp()?.name : null;
-    // a repeated part is one part: say where else a change will be heard
+    // a repeated part is one part: say where else a change will be heard (a phone changes nothing)
     const places = project.song.flatMap((e, i) => (e.part === app.editPart()?.id ? [i + 1] : []));
-    const shared = places.length > 1 ? `. IT IS NUMBER ${places.slice(0, -1).join(', ')} AND ${places.at(-1)} OF THE SONG: A CHANGE IS IN ${places.length > 2 ? 'ALL' : 'BOTH'}` : '';
+    const shared = places.length > 1 && !app.phone ? `. IT IS NUMBER ${places.slice(0, -1).join(', ')} AND ${places.at(-1)} OF THE SONG: A CHANGE IS IN ${places.length > 2 ? 'ALL' : 'BOTH'}` : '';
     this.status.textContent = show ? msg.text
       : seq.mix ? `${songName(seq.mix.b)} IS MIXING IN`
         : seq.mixSoon ? `${next} MIXES IN WHEN ${part} ENDS`

@@ -451,7 +451,7 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 /* A phone is for playing only: SET, SONG and PART, with nothing that writes. The lists are the keys. */
 
 html.phone, html.phone body { overflow: hidden; }
-html.phone .edit, html.phone .deck, html.phone .key-row, html.phone .keys, html.phone .side, html.phone .device:not([data-mode=part]) .sections, html.phone .mode[data-mode=track], html.phone .tmach, html.phone .tbtn:nth-of-type(n+2) { display: none !important; }
+html.phone .edit, html.phone .swing, html.phone .deck, html.phone .key-row, html.phone .keys, html.phone .side, html.phone .device:not([data-mode=part]) .sections, html.phone .mode[data-mode=track], html.phone .tmach, html.phone .tbtn:nth-of-type(n+2) { display: none !important; }
 html.phone .device {
   padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
 }
@@ -464,7 +464,7 @@ html.phone .mode b { font-size: 11px; }
 html.phone .scr { padding: 8px; }
 html.phone .choose { font-size: 15px; }
 html.phone .scr-body { gap: 8px; }
-html.phone .row-num { width: 2ch; }
+html.phone .row-num { width: 2ch; margin-left: 5px; }
 html.phone .row-main { gap: 7px; padding-right: 6px; font-size: 13px; }
 html.phone .row-rep { min-width: 36px; pointer-events: none; }
 html.phone .part-list .row-detail, html.phone .set-list .row-detail { display: none; }
@@ -482,7 +482,7 @@ html.phone .bpm { margin: 0; padding: 0 8px; }
 html.phone .bpm b { font-size: 14px; }
 html.phone .bpm small { display: none; }
 html.phone .under-key.fill { flex: 1 1 0; letter-spacing: 0.04em; }
-html.phone .under-key.fill.stutter { font-size: 10px; letter-spacing: 0; padding: 0 2px; }
+html.phone .under-key.fill.stutter { flex-grow: 1.2; font-size: 10px; letter-spacing: 0; padding: 0 2px; }
 html.phone .dialog-back { padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
 html.phone .dialog { max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 html.phone .power-sub { font-size: 0; }
