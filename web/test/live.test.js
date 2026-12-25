@@ -16,47 +16,13 @@ function playing(id = 'first-light') {
   return s;
 }
 
-test('a song asked for twice mixes when the part ends, out of the part that plays', () => {
-  const s = playing();
+test('a picked song waits for the end of the song, however many parts are still to come', () => {
   const b = findSong('skyline').build();
-  let mixes = 0;
-  s.dj = { next: () => { mixes++; return b; } };
-  const drop = s.project.song.findIndex((e) => s.part(e.part).name === 'DROP');
-  s.songIndex = drop;
-  s.partId = s.project.song[drop].part;
-  const from = s.partId;
-  s.mixNext();
-  assert.equal(mixes, 0, 'nothing happens in the middle of a part');
-  s.advance();
-  assert.equal(mixes, 1);
-  assert.equal(s.partId, from, 'the drop keeps looping under the mix');
-  assert.equal(s.mixSoon, false);
-  s.advance();
-  assert.equal(mixes, 1, 'one press, one mix');
-});
-
-test('NEXT SONG is taken back by a second press, a cued part or STOP', () => {
   const s = playing();
-  s.dj = { next: () => assert.fail('no mix') };
-  s.mixNext();
-  s.mixNext(false);
-  s.advance();
-  s.mixNext();
-  s.cue(s.project.parts[1].id);
-  s.advance();
-  s.mixNext();
-  s.stop();
-  assert.equal(s.mixSoon, false);
-});
-
-test('without a next song a mix that was asked for just goes on with the form', () => {
-  const s = playing();
-  s.dj = { next: () => null };
-  s.project.song[0].repeat = 1;
-  s.mixNext();
-  s.advance();
-  assert.equal(s.mix, null);
-  assert.equal(s.songIndex, 1);
+  s.dj = { next: () => b, picked: () => true };
+  const last = s.project.song.length - 1;
+  while (!s.mix) { assert.ok(s.songIndex < last); s.advance(); }
+  assert.equal(s.songIndex, last);
 });
 
 test('a mix asked for in a part without a kick loops one that has it', () => {
@@ -136,10 +102,9 @@ test('a picked song comes in SET and SONG, and waits while a part is edited', ()
       assert.equal(mixes, 1, `${mode} from ${at}`);
     }
   }
-  // PART and TRACK hold it for as long as they are open, asked for once or twice
-  for (const twice of [false, true]) {
+  // PART and TRACK hold it for as long as they are open; after that the song goes on to its end first
+  {
     const s = start('dj', 2);
-    if (twice) s.mixNext();
     editing = true;
     s.setPlayMode('part');
     const held = s.partId;
@@ -147,7 +112,8 @@ test('a picked song comes in SET and SONG, and waits while a part is edited', ()
     assert.equal(mixes, 0);
     editing = false;
     s.setPlayMode('dj');
-    if (twice) { s.advance(); assert.equal(mixes, 1, 'back in SET it comes when the part ends'); }
+    s.advance();
+    assert.equal(mixes, 0, 'back in SET it is still only the next one');
     for (let i = 0; i < plays(s) && !s.mix; i++) s.advance();
     assert.equal(mixes, 1);
   }
@@ -169,8 +135,7 @@ test('nothing picked: a song and a part go round, and a mix that has begun ends 
   s.advance();
   assert.equal(s.mix, null);
   s.setPlayMode('dj');
-  s.mixNext();
-  s.advance();
+  s.startMix();
   assert.ok(s.mix);
   s.setPlayMode('part');
   assert.ok(s.mix, 'opening another mode does not cut it off');

@@ -568,7 +568,7 @@ export class Modes {
     const slots = at?.set.slots ?? [];
     this.rebuild(this.setList, JSON.stringify(slots.map((s) => [s.k, s.song.name, s.song.changed])), () => (slots.length
       ? slots.map((s, i) => this.row(
-        { title: 'This song comes next. Press it again to mix it in when the part ends. Drag it to change the order', on: { click: () => app.playSlot(s.k) } },
+        { title: 'This song comes next. Drag it to change the order', on: { click: () => app.playSlot(s.k) } },
         i + 1, s.song.name, s.song.changed ? `CHANGED BY YOU · ${s.song.style}` : s.song.style, 'var(--faint)',
         h('button.row-x.edit', { title: `Take ${s.song.name} out of the set`, 'aria-label': `Take ${s.song.name} out of the set`, on: { click: () => app.removeSetSlot(s.k) } }, '×'),
         h('span.grip.edit', { title: 'Drag to move' }, '≡')))
@@ -580,7 +580,7 @@ export class Modes {
       const cur = !at.gone && i === at.i;
       const up = next?.set === at.set.id && next.k === s.k && (!cur || slots.length === 1);
       el.classList.toggle('current', cur);
-      el.classList.toggle('queued', up && seq.playing && (!!mix || seq.mixSoon || app.cue === s.k));
+      el.classList.toggle('queued', up && seq.playing && (!!mix || app.cue === s.k));
       el.querySelector('.row-state').textContent = up && mix ? `MIXING IN ${Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1)}/${mix.plan.bars}`
         : cur ? (seq.playing ? 'PLAYING' : 'OPEN') : up ? (seq.playing && seq.comesNow ? 'NEXT, WHEN THE PART ENDS' : 'NEXT') : '';
     });
@@ -816,7 +816,7 @@ export class Modes {
     const name = (id) => project.parts.find((p) => p.id === id)?.name ?? '';
     const part = name(seq.partId);
     const loop = `${name(app.editPart()?.id)} ${seq.playing ? 'GOES ROUND' : 'IS OPEN'}`;
-    const up = seq.playing && (app.cue || seq.mixSoon);
+    const up = seq.playing && app.cue;
     const next = mode === 'set' || mode === 'song' || up ? app.nextUp()?.name : null;
     const left = seq.partsLeft;
     this.modeBtns.set.el.classList.toggle('waiting', !!(up && next && seq.waits && !seq.mix));
@@ -829,9 +829,9 @@ export class Modes {
     this.status.textContent = show ? msg.text
       : seq.mix ? `${songName(seq.mix.b)} IS MIXING IN`
         : seq.playing && seq.queued ? `${name(seq.queued)} COMES NEXT, WHEN ${part} ENDS`
-          : up && next && seq.waits ? `NEXT: ${next}. IT WAITS WHILE ${part} GOES ROUND. SET LETS IT IN`
-          : up && next && (seq.comesNow || !left) ? `${next} MIXES IN WHEN ${part} ENDS`
-            : up && next ? `${next} MIXES IN AFTER ${left} MORE PART${left > 1 ? 'S' : ''}${mode === 'set' ? '. TAP IT AGAIN: AFTER THIS ONE' : ''}`
+          : up && next && seq.waits ? `NEXT: ${next}. IT WAITS WHILE ${part} GOES ROUND. SET OR SONG MOVES ON`
+          : up && next && (seq.comesNow || !left) ? `${next} COMES WHEN ${part} ENDS`
+            : up && next ? `${next} COMES AFTER ${left} MORE PART${left > 1 ? 'S' : ''}`
             : reach ? reach
             : mode === 'set' && seq.playing && !project.song.length ? `${songName(project)} HAS NO ORDER YET, SO ${part} GOES ROUND. TAP A SONG TO PLAY IT NEXT`
             : mode === 'set' ? `${songName(project)}${next ? `, THEN ${next}. ${seq.playing ? 'TAP A SONG TO PLAY IT NEXT' : 'TAP A SONG TO OPEN IT'}` : ' PLAYS ROUND AND ROUND'}`
