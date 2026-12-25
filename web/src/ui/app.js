@@ -47,13 +47,16 @@ const PAGES = ['trig', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
 const PAGE_NAMES = { trig: 'STEPS', src: 'SOUND' };
 
 const hz = (f) => (f >= 1000 ? `${(f / 1000).toFixed(1)}k` : `${Math.round(f)}`);
+/** Swing as people write it: 50% is straight, 75% as far as it goes; stored as 0 to 1. */
+const swingText = (v) => `${Math.round(50 + v * 25)}%`;
+const SWINGS = [50, 52, 54, 56, 58, 60, 62, 64, 67, 70, 75]; // to pick from, in SONG > MORE
 const pct = (u) => (u < 0.005 ? 'OFF' : `${Math.round(u * 100)}%`);
 const LOOPS = [['1/8', 2], ['1/16', 1], ['1/32', 1 / 2], ['1/64', 1 / 4]]; // what STUTTER repeats, in steps
 const loopAt = (u) => (u < 0.04 ? null : LOOPS[Math.min(3, Math.floor(u * 4))]);
 /**
  * The effects on the whole mix. Four of them sit on the strips (and on the knobs of the HOT page), see `strips`.
  * They last as long as a hand is on them: let go, and they slide back to `rest` (see releaseHot).
- * `control` is the gb_master argument; the filter maps 0..1 to -1..1.
+ * `plays` marks the ones that do nothing while the song stands still. `control` is the gb_master argument; the filter maps 0..1 to -1..1.
  */
 const HOT = [
   {
@@ -68,7 +71,8 @@ const HOT = [
   { key: 'echo', control: 'hotEcho', label: 'ECHO', rest: 0, text: pct, title: 'Throws the whole mix into the tempo delay and stretches its tail. Slides back when you let go.' },
   { key: 'wash', control: 'hotWash', label: 'WASH', rest: 0, text: pct, title: 'Dissolves the mix into a big reverb. Slides back when you let go.' },
   { key: 'rise', control: 'hotRise', label: 'RISE', rest: 0, text: pct, title: 'Build-up: the bass thins out while noise climbs. Slides back when you let go, for the drop.' },
-  { key: 'stutter', label: 'STUTTER', rest: 0, text: (u) => loopAt(u)?.[0] ?? 'OFF', title: 'Repeats the last moment of the mix, shorter and faster to the right. Stops when you let go (G).' },
+  { key: 'swing', label: 'SWING', rest: 0, plays: true, text: (u, swing) => (u < 0.005 ? 'OFF' : swingText(swing)), title: 'Every second step comes later, up to 75%, from the swing the song has itself. Slides back when you let go.' },
+  { key: 'stutter', label: 'STUTTER', rest: 0, plays: true, text: (u) => loopAt(u)?.[0] ?? 'OFF', title: 'Repeats the last moment of the mix, shorter and faster to the right. Stops when you let go (G).' },
 ];
 const HOT_BACK = 180; // ms an effect takes to slide back when it is let go
 const STRIPS_KEY = 'grv8.strips.v1';
@@ -350,7 +354,6 @@ export class App {
     this.playBtn = h('button.transport.play.beckon', { title: 'Play (space)', on: { click: () => this.togglePlay() } }, h('i.icon-play'));
     this.stopBtn = h('button.transport.stop', { title: 'Stop', on: { click: () => this.stop() } }, h('i.icon-stop'));
     this.fileInput = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, on: { change: (e) => { this.importFile(e.target.files[0]); e.target.value = ''; } } });
-    this.swingEl = h('button.head-key.swing', { title: 'How late every second step of the whole song comes. Drag up or down, double-tap to type' });
     this.bpmEl = h('div.bpm', { title: 'Tempo of the song. Drag up or down to change it, double-tap to type' });
     this.bindBpm();
     // The manual opens in a new tab. The iPad/Mac app has no tabs, so there it opens in place (it links back), and it must
@@ -501,7 +504,6 @@ export class App {
 
   renderBpm() {
     this.bpmEl.innerHTML = `<b>${this.project.bpm.toFixed(1)}</b><small>BPM</small>`;
-    this.swingEl.textContent = `SWING ${Math.round(50 + this.project.swing * 25)}%`;
   }
 
   buildTrackRows() {
@@ -641,7 +643,7 @@ export class App {
       } else if (scope === 'hot') {
         v = this.hot[spec.key];
         travel = HOT_TRAVEL;
-        text = item.hot.text(v);
+        text = this.hotText(item.hot);
       } else if (scope === 'lfo') {
         const lfo = t.lfos[item.lfo];
         const dests = this.lfoDests();
@@ -1068,6 +1070,8 @@ export class App {
   setHot(key, unit) {
     clearTimeout(this.hotBack.get(key));
     this.hotBack.delete(key);
+    const { label, rest, plays } = HOT.find((k) => k.key === key);
+    if (plays && unit !== rest && !this.seq.playing) { this.say(`${label} WORKS WHILE THE SONG PLAYS`, true); return; }
     this.moveHot(key, unit);
   }
 
@@ -1094,13 +1098,16 @@ export class App {
     if (k.bipolar && Math.abs(unit - 0.5) < 0.02) unit = 0.5;
     if (this.hot[key] === unit) return;
     if (key === 'stutter') {
-      if (unit && !this.seq.playing) { this.say('STUTTER WORKS WHILE THE SONG PLAYS', true); return; }
       const [now, was] = [loopAt(unit), loopAt(this.hot[key])];
       if (now !== was) this.store.engine?.setMaster(now ? { stutter: 1, sliceTime: stepDuration(this.seq.tempo()) * now[1] } : { stutter: 0 });
-    } else this.store.engine?.setMaster({ [k.control]: k.bipolar ? unit * 2 - 1 : unit });
+    } else if (key === 'swing') this.seq.swingUp = unit;
+    else this.store.engine?.setMaster({ [k.control]: k.bipolar ? unit * 2 - 1 : unit });
     this.hot[key] = unit;
     this.renderHot();
   }
+
+  /** What an effect does now, in a few letters. */
+  hotText(spec) { return spec.text(this.hot[spec.key], this.seq.swing(this.project)); }
 
   /** The effects on the four strips, from left to right. */
   get hotSpecs() { return this.strips.map((key) => HOT.find((k) => k.key === key)); }
@@ -2014,7 +2021,7 @@ export class App {
     this.say(`${tool.toUpperCase()} · ${t.name}`);
   }
 
-  /** A number that is dragged up and down, scrolled, or typed after a double tap: the tempo and the swing. */
+  /** A number that is dragged up and down, scrolled, or typed after a double tap: the tempo. */
   bindNumber(el, { get, set, perPixel, fine, ask }) {
     let startY = 0;
     let start = 0;
@@ -2042,15 +2049,6 @@ export class App {
         if (bpm !== this.project.bpm) this.store.edit('tempo', (p) => { p.bpm = bpm; }, 'bpm');
       },
     });
-    // 50 % is straight, 75 % as far as it goes; stored as 0 to 1
-    this.bindNumber(this.swingEl, {
-      ask: 'SWING, 50 (STRAIGHT) TO 75', perPixel: 0.15, fine: 0.2,
-      get: () => 50 + this.project.swing * 25,
-      set: (v) => {
-        const swing = (Math.min(75, Math.max(50, v)) - 50) / 25;
-        if (swing !== this.project.swing) this.store.edit('meta', (p) => { p.swing = swing; }, 'swing');
-      },
-    });
   }
 
   // ------------------------------------------------------------------ menus
@@ -2076,6 +2074,7 @@ export class App {
           this.modes.render();
         }),
         item('RENAME SONG', '', () => this.askSongName()),
+        item('SWING OF THE SONG', swingText(project.swing), () => this.pickSwing()),
         item('SAVE TO A FILE', '', () => this.exportFile()),
         item('OPEN A FILE', '', () => this.fileInput.click()),
       ],
@@ -2123,6 +2122,15 @@ export class App {
     this.setUndo = [];
     this.setPlace(null);
     this.modes.render();
+  }
+
+  /** The swing the song has itself. The SWING effect goes up from there. */
+  async pickSwing() {
+    const now = Math.round(50 + this.project.swing * 25);
+    const v = await pick('SWING OF THE SONG', [...new Set([...SWINGS, now])].sort((a, b) => a - b).map((n) => ({
+      label: `${n === now ? '● ' : ''}${n}%`, detail: { 50: 'straight', 67: 'triplets', 75: 'the most' }[n] ?? '', value: n,
+    })));
+    if (v && v !== now) this.store.edit('meta', (p) => { p.swing = (v - 50) / 25; }, 'swing');
   }
 
   async askSongName() {

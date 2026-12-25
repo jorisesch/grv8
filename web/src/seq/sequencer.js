@@ -72,6 +72,7 @@ export class Sequencer extends EventTarget {
     this.playing = false;
     this.partId = store.project.parts[0]?.id;
     this.queued = null;
+    this.swingUp = 0; // the SWING effect, 0 to 1
     this.queuedSong = null; // song chain entry the queued part starts, when one was picked
     this.playMode = 'part';
     this.songIndex = 0;
@@ -353,6 +354,12 @@ export class Sequencer extends EventTarget {
     if (this.songMode && this.project.song.length) this.songIndex = this.project.song.length - 1;
   }
 
+  /** How late every second step of a song comes, 0 to 1: its own swing, and what the SWING effect adds towards the most there is. */
+  swing(project) {
+    const own = project.swing ?? 0;
+    return own + (1 - own) * this.swingUp;
+  }
+
   /** Song B's step of the mix, on the same clock as A's. */
   scheduleMix(time) {
     const mix = this.mix;
@@ -361,7 +368,7 @@ export class Sequencer extends EventTarget {
     const part = b.parts.find((p) => p.id === plan.bPart);
     const i = mix.step % part.length;
     const dur = stepDuration(this.tempo());
-    const t = time + (i % 2 === 1 ? (b.swing ?? 0) * 0.5 * dur : 0);
+    const t = time + (i % 2 === 1 ? this.swing(b) * 0.5 * dur : 0);
     const msgs = [];
     const later = [];
     b.tracks.forEach((track, ti) => {
@@ -429,7 +436,7 @@ export class Sequencer extends EventTarget {
   scheduleStep(part, i, time) {
     const { project } = this;
     const dur = stepDuration(this.tempo());
-    const swingOffset = i % 2 === 1 ? (project.swing ?? 0) * 0.5 * dur : 0;
+    const swingOffset = i % 2 === 1 ? this.swing(project) * 0.5 * dur : 0;
     const t = time + swingOffset;
     const anySolo = project.tracks.some((tr) => tr.solo);
     // FILL: while it is held (or, after a tap, until the bar ends) tracks take their steps from the

@@ -175,3 +175,15 @@ test('nothing picked: a song and a part go round, and a mix that has begun ends 
   s.setPlayMode('part');
   assert.ok(s.mix, 'opening another mode does not cut it off');
 });
+
+test('SWING goes from what the song has itself to the most there is, and back', () => {
+  const s = playing();
+  for (const own of [0, 0.12, 1]) {
+    s.swingUp = 0;
+    assert.equal(s.swing({ swing: own }), own);
+    s.swingUp = 1;
+    assert.equal(s.swing({ swing: own }), 1);
+  }
+  s.swingUp = 0;
+  assert.equal(s.swing({}), 0);
+});

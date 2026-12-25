@@ -106,9 +106,9 @@ export class Modes {
       on('track', app.machineBtn), on('track', app.presetBtn), on('track', app.recBtn),
       this.entrySeg, app.lenBox, this.genSeg, h('span.break'),
       h('span.grow'),
-      this.bankSeg, on('song', app.swingEl), this.levels, this.master,
+      this.bankSeg, this.levels, this.master,
       on('song', key('FORM', 'Put the parts in a ready-made order', () => app.pickForm())),
-      more('set', 'New set, copy, rename, delete'), more('song', 'New song, rename, new fill, files'),
+      more('set', 'New set, copy, rename, delete'), more('song', 'New song, rename, swing, files'),
       more('part', 'Copy, rename, make it a fill, clear, delete'), more('track', 'Pattern tools, copy, rename, delete, source'));
 
     this.setList = h('div.list.set-list', { role: 'group', 'aria-label': 'Songs of the set' });
@@ -211,7 +211,7 @@ export class Modes {
   /**
    * Strip i as a wide fader for the effect it has. It moves with the finger and never jumps to it;
    * let go, it slides back.
-   * Holding its name, without moving, opens the list of effects.
+   * A tap on its name opens the list of effects; a slide may start there too.
    */
   fader(i) {
     const { app } = this;
@@ -221,32 +221,33 @@ export class Modes {
     const el = h('div.fader', { tabindex: '0', role: 'slider', 'aria-valuemin': '0', 'aria-valuemax': '100' }, bar, name, text);
     const f = { el, bar, text, name, get spec() { return app.hotSpecs[i]; } };
     let from = null;
-    let timer = null;
-    const list = () => { const { spec } = f; from = null; clearTimeout(timer); app.releaseHot(spec.key); app.pickEffect(i); };
+    let slid = false;
+    const list = () => { from = null; app.releaseHot(f.spec.key); app.pickEffect(i); };
+    // a new finger takes over from one that was never seen to leave
     el.addEventListener('pointerdown', (e) => {
-      clearTimeout(timer); // a new finger takes over from one that was never seen to leave
       el.setPointerCapture(e.pointerId);
       const { spec } = f;
-      from = { id: e.pointerId, x: e.clientX, unit: app.hot[spec.key], moved: false, spec };
-      if (e.clientX < name.getBoundingClientRect().right + 16) timer = setTimeout(list, 550);
+      slid = false;
+      from = { id: e.pointerId, x: e.clientX, unit: app.hot[spec.key], spec };
     });
     el.addEventListener('pointermove', (e) => {
       if (e.pointerId !== from?.id) return;
-      const d = e.clientX - from.x;
-      if (Math.abs(d) > 3) { from.moved = true; clearTimeout(timer); }
-      if (from.moved) {
-        app.setHot(from.spec.key, Math.min(1, Math.max(0, from.unit + d / el.clientWidth)));
-        if (from.spec.key !== 'stutter' || this.seq.playing) app.say(`${from.spec.label} ${from.spec.text(app.hot[from.spec.key])}`, false, 900); // a real strip has no words on it: the screen says it
+      // a finger that taps rolls a few pixels; the slide starts after them, from where it then is
+      if (!slid && Math.abs(e.clientX - from.x) > (e.pointerType === 'mouse' ? 3 : 8)) { slid = true; from.x = e.clientX; }
+      if (slid) {
+        app.setHot(from.spec.key, Math.min(1, Math.max(0, from.unit + (e.clientX - from.x) / el.clientWidth)));
+        if (!from.spec.plays || this.seq.playing) app.say(`${from.spec.label} ${app.hotText(from.spec)}`, false, 900); // a real strip has no words on it: the screen says it
       }
     });
     const end = (e) => {
       if (e.pointerId !== from?.id) return;
       const { spec } = from;
       from = null;
-      clearTimeout(timer);
       app.releaseHot(spec.key);
     };
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, end);
+    // on click, not on pointerup: then the tap is over, and cannot press what the list puts under the finger
+    el.addEventListener('click', (e) => { if (!slid && e.clientX < name.getBoundingClientRect().right + 16) list(); });
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch') list(); });
     el.addEventListener('keydown', (e) => {
       const { spec } = f;
@@ -264,7 +265,7 @@ export class Modes {
   renderStrips() {
     for (const { el, name, spec } of this.faders) {
       name.textContent = spec.label;
-      el.title = `${spec.title} Hold the name for another effect.`;
+      el.title = `${spec.title} Tap the name for another effect.`;
       el.setAttribute('aria-label', spec.label);
       el.classList.toggle('bipolar', !!spec.bipolar);
     }
@@ -704,10 +705,10 @@ export class Modes {
       const rest = spec.bipolar ? 0.5 : 0;
       bar.style.left = `${Math.min(u, rest) * 100}%`;
       bar.style.width = `${Math.abs(u - rest) * 100}%`;
-      text.textContent = spec.text(u);
+      text.textContent = this.app.hotText(spec);
       el.classList.toggle('on', Math.abs(u - rest) > 0.001);
       el.setAttribute('aria-valuenow', String(Math.round(u * 100)));
-      el.setAttribute('aria-valuetext', spec.text(u));
+      el.setAttribute('aria-valuetext', this.app.hotText(spec));
     }
   }
 
