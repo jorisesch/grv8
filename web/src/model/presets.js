@@ -316,8 +316,8 @@ const soundOf = (track) => ({ machine: track.machine, params: { ...track.params 
 /** The kit that is on, or null when the song plays its own sounds. */
 export function activeKit(project) { return project.kit?.name ?? null; }
 
-/** What to call the sounds a project has now: the kit it wears, the one kept as its own, or ORIGINAL. */
-export function kitName(project) { return activeKit(project) ?? project.ownKit?.name ?? 'ORIGINAL'; }
+/** What to call the sounds a project has now: the kit it wears, or the song's name when it plays its own. */
+export function kitName(project) { return activeKit(project) ?? project.name; }
 
 /** Puts back the sounds the song had before any kit. Returns how many tracks changed. */
 export function restoreOriginalKit(project) {
@@ -342,7 +342,7 @@ function wear(project, sounds) {
 }
 
 /**
- * KEEP KIT: the kit that is on becomes the song's own, so ORIGINAL means this one from now on.
+ * KEEP KIT: the kit that is on becomes the song's own, and goes by the song's name from now on.
  * project.ownKit remembers its name, and the sounds the song came with for `dropOwnKit`. Returns
  * what to remember for the song (see keepSongKit in sets.js), or null when no kit is on.
  */
@@ -387,7 +387,7 @@ export function dropOwnKit(project) {
  */
 export function applyKit(project, kit) {
   let changed = 0;
-  // Remember the song's own sounds the first time a kit goes on, so ORIGINAL can bring them back.
+  // Remember the song's own sounds the first time a kit goes on, so that they can come back.
   project.kit = { name: kit.name, base: project.kit?.base ?? project.tracks.map(soundOf) };
   for (const track of project.tracks) {
     const role = roleOfTrack(track);

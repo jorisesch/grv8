@@ -9,7 +9,7 @@ A set holds songs, a song holds parts, a part holds tracks. **SET**, **SONG**, *
 
 | Mode | Screen | Plays | The sixteen keys | SAVE keeps |
 | --- | --- | --- | --- | --- |
-| SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | play a song next; twice: mix it in when the part ends | the set |
+| SET | the songs of the set | the set, each song mixed into the next, from the top again at the end | play a song next; twice: mix it in when the part ends. It comes in SONG too; in PART and TRACK it waits (SET pulses) until you go back | the set |
 | SONG | its parts in order, then its fills | the song, round and round | a part plays next, a fill (red key) at once | the song |
 | PART | its tracks, sixteen steps wide | the part | open a track | the part, with the sound of its tracks |
 | TRACK | one track, sixteen steps large | the part | the steps | the part the track sits in |
@@ -22,7 +22,7 @@ The panel only shows what a hardware panel could: a section key has one backligh
 
 The built-in sets are one table, `SETS` in [`web/src/model/songs.js`](../web/src/model/songs.js). Your own sets, changes to built-in sets and your songs are in localStorage (`grv8.sets.v1`, `grv8.songs.v1`), handled by [`web/src/model/sets.js`](../web/src/model/sets.js). A changed built-in set or song keeps its original: MORE > BACK TO THE ORIGINAL.
 
-* **A new song**: SONG > MORE > NEW SONG. EMPTY has the eight starter sounds at 120 BPM; KEEP THESE SOUNDS keeps the open song's tracks, tempo and master (`emptyProject` in [`web/src/model/project.js`](../web/src/model/project.js)). The first SAVE asks for a name. A new song that was never saved is kept when another one opens (`keepDraft`); other unsaved changes go when the next song comes in.
+* **A new song**: + NEW SONG at the top of the song list (tap the song's name in SONG), or SONG > MORE > NEW SONG. In SET, + ADD SONG > + NEW SONG asks for a name and puts it in the set at once. EMPTY has the eight starter sounds at 120 BPM; KEEP THESE SOUNDS keeps the open song's tracks, tempo and master (`emptyProject` in [`web/src/model/project.js`](../web/src/model/project.js)). The first SAVE asks for a name. A new song that was never saved is kept when another one opens (`keepDraft`); other unsaved changes go when the next song comes in.
 * **SAVE in PART and TRACK** writes only that part and the sounds, and says so when more of the song changed (`savePartOf`, `moreToSave`).
 * **Adding**: the bar under each list, + ADD SONG, + ADD PART, + ADD TRACK. Your own songs are at the top of the song list.
 * **UMBRA** and **INFINITY** are sets of one song that write fresh episodes for ever, with gradual tempo changes and related keys. In a set with other songs they play one episode and move on.
@@ -137,9 +137,9 @@ the external synth. The code is in `web/src/midi/out.js`.
 
 ## Kits and presets
 
-**KIT** beside the song's name in SONG swaps every sound in the song for a kit while the patterns stay: 808, 909, acid, trance, supersaw, techno, garage, synthwave and digital. The 808 kit's drums copy how the real machine's circuits work: a pulse rings a tuned filter for the kick, snare and toms, the hats and cymbal come from six square waves at the 808's odd pitches, the cowbell from two of them (540 and 800 Hz), and every hit drifts a hair in pitch. A kit finds each track by what it does (kick, snare, hat, bass, lead, pad...), so it works on any song. Every song comes with its own sounds: **ORIGINAL** at the top of the list brings them back, the dot marks what is on. SAVE AS KIT keeps the current song's sounds as your own kit.
+**KIT** beside the song's name in SONG swaps every sound in the song for a kit while the patterns stay: 808, 909, acid, trance, supersaw, techno, garage, synthwave and digital. The 808 kit's drums copy how the real machine's circuits work: a pulse rings a tuned filter for the kick, snare and toms, the hats and cymbal come from six square waves at the 808's odd pitches, the cowbell from two of them (540 and 800 Hz), and every hit drifts a hair in pitch. A kit finds each track by what it does (kick, snare, hat, bass, lead, pad...), so it works on any song. Every song comes with its own sounds, a kit with **the song's name**: at the top of the list it brings them back, the dot marks what is on. SAVE AS KIT keeps the current song's sounds as your own kit.
 
-**KEEP** (at the top of the list while a kit is on) makes that kit the song's own: ORIGINAL now means this kit, and the song opens with it from then on, on this device. **AS IT CAME** brings back the sounds from before. Undo takes back either one. UMBRA and INFINITY write themselves afresh, so there KEEP lasts for the open episode. Kept kits are in localStorage (`grv8.songkits.v1`), per song, see `saveSongKit` in [`web/src/model/sets.js`](../web/src/model/sets.js).
+**KEEP** (at the top of the list while a kit is on) makes that kit the song's own: it goes by the song's name from then on, and the song opens with it from then on, on this device. **AS IT CAME** brings back the sounds from before. Undo takes back either one. UMBRA and INFINITY write themselves afresh, so there KEEP lasts for the open episode. Kept kits are in localStorage (`grv8.songkits.v1`), per song, see `saveSongKit` in [`web/src/model/sets.js`](../web/src/model/sets.js).
 
 **PRESET** in TRACK has ready-made sounds for the selected track's machine, and saves your own. Kits and presets you save stay in the browser on that device.
 

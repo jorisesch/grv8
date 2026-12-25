@@ -175,8 +175,8 @@ test('a song keeps its own build and builds another way the second time', async 
   assert.equal(randomFill(p.tracks.filter((t) => t.machine !== 'kick'), null), null);
 });
 
-test('ORIGINAL brings a song\'s own sounds back after one or more kits', async () => {
-  const { activeKit, restoreOriginalKit } = await import('../src/model/presets.js');
+test('a song\'s own sounds come back after one or more kits', async () => {
+  const { activeKit, kitName, restoreOriginalKit } = await import('../src/model/presets.js');
   for (const song of SONGS) {
     const p = song.build();
     const before = JSON.stringify(p.tracks.map((t) => [t.machine, t.params, t.mix]));
@@ -184,8 +184,10 @@ test('ORIGINAL brings a song\'s own sounds back after one or more kits', async (
     applyKit(p, KITS[0]);
     applyKit(p, KITS[3]);
     assert.equal(activeKit(p), KITS[3].name);
+    assert.equal(kitName(p), KITS[3].name);
     restoreOriginalKit(p);
     assert.equal(activeKit(p), null);
+    assert.equal(kitName(p), p.name, 'its own sounds go by its name');
     assert.equal(JSON.stringify(p.tracks.map((t) => [t.machine, t.params, t.mix])), before, song.name);
   }
 });

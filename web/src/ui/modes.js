@@ -565,7 +565,7 @@ export class Modes {
       el.classList.toggle('current', cur);
       el.classList.toggle('queued', up && seq.playing && (!!mix || seq.mixSoon || app.cue === s.k));
       el.querySelector('.row-state').textContent = up && mix ? `MIXING IN ${Math.min(mix.plan.bars, Math.floor(mix.step / 16) + 1)}/${mix.plan.bars}`
-        : cur ? (seq.playing ? 'PLAYING' : 'OPEN') : up ? (seq.mixSoon ? 'NEXT, WHEN THE PART ENDS' : 'NEXT') : '';
+        : cur ? (seq.playing ? 'PLAYING' : 'OPEN') : up ? (seq.playing && seq.comesNow ? 'NEXT, WHEN THE PART ENDS' : 'NEXT') : '';
     });
     app.follow(this.setList, at?.set.id, at?.i);
   }
@@ -756,7 +756,10 @@ export class Modes {
     const name = (id) => project.parts.find((p) => p.id === id)?.name ?? '';
     const part = name(seq.partId);
     const loop = `${name(app.editPart()?.id)} ${seq.playing ? 'GOES ROUND' : 'IS OPEN'}`;
-    const next = mode === 'set' ? app.nextUp()?.name : null;
+    const up = seq.playing && (app.cue || seq.mixSoon);
+    const next = mode === 'set' || up ? app.nextUp()?.name : null;
+    const left = seq.partsLeft;
+    this.modeBtns.set.el.classList.toggle('waiting', !!(up && next && seq.waits && !seq.mix));
     // a repeated part is one part: say where else a change will be heard (a phone changes nothing)
     const places = project.song.flatMap((e, i) => (e.part === app.editPart()?.id ? [i + 1] : []));
     const shared = places.length > 1 && !app.phone ? `. IT IS NUMBER ${places.slice(0, -1).join(', ')} AND ${places.at(-1)} OF THE SONG: A CHANGE IS IN ${places.length > 2 ? 'ALL' : 'BOTH'}` : '';
@@ -765,9 +768,12 @@ export class Modes {
       : mode === 'song' ? { levels: 'HOW LOUD EACH TRACK IS, THE SAME IN EVERY PART', mst: 'THE WHOLE SONG GOES THROUGH THESE' }[app.page] : null;
     this.status.textContent = show ? msg.text
       : seq.mix ? `${songName(seq.mix.b)} IS MIXING IN`
-        : seq.mixSoon ? `${next} MIXES IN WHEN ${part} ENDS`
-          : seq.playing && seq.queued ? `${name(seq.queued)} COMES NEXT, WHEN ${part} ENDS`
+        : seq.playing && seq.queued ? `${name(seq.queued)} COMES NEXT, WHEN ${part} ENDS`
+          : up && next && seq.waits ? `NEXT: ${next}. IT WAITS WHILE ${part} GOES ROUND. SET LETS IT IN`
+          : up && next && (seq.comesNow || !left) ? `${next} MIXES IN WHEN ${part} ENDS`
+            : up && next ? `${next} MIXES IN AFTER ${left} MORE PART${left > 1 ? 'S' : ''}${mode === 'set' ? '. TAP IT AGAIN: AFTER THIS ONE' : ''}`
             : reach ? reach
+            : mode === 'set' && seq.playing && !project.song.length ? `${songName(project)} HAS NO ORDER YET, SO ${part} GOES ROUND. TAP A SONG TO PLAY IT NEXT`
             : mode === 'set' ? `${songName(project)}${next ? `, THEN ${next}. ${seq.playing ? 'TAP A SONG TO PLAY IT NEXT' : 'TAP A SONG TO OPEN IT'}` : ' PLAYS ROUND AND ROUND'}`
               : mode === 'song' ? (project.song.length ? `THE SONG GOES ROUND IN THIS ORDER${seq.playing ? `, NOW IN ${part}` : app.phone ? '' : '. HOLD A PART TO REPEAT OR COPY IT'}` : `${part} GOES ROUND UNTIL THERE IS AN ORDER`)
                 : `${loop}${shared || (mode === 'part' ? app.phone ? '' : '. TAP A TRACK TO OPEN IT' : '')}`;

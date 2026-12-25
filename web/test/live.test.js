@@ -35,7 +35,7 @@ test('a song asked for twice mixes when the part ends, out of the part that play
   assert.equal(mixes, 1, 'one press, one mix');
 });
 
-test('NEXT SONG is taken back by a second press, a cued part, a loop or STOP', () => {
+test('NEXT SONG is taken back by a second press, a cued part or STOP', () => {
   const s = playing();
   s.dj = { next: () => assert.fail('no mix') };
   s.mixNext();
@@ -44,10 +44,6 @@ test('NEXT SONG is taken back by a second press, a cued part, a loop or STOP', (
   s.mixNext();
   s.cue(s.project.parts[1].id);
   s.advance();
-  s.mixNext();
-  s.setPlayMode('part');
-  s.advance();
-  s.setPlayMode('dj');
   s.mixNext();
   s.stop();
   assert.equal(s.mixSoon, false);
@@ -119,4 +115,63 @@ test('every button of the modes calls something the app has', async () => {
   const called = new Set([...`${await read('modes.js')}${await read('drag.js')}`.matchAll(/\bapp\.(\w+)\(/g)].map((m) => m[1]));
   assert.ok(called.size > 20);
   for (const name of called) assert.match(app, new RegExp(`^  (async )?${name}\\(|this\\.${name} = `, 'm'), `app.${name} is missing`);
+});
+
+test('a picked song comes in SET and SONG, and waits while a part is edited', () => {
+  const b = findSong('skyline').build();
+  let mixes; let editing;
+  const start = (mode, index = 0) => {
+    const s = playing();
+    mixes = 0; editing = false;
+    s.dj = { next: () => { mixes++; return b; }, picked: () => true, waits: () => editing };
+    s.setPlayMode(mode, index);
+    return s;
+  };
+  const plays = (s) => s.project.song.reduce((n, e) => n + e.repeat, 0) + 1;
+  const form = playing().project.song;
+  for (const mode of ['song', 'dj']) {
+    for (let at = 0; at < form.length; at++) {
+      const s = start(mode, at);
+      for (let i = 0; i < plays(s) && !s.mix; i++) s.advance();
+      assert.equal(mixes, 1, `${mode} from ${at}`);
+    }
+  }
+  // PART and TRACK hold it for as long as they are open, asked for once or twice
+  for (const twice of [false, true]) {
+    const s = start('dj', 2);
+    if (twice) s.mixNext();
+    editing = true;
+    s.setPlayMode('part');
+    const held = s.partId;
+    for (let i = 0; i < 50; i++) { s.advance(); assert.equal(s.partId, held); }
+    assert.equal(mixes, 0);
+    editing = false;
+    s.setPlayMode('dj');
+    if (twice) { s.advance(); assert.equal(mixes, 1, 'back in SET it comes when the part ends'); }
+    for (let i = 0; i < plays(s) && !s.mix; i++) s.advance();
+    assert.equal(mixes, 1);
+  }
+  // a song without an order has only its part, and still lets a picked song in
+  const bare = start('part');
+  bare.project.song = [];
+  bare.advance();
+  assert.equal(mixes, 1);
+});
+
+test('nothing picked: a song and a part go round, and a mix that has begun ends in the next song', () => {
+  const s = playing();
+  const b = findSong('skyline').build();
+  s.dj = { next: () => b, picked: () => false };
+  s.setPlayMode('song');
+  for (let i = 0; i < 100; i++) s.advance();
+  assert.equal(s.mix, null);
+  s.setPlayMode('part');
+  s.advance();
+  assert.equal(s.mix, null);
+  s.setPlayMode('dj');
+  s.mixNext();
+  s.advance();
+  assert.ok(s.mix);
+  s.setPlayMode('part');
+  assert.ok(s.mix, 'opening another mode does not cut it off');
 });

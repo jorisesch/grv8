@@ -387,7 +387,10 @@ html:not(.phone) .tnum, html:not(.phone) .trig-led { position: relative; top: -7
 .section.on { background: #8e8e92; color: #0c0c0c; }
 .section.playing { animation: pulse var(--beat, 0.5s) ease-out infinite; }
 @keyframes pulse { from { filter: brightness(1.35); } to { filter: brightness(0.75); } }
-@media (prefers-reduced-motion: reduce) { .section.playing { animation: none; filter: brightness(0.7); } }
+.mode.waiting { border-color: #39d98a; animation: waiting 1s ease-in-out infinite alternate; }
+.mode.waiting::before { background: #39d98a; }
+@keyframes waiting { from { background: #143324; } to { background: #1c1c1e; } }
+@media (prefers-reduced-motion: reduce) { .mode.waiting { animation: none; } .section.playing { animation: none; filter: brightness(0.7); } }
 
 @keyframes blink { 50% { opacity: 0.35; } }
 
