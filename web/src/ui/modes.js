@@ -60,7 +60,7 @@ export class Modes {
     const { app } = this;
     this.modeBtns = Object.fromEntries(MODES.map((mode) => {
       const value = h('b');
-      const el = h('button.mode', { title: TITLES[mode], dataset: { mode }, on: mode === 'track' ? {} : { click: () => app.setMode(mode) } }, h('span', mode.toUpperCase()), value, mode === 'song' ? this.kitLine = h('small') : null);
+      const el = h('button.mode', { title: TITLES[mode], dataset: { mode }, on: mode === 'track' ? {} : { click: () => this.pressMode(mode) } }, h('span', mode.toUpperCase()), value, mode === 'song' ? this.kitLine = h('small') : null);
       return [mode, { el, value }];
     }));
     this.bindTrackKey(this.modeBtns.track.el);
@@ -180,6 +180,15 @@ export class Modes {
     this.el = h('div.panel', this.rail, app.side, this.desk, this.deck, this.under, this.knobRow, app.stepPages, this.keys);
     this.arrange();
     window.addEventListener('blur', () => { this.release(); this.fillKeyUp(); if (this.peek) this.endPeek(); });
+  }
+
+  /** A mode key. A phone has the names only there, so pressing the lit one opens the list of its sets, songs or parts. */
+  pressMode(mode) {
+    const { app } = this;
+    if (!app.phone || mode !== this.mode) app.setMode(mode);
+    else if (mode === 'set') app.pickSet();
+    else if (mode === 'song') app.pickSong();
+    else app.pickPart();
   }
 
   /** STOP, PLAY, tempo and FILL: round the screen, or in one row on a phone. */
