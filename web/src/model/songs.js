@@ -617,7 +617,7 @@ export function songFromSearch(search) {
 }
 
 /**
- * The sets: a set is a list of songs that DJ mode plays in order. To regroup, edit this table
+ * The built-in sets (your own live in sets.js): a set is a list of songs that DJ mode plays in order. To regroup, edit this table
  * only: a set is a name, a line about it and the ids of its songs. A song left out of every set
  * shows up under OTHER, so nothing can get lost. UMBRA and INFINITY hold one song each, which
  * plays forever.
@@ -650,9 +650,4 @@ export function songSets() {
   const rest = SONGS.filter((x) => !used.has(x.id));
   if (rest.length) out.push({ name: 'OTHER', about: '', songs: rest });
   return out.filter((a) => a.songs.length);
-}
-
-/** The set a project's song belongs to, or null for a song of your own (or a renamed one). */
-export function setOfSong(project) {
-  return songSets().find((s) => s.songs.some((x) => x.name === project.name)) ?? null;
 }

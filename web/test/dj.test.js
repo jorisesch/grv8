@@ -1,19 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sequencer } from '../src/seq/sequencer.js';
-import { SONGS } from '../src/model/songs.js';
-import { MIX_BARS, SWAP_BAR, djOrder, mixBpm, mixGain, nextDjSong, nextSongId, planMix, shapeTrack } from '../src/model/dj.js';
+import { SONGS, songSets } from '../src/model/songs.js';
+import { MIX_BARS, SWAP_BAR, mixBpm, mixGain, nextDjSong, planMix, shapeTrack } from '../src/model/dj.js';
 
 globalThis.Worker ??= class { terminate() {} };
 
 const build = (id) => SONGS.find((s) => s.id === id).build();
 
-test('DJ order runs every regular song once, set by set, and wraps round', () => {
+/** The regular built-in songs in the order DJ mode reaches them, from the first one on. */
+function djOrder() {
+  const order = [];
+  for (let id = 'first-light'; !order.includes(id); id = nextDjSong(build(id)).id) order.push(id);
+  return order;
+}
+const nextSongId = (id) => nextDjSong(build(id)).id;
+
+test('DJ order runs every regular built-in song once, set by set, and wraps round', () => {
   const order = djOrder();
-  assert.deepEqual(new Set(order), new Set(SONGS.filter(s => !s.channel).map(s => s.id)));
-  assert.equal(new Set(order).size, order.length);
-  assert.equal(nextSongId(order[order.length - 1]), order[0]);
-  assert.equal(nextSongId('not-a-song'), order[0]);
+  assert.deepEqual(order, songSets().flatMap((s) => s.songs).filter((s) => !s.channel).map((s) => s.id));
+  assert.equal(nextSongId(order.at(-1)), order[0]);
 });
 
 test('DJ advances through the sets; UMBRA and INFINITY keep playing themselves', () => {

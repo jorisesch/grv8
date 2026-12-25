@@ -17,7 +17,7 @@ import { noteName } from '../model/notation.js';
 import {
   MAX_TRACKS, MIN_TRACKS, PART_COLORS, SCENES, TRACK_LENGTHS, addTrack, captureScene, clonePart, cloneStep, copyTrack, emptyProject, fillParts, lengthAt, lengthStop, makePart, recallScene, removeTrack, restoreTrack, sceneIsOn, setMachine, setTrackLength, toggleFill, trackLen,
 } from '../model/project.js';
-import { SONGS, setOfSong, songSets } from '../model/songs.js';
+import { allSets, findSet, findSong, locate, placeOf } from '../model/sets.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
 import { infinityLabel } from '../model/songs-infinity.js';
@@ -27,6 +27,7 @@ import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.j
 import { songKey } from '../model/key.js';
 import { ROOTS, SCALES, HISTORY, floorNote, genDefaults, genOf, generate, rootOf, settle, withKey } from '../model/gen.js';
 import { askText, pick, pickGrouped } from './dialog.js';
+import { editSet, newSet, pickFromSongs } from './sets.js';
 import { usesSamples } from '../engine/samples.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
@@ -35,6 +36,7 @@ import { installUnlock, unlockAudio } from '../engine/unlock.js';
 import { Midi } from '../midi/midi.js';
 import { TRIM_MS } from '../midi/out.js';
 
+const PLACE_KEY = 'grv8.place.v1';
 const LOCK_MS = 10000; // how long the view stays put after a page pick or an edit while playing
 const HOT_TRAVEL = 180; // pixels of drag from end to end: hot knobs are for playing, so they stay quick
 const PAGES = ['trig', 'note', 'src', 'mix', 'fx', 'lfo', 'gen', 'mst', 'hot'];
@@ -84,7 +86,8 @@ export class App {
     this.renderMachine();
     this.bindSequencer();
     this.listening = bindListening(this.seq, () => this.stop());
-    // DJ follows the sets in order, or keeps an infinite song going.
+    // where the song sits in a set, so DJ knows what is next (see model/sets.js)
+    try { this.place = JSON.parse(storage.get(PLACE_KEY)); } catch { this.place = null; }
     this.bindDj();
     this.seq.setPlayMode('dj', 0);
     this.bindKeys();
@@ -279,7 +282,8 @@ export class App {
       h('button.small', { on: { click: () => this.store.redo() }, title: 'Redo (ctrl+shift+z)' }, 'REDO'),
       h('button.small', { on: { click: () => this.exportFile() }, title: 'Save the project as a JSON file' }, 'SAVE'),
       h('button.small', { on: { click: () => fileInput.click() }, title: 'Load a project JSON file' }, 'LOAD'),
-      h('button.small', { on: { click: () => this.pickSong() }, title: 'Pick a set and a song from it' }, 'SETS'),
+      h('button.small.songs', { on: { click: () => this.pickSong() }, title: 'Every song, in one list' }, 'SONGS'),
+      h('button.small', { on: { click: () => this.pickSet() }, title: 'Sets: play one, make your own, change the songs and their order' }, 'SETS'),
       (this.kitBtn = h('button.small', { on: { click: () => this.pickKit() }, title: 'Swap every sound for a kit; the patterns stay. ORIGINAL brings the song\'s own sounds back.' }, 'KITS')),
       // The manual opens in a new tab. The iPad/Mac app has no tabs, so there it opens in place (it links back), and it must
       // name index.html: Capacitor serves the app's own index.html for any path without a file extension, such as manual/.
@@ -436,7 +440,7 @@ export class App {
 
     // phone: for playing only (parts, fills, hot knobs, mutes, the chain); writing is left to bigger screens.
     // The bar at the bottom holds the song (tap for the song list) next to the transport.
-    this.phoneSong = h('button.phone-song', { on: { click: () => this.pickSong() }, title: 'Load one of the built-in songs' });
+    this.phoneSong = h('button.phone-song', { on: { click: () => this.pickSong() }, title: 'Every song, in one list' });
     this.phoneBar = h('nav.phone-bar', this.phoneSong);
     this.toast = h('div.phone-toast');
     this.device = h('div.device', top, h('div.body', strip, centre, side), hotRow, steps, this.phoneBar, this.toast);
@@ -834,7 +838,7 @@ export class App {
   bindDj() {
     this.seq.dj = {
       next: () => {
-        this.djNext = nextDjSong(this.project);
+        this.djNext = nextDjSong(this.project, this.place);
         const b = this.djNext?.build();
         // INFINITY's next episode is built from this one; the name says which episode it is
         if (b?.infinity) this.djNext = { ...this.djNext, name: infinityLabel(b.infinity) };
@@ -846,13 +850,14 @@ export class App {
         this.renderDj();
       },
       handover: (b) => {
+        this.setPlace(this.djNext.place);
         this.store.replace(b, false);
         this.track = 0;
         this.selSteps.clear();
         this.stepPage = 0;
         this.renderAll();
         this.codeView.syncFromPart(true);
-        const next = nextDjSong(this.project);
+        const next = nextDjSong(this.project, this.place);
         this.say(`NOW PLAYING ${b.infinity ? infinityLabel(b.infinity) : b.name}  ·  ${next ? 'NEXT ' + next.name : 'LOOPING'}`, false, 4000);
       },
     };
@@ -867,8 +872,8 @@ export class App {
       this.djLine.classList.add('mixing');
     } else {
       const p = this.project;
-      const set = setOfSong(p)?.name;
-      const next = this.seq.playMode === 'dj' && nextDjSong(p);
+      const set = locate(p, this.place)?.set.name;
+      const next = this.seq.playMode === 'dj' && nextDjSong(p, this.place);
       // UMBRA and INFINITY are sets of one song with the same name: say it once
       this.djLine.textContent = `${set && set !== p.name ? `${set} › ` : ''}${p.name}${next ? ` · NEXT ${next.name}` : this.seq.playMode === 'dj' ? ' · LOOPS' : ''}`;
       this.djLine.classList.remove('mixing');
@@ -1893,17 +1898,46 @@ export class App {
     }
   }
 
+  /** SONGS: every song in one long list, yours among them. */
   async pickSong() {
-    const sets = songSets();
-    // the dialog comes back as it was left; the first time, the set of the loaded song is open
-    if (!this.setsOpen) {
-      const cur = setOfSong(this.project);
-      this.setsOpen = new Set(cur ? [cur.name] : []);
-    }
-    const id = await pickGrouped(`PICK A SONG  ·  ${SONGS.length} SONGS IN ${sets.length} SETS`, sets.map((a) => ({
-      label: a.name, detail: a.about, count: a.songs.every((x) => x.channel) ? '∞' : undefined, items: a.songs.map((x) => ({ label: x.name, detail: x.style, value: x.id })),
-    })), this.setsOpen);
+    const id = await pickFromSongs(this);
     if (id) this.loadSong(id);
+  }
+
+  /** SETS: the sets fold open to their songs in playing order; picking one plays the set from there. */
+  async pickSet() {
+    for (;;) {
+      const sets = allSets();
+      const at = locate(this.project, this.place);
+      // the dialog comes back as it was left; the first time, the set of the loaded song is open
+      this.setsOpen ??= new Set(at ? [at.set.name] : []);
+      // a phone is for playing only: sets are made and changed on bigger screens
+      const make = this.phone ? [] : [{ label: '+ NEW SET', detail: 'any songs, in your order', value: { make: true } }];
+      const picked = await pickGrouped(`SETS  ·  ${sets.length}`, [...make, ...sets.map((s) => ({
+        label: s.name, detail: s.edited ? `CHANGED BY YOU · ${s.about}` : s.about, count: s.slots.length && s.slots.every((x) => x.song.channel) ? '∞' : s.slots.length,
+        items: [
+          ...s.slots.map((x, i) => ({ label: `${i + 1}  ${x.song.name}`, detail: x.song.style, value: { set: s.id, i }, class: at?.set.id === s.id && at.i === i && !at.gone ? 'now' : '' })),
+          ...(this.phone ? [] : [{ label: 'EDIT THIS SET', detail: 'order, songs, copy', value: { edit: s.id }, class: 'edit-set' }]),
+        ],
+      }))], this.setsOpen);
+      if (!picked) return;
+      if (picked.set) {
+        const set = findSet(picked.set);
+        this.loadSong(set.slots[picked.i].song.id, placeOf(set, picked.i));
+        return;
+      }
+      const id = picked.make ? await newSet(this) : picked.edit;
+      if (id) {
+        const name = await editSet(this, id);
+        if (name) this.setsOpen.add(name);
+      }
+      this.renderDj();
+    }
+  }
+
+  setPlace(place) {
+    this.place = place ?? null;
+    storage.set(PLACE_KEY, JSON.stringify(this.place));
   }
 
   /** Replaces the project with an empty song, on the starter sounds or on this song's sounds (undo brings the old one back). */
@@ -1927,10 +1961,14 @@ export class App {
     this.say('NEW SONG: TAP STEPS TO WRITE (CTRL+Z BRINGS THE OLD ONE BACK)', false, 4000);
   }
 
-  /** Replaces the project with a built-in song (undo brings the old one back). */
-  loadSong(id) {
-    const song = SONGS.find((x) => x.id === id);
+  /** Replaces the project with a song from the lists (undo brings the old one back). `place` is its slot in the set it was picked from. */
+  loadSong(id, place = null) {
+    const song = findSong(id);
     if (!song) return;
+    // picked from SONGS: stay in the set that is playing when it has this song too
+    const now = place ? null : locate(this.project, this.place)?.set;
+    const i = now ? now.slots.findIndex((x) => x.song.id === id) : -1;
+    this.setPlace(place ?? (i >= 0 ? placeOf(now, i) : null));
     const wasPlaying = this.seq.playing || !!this.pendingPlay;
     this.pendingPlay = null;
     this.seq.stop();
@@ -1943,7 +1981,7 @@ export class App {
     this.seq.fillIndex = 0;
     this.renderAll();
     this.codeView.syncFromPart(true);
-    this.say(song.channel ? `LOADED ${song.name}: IT PLAYS FOREVER, EACH EPISODE MIXES INTO THE NEXT`
+    this.say(song.channel ? `LOADED ${song.name}: EACH EPISODE MIXES INTO A NEW ONE`
       : `LOADED ${song.name}: PLAY RUNS THE WHOLE SONG (PART LOOPS ONE PART)`, false, 4000);
     if (wasPlaying) this.play();
   }

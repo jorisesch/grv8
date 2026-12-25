@@ -3,7 +3,7 @@
 
 import { h } from './dom.js';
 
-function open(content, onCancel = () => {}) {
+export function open(content, onCancel = () => {}) {
   const back = h('div.dialog-back');
   const box = h('div.dialog', content);
   back.append(box);
@@ -65,7 +65,7 @@ export function pickGrouped(title, groups, openSet = new Set()) {
         list.append(h('button.dialog-group.single', { on: { click: () => done(g.value) } }, h('span.dialog-group-label', g.label), h('span.dialog-item-detail', g.detail ?? '')));
         continue;
       }
-      const items = h('div.dialog-group-items', ...g.items.map((it) => h('button.dialog-item', { on: { click: () => done(it.value) } },
+      const items = h('div.dialog-group-items', ...g.items.map((it) => h('button.dialog-item', { class: it.class, on: { click: () => done(it.value) } },
         h('span.dialog-item-label', it.label), h('span.dialog-item-detail', it.detail ?? ''))));
       const head = h('button.dialog-group', h('span.dialog-group-label', g.label), h('span.dialog-item-detail', g.detail ?? ''), h('span.dialog-group-count', String(g.count ?? g.items.length)));
       const show = () => { const on = openSet.has(g.label); items.hidden = !on; head.classList.toggle('open', on); };

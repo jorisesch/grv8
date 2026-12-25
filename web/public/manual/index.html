@@ -244,7 +244,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <ul class="list">
     <li>Press <span class="key">▶</span> or <kbd>Space</kbd> to play. The play triangle breathes green until you do.</li>
     <li><span class="key">New</span> starts a clean song: one empty part and no chain, on the eight starter sounds or keeping the sounds and tempo of the song you have open.</li>
-    <li><span class="key">Sets</span> opens the list of sets and their songs. Every song is made of parts (intro, build, drop, break…) that you can switch while it plays.</li>
+    <li><span class="key">Songs</span> opens the list of every song, <span class="key">Sets</span> the sets they are played in. Every song is made of parts (intro, build, drop, break…) that you can switch while it plays.</li>
     <li>Drag the tempo up or down, scroll on it, or double-click it to type a number.</li>
     <li><span class="key">Undo</span> and <span class="key">Redo</span> (<kbd>Ctrl Z</kbd>, <kbd>Ctrl Shift Z</kbd>) take back anything, including loading a song.</li>
     <li><span class="key">Save</span> downloads the song as a file, <span class="key">Load</span> opens one. Your work is also kept in the browser on that device.</li>
@@ -258,8 +258,8 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <h2>Sets and songs</h2>
   <div class="side-fig">
     <div>
-      <p class="intro"><span class="key">Sets</span> lists the built-in sets. A set is a collection of songs that belong together by style or mood; click a set to fold it open and pick a song. Choose a play mode above the arrangement. <b>DJ</b> mixes into the next song, <b>SONG</b> repeats the arrangement and <b>PART</b> repeats the selected part.</p>
-      <p>Loading a song replaces what you had, and <b>Undo</b> brings yours back.</p>
+      <p class="intro"><span class="key">Songs</span> is one long list of every song. <span class="key">Sets</span> is where songs get an order: a set is a list of songs that DJ plays from top to bottom. Click a set to fold it open and pick the song to start from. Choose a play mode above the arrangement. <b>DJ</b> mixes into the next song, <b>SONG</b> repeats the arrangement and <b>PART</b> repeats the selected part.</p>
+      <p>Loading a song replaces what you had, and <b>Undo</b> brings yours back. To hold on to a song of yours, choose <b>+ Keep the open song</b> at the top of the Songs list: it then sits among the others and can go into a set.</p>
       <p>To write your own, press <span class="key">New</span>. <b>Empty</b> gives you one blank 16-step part on the eight starter sounds at 120 BPM; <b>Keep these sounds</b> keeps the open song's tracks and tempo and clears every note. Add parts with <span class="key">New</span> and chain them with <span class="key">+Add</span>.</p>
       <h3>Form</h3>
       <p><span class="key">Form</span> rearranges the song's parts into another shape: classic, short, big build, double drop, breakdown, journey or DJ tool. It picks parts by name (INTRO, VERSE, BUILD, DROP, BREAK, OUTRO and similar), so it works on your own songs too.</p>
@@ -267,8 +267,17 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <figure><a class="zoom" href="img/songs.jpg"><img class="shot" src="img/songs.jpg" width="372" height="718" alt="The list of sets with FESTIVAL open: First Light, Skyline, Stargate and more, with style and tempo." loading="lazy"></a><figcaption>Many songs, plus two infinite ones: INFINITY and UMBRA.</figcaption></figure>
   </div>
 
+  <h3>Make your own set</h3>
+  <ul class="list">
+    <li><b>+ New set</b> in the Sets list asks for a name and opens the set.</li>
+    <li><b>+ Add songs</b> lists every song; click as many as you like, a song may go in twice. The top line adds the open song just as it is now.</li>
+    <li><b>Drag</b> a song by the grip on its left to move it, and press <b>×</b> to take it out. You can do this while the set plays.</li>
+    <li><b>Edit this set</b>, under the songs of any set, opens it again. The built-in sets can be changed too: <b>Reset</b> brings the original back, and <b>Copy set</b> makes one of your own out of it.</li>
+  </ul>
+  <p>Your sets and songs are kept on this device. On a phone you can play sets but not change them.</p>
+
   <h3>DJ and looping</h3>
-  <p><span class="key">DJ</span> (<kbd>J</kbd>) plays the songs of a set in order, each mixed into the next, then carries on with the next set. The UMBRA and INFINITY sets hold one song each, which plays forever. Choose SONG to repeat the current song or episode, or PART to loop a part.</p>
+  <p><span class="key">DJ</span> (<kbd>J</kbd>) plays the songs of a set in order, each mixed into the next. A set of your own then starts again from the top; a built-in set carries on into the next one. The UMBRA and INFINITY sets hold one song each, which plays forever. In a set with other songs, UMBRA or INFINITY plays one episode and moves on. Choose SONG to repeat the current song or episode, or PART to loop a part.</p>
   <p>After an hour of playback without input, GRV-8 asks “Are you still there?” Choose Yes to keep listening or No to stop. Music continues while the question is open.</p>
   <div class="grid-cards">
     <div class="card"><h4>Bars 1–8 <span>BLEND</span></h4><p>The next song's hats fade in while the kick morphs into the next song's kick and the tempo glides across.</p></div>

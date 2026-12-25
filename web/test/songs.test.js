@@ -87,7 +87,7 @@ test('Event Horizon and Blindfold open from their set and song links', async () 
 });
 
 test('UMBRA and INFINITY are sets of one song that plays forever', async () => {
-  const { setOfSong, songSets } = await import('../src/model/songs.js');
+  const { songSets } = await import('../src/model/songs.js');
   const { nextDjSong } = await import('../src/model/dj.js');
   for (const name of ['UMBRA', 'INFINITY']) {
     const set = songSets().find((s) => s.name === name);
@@ -96,8 +96,6 @@ test('UMBRA and INFINITY are sets of one song that plays forever', async () => {
     for (let i = 1; i <= 3; i++) {
       p = nextDjSong(p).build();
       assert.equal(p.infinity.episode, i);
-      assert.equal(setOfSong(p).name, name);
     }
   }
-  assert.equal(setOfSong({ name: 'MY SESSION' }), null);
 });

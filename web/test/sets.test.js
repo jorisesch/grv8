@@ -1,0 +1,123 @@
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+const saved = new Map();
+let full = false;
+globalThis.localStorage = {
+  getItem: (k) => saved.get(k) ?? null,
+  setItem: (k, v) => { if (full) throw new Error('quota'); saved.set(k, v); },
+  removeItem: (k) => saved.delete(k),
+};
+
+const sets = await import('../src/model/sets.js');
+const { nextDjSong } = await import('../src/model/dj.js');
+const { SONGS } = await import('../src/model/songs.js');
+const { emptyProject } = await import('../src/model/project.js');
+const { allSets, allSongs, createSet, deleteSet, deleteSong, findSet, findSong, keepName, keepSong, locate, makeSlot, placeOf, renameSet, resetSet, saveSlots } = sets;
+
+const slots = (...ids) => ids.map((id) => makeSlot(findSong(id)));
+const names = (set) => set.slots.map((s) => s.song.name);
+/** Plays on from slot i the way the app does, and returns the names that follow. */
+function play(set, i, n) {
+  let place = placeOf(set, i);
+  let project = set.slots[i].song.build();
+  return Array.from({ length: n }, () => {
+    const next = nextDjSong(project, place);
+    ({ place } = next);
+    project = next.build();
+    return project.name;
+  });
+}
+
+beforeEach(() => {
+  full = false;
+  for (const s of allSets()) s.own ? deleteSet(s.id) : s.edited && resetSet(s.id);
+  for (const s of allSongs()) if (s.own) deleteSong(s.id);
+});
+
+test('SONGS lists every song by name', () => {
+  assert.equal(allSongs().length, SONGS.length);
+  const list = allSongs().map((s) => s.name);
+  assert.deepEqual(list, [...list].sort((a, b) => a.localeCompare(b)));
+});
+
+test('your own set plays in its order, a song may come twice, and it starts again at the end', () => {
+  const set = createSet('plane', slots('voltage', 'terrace', 'voltage', 'skyline'));
+  assert.equal(set.name, 'PLANE');
+  assert.equal(allSets()[0].id, set.id, 'your sets come first');
+  assert.deepEqual(play(set, 0, 5), ['TERRACE', 'VOLTAGE', 'SKYLINE', 'VOLTAGE', 'TERRACE']);
+});
+
+test('an endless song plays one episode among others, and forever on its own', () => {
+  const mixed = createSet('MIXED', slots('umbra', 'terrace'));
+  assert.deepEqual(play(mixed, 0, 3), ['TERRACE', 'UMBRA', 'TERRACE']);
+  const alone = createSet('ALONE', slots('infinity'));
+  assert.deepEqual(play(alone, 0, 3), ['INFINITY', 'INFINITY', 'INFINITY']);
+});
+
+test('reordering and taking songs out while the set plays keeps the place', () => {
+  const set = createSet('LIVE', slots('voltage', 'terrace', 'skyline'));
+  const [a, b, c] = set.slots;
+  const place = placeOf(set, 1); // TERRACE plays
+  saveSlots(set.id, [b, c, a]);
+  assert.equal(nextDjSong(b.song.build(), place).name, 'SKYLINE');
+  saveSlots(set.id, [a, c]); // TERRACE is out: what moved up into its place is next
+  assert.equal(locate(b.song.build(), place).set.id, set.id);
+  assert.equal(nextDjSong(b.song.build(), place).name, 'SKYLINE');
+  saveSlots(set.id, [a]);
+  assert.equal(nextDjSong(b.song.build(), place).name, 'VOLTAGE');
+  saveSlots(set.id, []);
+  assert.equal(nextDjSong(b.song.build(), place), null);
+});
+
+test('a built-in set can be changed and reset; at its end it carries on into the next one', () => {
+  const festival = findSet('FESTIVAL');
+  const before = names(festival);
+  saveSlots('FESTIVAL', [festival.slots[2], makeSlot(findSong('terrace'))]);
+  assert.ok(findSet('FESTIVAL').edited);
+  assert.deepEqual(play(findSet('FESTIVAL'), 0, 2), ['TERRACE', 'GLASS HOUSE']);
+  resetSet('FESTIVAL');
+  assert.ok(!findSet('FESTIVAL').edited);
+  assert.deepEqual(names(findSet('FESTIVAL')), before);
+});
+
+test('set names stay unique', () => {
+  const a = createSet('FESTIVAL');
+  assert.equal(a.name, 'FESTIVAL 2');
+  const b = createSet('SUNDAY');
+  assert.equal(renameSet(b.id, 'festival'), 'FESTIVAL 3');
+  assert.equal(renameSet(b.id, '  '), 'FESTIVAL 3');
+});
+
+test('a kept song is a copy, gets an arrangement, and leaves its sets when deleted', () => {
+  const p = emptyProject();
+  p.name = 'MINE';
+  const song = keepSong(p, 'mine');
+  p.bpm = 99;
+  assert.equal(song.build().bpm, 120);
+  assert.equal(song.build().song.length, 1, 'one part becomes the arrangement');
+  const again = keepSong(p, 'MINE');
+  assert.equal(again.id, song.id, 'keeping it again replaces it');
+  assert.equal(findSong(song.id).build().bpm, 99);
+  const set = createSet('S', [makeSlot(again), ...slots('voltage')]);
+  assert.deepEqual(play(set, 1, 1), ['MINE']);
+  deleteSong(song.id);
+  assert.deepEqual(names(findSet(set.id)), ['VOLTAGE']);
+});
+
+test('a changed built-in song is kept under a name of its own', () => {
+  const p = findSong('skyline').build();
+  assert.equal(keepName(p), 'SKYLINE 2');
+  assert.equal(keepSong(p, 'SKYLINE'), null);
+});
+
+test('sets and songs survive a restart, and a full device changes nothing', async () => {
+  const set = createSet('KEPT', slots('voltage'));
+  const fresh = await import('../src/model/sets.js?again');
+  assert.deepEqual(names(fresh.findSet(set.id)), ['VOLTAGE']);
+  full = true;
+  assert.equal(createSet('NO'), null);
+  assert.equal(keepSong(emptyProject(), 'NO'), null);
+  assert.equal(saveSlots(set.id, []), false);
+  assert.deepEqual(names(findSet(set.id)), ['VOLTAGE']);
+});
