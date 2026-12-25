@@ -37,7 +37,7 @@ The built-in songs live in `web/src/model/songs*.js` as plain notation, and are 
 * A tapped part plays when the current one ends and the song goes on from there. A part added while the song plays is the one PART opens next.
 * **FORM** puts the parts in a ready-made order by their names (INTRO, VERSE, BUILD, DROP, BREAK, OUTRO and similar): classic, short, big build, double drop, breakdown, journey or DJ tool. See [`web/src/model/forms.js`](../web/src/model/forms.js).
 * **Fills**: every built-in song keeps the fill and the build it was written with, and adds two drum fills (FILL 2, FILL 3) and a second build (BUILD 2); which moves a song gets is in [`web/src/model/song-moves.js`](../web/src/model/song-moves.js). + ADD PART > NEW DRUM FILL writes one led by the kick; PART > MORE > MAKE IT A FILL turns any part into one.
-* **For the whole song**, in SONG: KIT, SWING, LEVELS (the volume of all tracks side by side) and MASTER (key Y).
+* **For the whole song**, in SONG: KIT, LEVELS (the volume of all tracks side by side) and MASTER (key Y). MORE > SWING OF THE SONG sets how late every second step comes.
 
 ## On an iPad
 
@@ -71,7 +71,7 @@ Songs are saved in the browser on each device; use SONG > MORE > **SAVE TO A FIL
 * **LFO**: two per track. 1 MOVES and 2 MOVES pick any SOUND, MIX or FX knob of that track, SHAPE is sine, triangle, ramp, square or random, EVERY the length of a cycle, DEPTH how far it swings around the knob's own setting. They run inside the engine in time with the tempo, so a held pad keeps moving; level is set once per note.
 * **MASTER**: volume, sidechain duck, reverb, delay feedback, low pass and high pass.
 * **The faders** FILTER, ECHO, WASH and RISE work on the whole mix, are smoothed in the engine and are not saved. Let go and they slide back to neutral: FILTER to the middle, the others to the left. Key I in TRACK puts them on the knobs.
-* **Another effect on a fader**: tap its name and pick FILTER, ECHO, WASH, RISE or STUTTER. One that is on another fader changes places. The choice is the same for every song and stays on the device. **STUTTER** repeats the last moment of the mix, 1/8, 1/16, 1/32 or 1/64 from left to right, and stops when you let go; key G holds a sixteenth.
+* **Another effect on a fader**: tap its name and pick FILTER, ECHO, WASH, RISE, SWING or STUTTER. One that is on another fader changes places. The choice is the same for every song and stays on the device. **SWING** makes every second step later, from the song's own swing up to 75%. **STUTTER** repeats the last moment of the mix, 1/8, 1/16, 1/32 or 1/64 from left to right, and stops when you let go; key G holds a sixteenth.
 * **FILL**: a tap plays a fill to the end of the bar, holding it plays the fill for that long. While you hold it, in any mode, the sixteen keys are the fills of the song: press one and it takes over at once. FILL alone plays the last one picked. On a keyboard: hold F and press 1, 2 or 3.
 * Names on knobs are whole words of at most nine letters, so that they fit above a knob on an upright iPad mini (`p(key, label, …)` in [`web/src/model/machines.js`](../web/src/model/machines.js)).
 

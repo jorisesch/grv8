@@ -106,9 +106,9 @@ export class Modes {
       on('track', app.machineBtn), on('track', app.presetBtn), on('track', app.recBtn),
       this.entrySeg, app.lenBox, this.genSeg, h('span.break'),
       h('span.grow'),
-      this.bankSeg, on('song', app.swingEl), this.levels, this.master,
+      this.bankSeg, this.levels, this.master,
       on('song', key('FORM', 'Put the parts in a ready-made order', () => app.pickForm())),
-      more('set', 'New set, copy, rename, delete'), more('song', 'New song, rename, new fill, files'),
+      more('set', 'New set, copy, rename, delete'), more('song', 'New song, rename, swing, files'),
       more('part', 'Copy, rename, make it a fill, clear, delete'), more('track', 'Pattern tools, copy, rename, delete, source'));
 
     this.setList = h('div.list.set-list', { role: 'group', 'aria-label': 'Songs of the set' });
@@ -236,7 +236,7 @@ export class Modes {
       if (!slid && Math.abs(e.clientX - from.x) > (e.pointerType === 'mouse' ? 3 : 8)) { slid = true; from.x = e.clientX; }
       if (slid) {
         app.setHot(from.spec.key, Math.min(1, Math.max(0, from.unit + (e.clientX - from.x) / el.clientWidth)));
-        if (from.spec.key !== 'stutter' || this.seq.playing) app.say(`${from.spec.label} ${from.spec.text(app.hot[from.spec.key])}`, false, 900); // a real strip has no words on it: the screen says it
+        if (!from.spec.plays || this.seq.playing) app.say(`${from.spec.label} ${app.hotText(from.spec)}`, false, 900); // a real strip has no words on it: the screen says it
       }
     });
     const end = (e) => {
@@ -705,10 +705,10 @@ export class Modes {
       const rest = spec.bipolar ? 0.5 : 0;
       bar.style.left = `${Math.min(u, rest) * 100}%`;
       bar.style.width = `${Math.abs(u - rest) * 100}%`;
-      text.textContent = spec.text(u);
+      text.textContent = this.app.hotText(spec);
       el.classList.toggle('on', Math.abs(u - rest) > 0.001);
       el.setAttribute('aria-valuenow', String(Math.round(u * 100)));
-      el.setAttribute('aria-valuetext', spec.text(u));
+      el.setAttribute('aria-valuetext', this.app.hotText(spec));
     }
   }
 
