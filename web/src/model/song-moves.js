@@ -93,7 +93,6 @@ export const SONG_MOVES = {
 
   // REMAKES
   'GROUND BASS': { build: 'gallop', fills: [['offbeat', 2], ['climb', 1]] },
-  'BAITHOVEN': { fills: [['hammer', 3], ['push', 2]] },
   'FUN ELISE': { fills: [['late', 5], ['skip', 0]] },
   'ACID KING': { build: 'snareRush', fills: [['kickRoll', 0], ['stutter', 5]] },
   'WELL TEMPERED': { build: 'tomClimb', fills: [['tresillo', 7], ['pairs', 4]] },

@@ -65,6 +65,24 @@ function writeVersions(next) {
   return true;
 }
 
+/**
+ * A built-in song that was taken out of GRV8 lives on where someone saved a version of it: that version
+ * becomes a song of their own, under the same id, so their sets still find it.
+ */
+function adoptOrphans() {
+  const left = { ...versions };
+  const list = [...kept.list];
+  for (const [id, project] of Object.entries(versions)) {
+    if (SONGS.some((s) => s.id === id)) continue;
+    delete left[id];
+    if (list.some((s) => s.id === id)) continue;
+    const name = freeName(project.name, [...SONGS, ...list].map((s) => s.name));
+    list.push({ id, name, project: { ...project, name } });
+  }
+  if (Object.keys(left).length !== Object.keys(versions).length && writeSongs(list)) writeVersions(left);
+}
+adoptOrphans();
+
 // ---------------------------------------------------------------- songs
 
 /** The song as it opens on this device: as it was saved here, and with the kit that was kept for it, if any. */

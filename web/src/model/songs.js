@@ -640,7 +640,7 @@ export const SETS = [
   { name: 'ST BARTHS', about: 'BEACH CLUB AT SUNSET', songs: ['salt-linen', 'sundowner', 'palm-shadow'] },
   { name: 'BASS & BREAKS', about: 'DRUM & BASS, GARAGE, DUBSTEP', songs: ['night-bus', 'afterburn', 'overpass', 'low-tide', 'kite-string', 'low-orbit'] },
   { name: 'PENUMBRA', about: 'DARK MELODIC TECHNO', songs: ['afterglow', 'wire', 'penumbra', 'black-ice-umbra', 'dark-matter'] },
-  { name: 'REMAKES', about: 'PACHELBEL, BACH, BEETHOVEN, GRIEG AS CLUB TRACKS', songs: ['ground-bass', 'baithoven', 'fun-elise', 'acid-king', 'well-tempered'] },
+  { name: 'REMAKES', about: 'PACHELBEL, BACH, BEETHOVEN, GRIEG AS CLUB TRACKS', songs: ['ground-bass', 'fun-elise', 'acid-king', 'well-tempered'] },
   { name: 'UMBRA', about: 'PLAYS FOREVER · DARK MELODIC TECHNO', songs: ['umbra'] },
   { name: 'INFINITY', about: 'PLAYS FOREVER · MIXED STYLES', songs: ['infinity'] },
 ];
