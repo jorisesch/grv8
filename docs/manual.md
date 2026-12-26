@@ -245,3 +245,11 @@ and SuperCollider is GPL-3.0. If you host a changed GRV8 for others, the AGPL as
 offer them its source.
 
 All sounds are synthesized (no samples from records) and the built-in songs are original.
+
+## Hosting
+
+`.github/workflows/deploy.yml` puts the branch `main` on grv8.music and the branch `qa` on qa.grv8.music, both on Cloudflare (`web/wrangler.jsonc`). It deploys nothing until the repository has the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+* **A change** is merged into `qa` first, tried at qa.grv8.music (it asks for a code by email, and calls itself GRV8 QA on the Home Screen), and goes live when its pull request is merged into `main`. `qa` is only for trying: it can be put back to `main` at any time.
+* **Songs are kept per address**, so QA has its own songs and never touches the live ones.
+* **Songs from another address** ([`web/src/model/move.js`](../web/src/model/move.js)): the page at the old address packs its storage into a link (`#move=`, gzip) or a file, which OPEN A FILE takes. The app asks first and only adds: nothing on the device is replaced, and what differs comes in under a free name.

@@ -2,6 +2,7 @@ import { Store } from './store.js';
 import { App } from './ui/app.js';
 import { songFromSearch } from './model/songs.js';
 import { unlockAudio } from './engine/unlock.js';
+import { bringFromLink } from './ui/move.js';
 import { storage } from './storage.js';
 
 const song = songFromSearch(location.search);
@@ -23,6 +24,8 @@ if (song) {
     if (audio.state === 'running') app.powerOn();
   }, { once: true });
 }
+
+bringFromLink(app); // songs saved at the address GRV8 had before
 
 // Offline cache for home-screen installs. Not in dev, and not inside a frame.
 if (import.meta.env.PROD && 'serviceWorker' in navigator && window.top === window) {

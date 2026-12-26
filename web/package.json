@@ -10,7 +10,7 @@
     "dev": "vite",
     "prebuild": "npm run engine",
     "build": "vite build",
-    "postbuild": "node scripts/version-bank.mjs",
+    "postbuild": "node scripts/version-bank.mjs && node scripts/qa.mjs",
     "preview": "vite preview",
     "test": "node --test test/*.test.js"
   },

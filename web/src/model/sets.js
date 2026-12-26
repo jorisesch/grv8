@@ -96,10 +96,18 @@ export function keepName(project) {
   return isBuiltInName(name) ? freeName(name, [...SONGS, ...kept.list].map((s) => s.name)) : name;
 }
 
+/** Gives a song without an arrangement one, its parts in order, because a set needs something to play through. */
+export function arrange(project) {
+  if (project.song.length) return project;
+  const fills = new Set([project.fillPart, ...(project.fills ?? [])]);
+  const parts = project.parts.filter((p) => !fills.has(p.id));
+  project.song = (parts.length ? parts : project.parts).map((p) => ({ part: p.id, repeat: 4 }));
+  return project;
+}
+
 /**
  * Keeps a copy of the project among your songs and returns the song, or null when the device has no
- * room. Keeping it under the name of a song you kept before replaces that one. A song with no
- * arrangement gets one, its parts in order, because a set needs something to play through.
+ * room. Keeping it under the name of a song you kept before replaces that one.
  */
 export function keepSong(project, name) {
   name = cleanName(name);
@@ -108,11 +116,7 @@ export function keepSong(project, name) {
   copy.name = name;
   delete copy.draft;
   delete copy.ownKit; // whatever it plays now is what the copy comes with
-  if (!copy.song.length) {
-    const fills = new Set([copy.fillPart, ...(copy.fills ?? [])]);
-    const parts = copy.parts.filter((p) => !fills.has(p.id));
-    copy.song = (parts.length ? parts : copy.parts).map((p) => ({ part: p.id, repeat: 4 }));
-  }
+  arrange(copy);
   const old = kept.list.find((s) => s.name === name);
   const entry = { id: old?.id ?? `my-${newKey()}`, name, project: copy };
   const list = old ? kept.list.map((s) => (s === old ? entry : s)) : [...kept.list, entry];

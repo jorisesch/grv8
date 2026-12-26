@@ -3,7 +3,10 @@
 // and offline use load nothing, and a failed load is ignored, so GRV8 keeps working on planes.
 (() => {
   const SITE = 'mathgalileo'; // the GoatCounter site code: https://mathgalileo.goatcounter.com
-  if (!/(^|\.)esch\.nyc$/.test(location.hostname) || !navigator.onLine) return;
+  const home = /^(www\.)?grv8\.music$/.test(location.hostname);
+  if (!(home || /(^|\.)esch\.nyc$/.test(location.hostname)) || !navigator.onLine) return;
+  // Galileo shares the site code, so pages keep the /grv8 they had on esch.nyc: the counts go on
+  if (home) window.goatcounter = { path: (path) => `/grv8${path}` };
   const s = document.createElement('script');
   s.async = true;
   s.src = 'https://gc.zgo.at/count.js';
