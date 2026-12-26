@@ -37,7 +37,8 @@ export class Store extends EventTarget {
    * Call before a change. Changes in quick succession under the same `group`
    * (a knob drag, typing) collapse into one undo step.
    */
-  checkpoint(group = null) {
+  checkpoint(group = null, what = 'project') {
+    this.dispatchEvent(new CustomEvent('edit', { detail: { what } }));
     this.preview = false;
     const now = performance.now();
     if (this.continues(group)) {
@@ -69,7 +70,7 @@ export class Store extends EventTarget {
   }
 
   edit(what, fn, group = null) {
-    this.checkpoint(group);
+    this.checkpoint(group, what);
     fn(this.project);
     this.changed(what);
   }

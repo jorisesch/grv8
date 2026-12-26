@@ -462,6 +462,7 @@ export class Screen {
         if (s) s.notes = withNote(s.notes ?? [app.project.tracks[ti].baseNote], note);
         else row[step] = { vel: 0.8, prob: 1, len: 1, notes: [note] };
       }, `lane${++this.dragCount}`);
+      app.touch();
       if (app.selSteps.size) app.clearSelection();
       this.sayNotes({ ti, step });
       app.seq.audition(ti, { ...part.tracks[ti][step], len: 2 });
@@ -473,6 +474,7 @@ export class Screen {
       const end = this.endHit(e);
       if (end) {
         e.preventDefault();
+        app.touch();
         const part = app.editPart();
         const row = part.tracks[this.lane.ti].slice(0, this.lane.tl);
         const steps = app.selSteps.has(end.step) ? [...app.selSteps].filter((i) => row[i]) : [end.step];
@@ -498,6 +500,7 @@ export class Screen {
         const near = row[i] && Math.min(...(row[i].notes ?? [track.baseNote]).map((n) => Math.abs(L.all.indexOf(n) - L.all.indexOf(at))));
         if (!row[i] || near > 1) { startScroll(e, hit.y, { ti: L.ti, step: i, note: at }); return; }
       }
+      app.touch();
       const group = `lane${++this.dragCount}`;
       let added = false;
       if (row[i]) {

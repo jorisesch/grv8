@@ -266,8 +266,8 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <tbody>
       <tr><td><span class="key">Set</span></td><td>The songs of the set. They play in order, each mixed into the next. The sixteen keys pick a song.</td></tr>
       <tr><td><span class="key">Song</span></td><td>The parts of the song and, below a line, the song that comes next. The set plays on. The keys play the parts.</td></tr>
-      <tr><td><span class="key">Part</span></td><td>The tracks of the part. The part goes round. The keys open a track.</td></tr>
-      <tr><td><span class="key">Track</span></td><td>One track of the part, sixteen steps at a time. The part goes round. The keys are the steps.</td></tr>
+      <tr><td><span class="key">Part</span></td><td>The tracks of the part you hear. The song plays on, until you edit. The keys open a track.</td></tr>
+      <tr><td><span class="key">Track</span></td><td>One track of the part you hear, sixteen steps at a time. The song plays on, until you edit. The keys are the steps, and move along with it.</td></tr>
     </tbody>
   </table></div>
   <p>The rest of the panel is the same in every mode:</p>
@@ -275,7 +275,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
     <li><b>Right:</b> play, stop, <span class="key">Save</span>, <span class="key">Undo</span> and the tempo. Save keeps what the mode is about, and says so under its name. It flashes for as long as there is a change you have not saved.</li>
     <li><b>Under the screen:</b> eight knobs, each right below its name and value, and the keys that pick what they turn: <span class="key">Steps</span> <span class="key">Sound</span> <span class="key">Mix</span> <span class="key">FX</span> <span class="key">LFO</span> <span class="key">Gen</span>. From any mode, one of these opens that page of the track you had open.</li>
     <li><b>For playing:</b> <span class="key">Fill</span> and the four faders FILTER, ECHO, WASH and RISE. Tap a name to put another effect there, such as STUTTER.</li>
-    <li><b><span class="key">1-16</span> <span class="key">17-32</span> <span class="key">33-48</span> <span class="key">49-64</span></b> pick which sixteen the keys below them stand for: steps in PART and TRACK, songs in SET, parts in SONG. Pale is what you see, dark red is in use too, unlit is empty, and the one that plays pulses on the beat.</li>
+    <li><b><span class="key">1-16</span> <span class="key">17-32</span> <span class="key">33-48</span> <span class="key">49-64</span></b> pick which sixteen the keys below them stand for: steps in PART and TRACK, songs in SET, parts in SONG. Pale is what you see, dark red is in use too, unlit is empty, and the one that plays pulses on the beat. While a song plays they move along with it by themselves, and a light runs over the sixteen keys, one step after another. Pick one yourself and it stays for as long as EDIT LOCK lasts.</li>
     <li><b>The line at the foot of the screen</b> says what plays and what a tap does. <span class="key">More</span> at the top right has everything else for the mode: new, copy, rename, delete.</li>
   </ul>
 </section>
@@ -306,7 +306,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p class="intro">A set is a list of songs that plays from top to bottom, every song mixed into the next. After the last one it starts again.</p>
   <figure><a class="zoom" href="img/set.jpg"><img class="shot" src="img/set.jpg" width="1180" height="820" alt="SET: the songs of the set TRANCE in a list, one of them playing and the next one marked NEXT, with a key for each song below." loading="lazy"></a><figcaption><b>SET</b>: what plays, what comes next, and a key for every song.</figcaption></figure>
   <ul class="list">
-    <li>Tap a song, or its key, to play it <b>next</b>. It comes when the song that plays is over; the screen says how many parts are left, and SONG shows it below the line. Changed your mind? Tap another one, or the song that plays to go back to the order of the set. In PART and TRACK the part goes round for as long as you work on it: the song waits and <b>SET</b> pulses until you go back to SET or SONG. When nothing plays, a tap opens the song. That also holds for a song that was already mixing in: it steps back, so nothing you change is lost.</li>
+    <li>Tap a song, or its key, to play it <b>next</b>. It comes when the song that plays is over; the screen says how many parts are left, and SONG shows it below the line. Changed your mind? Tap another one, or the song that plays to go back to the order of the set. When nothing plays, a tap opens the song. In PART and TRACK the next song waits while there are changes you have not saved or undone, and this one goes round. Edit something while the next song is already mixing in, and it steps back, so nothing you change is lost.</li>
     <li><b>Drag</b> a row to move it. <b>×</b> takes a song out of the set; the song itself stays. <span class="key">+ Add song</span> lists every song, yours first; the list stays open for more. <span class="key">+ New song</span> above that list starts an empty one that is in the set at once. All of this works while the set plays.</li>
     <li>The name at the top opens another set. <span class="key">More</span> makes a new set, copies, renames or deletes one.</li>
     <li><span class="key">Save</span> keeps the changes to the set.</li>
@@ -330,7 +330,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
 <section id="parts">
   <div class="num">05</div>
   <h2>SONG: parts and fills</h2>
-  <p class="intro">The song is one list of parts in the order they play. Below the line at the end is the next song of the set, only to look at: the music goes on into it, just as in SET. A song that is alone in its set, or in no set, goes round. To stay in one part, go to PART or TRACK. The fills have a row of their own over the list, because they have no place in the order: they play when you press them.</p>
+  <p class="intro">The song is one list of parts in the order they play. Below the line at the end is the next song of the set, only to look at: the music goes on into it, just as in SET. A song that is alone in its set, or in no set, goes round. To stay in one part, use PART LOCK. The fills have a row of their own over the list, because they have no place in the order: they play when you press them.</p>
   <figure><a class="zoom" href="img/song.jpg"><img class="shot" src="img/song.jpg" width="1180" height="820" alt="SONG: the parts of ROOFTOPS as a list, the fills in a row over it, and a key for each part." loading="lazy"></a><figcaption><b>SONG</b>: the fills, and the parts in order.</figcaption></figure>
   <ul class="list">
     <li>Tap a part, or its key, to play it <b>next</b>: it starts when the current one ends, so you always land on the beat. The song goes on from there.</li>
@@ -380,6 +380,9 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
       <tr><td><span class="key">+ Add track</span></td><td>A new track, in every part. A song has up to 16.</td></tr>
     </tbody>
   </table></div>
+  <h3>Edit lock and part lock</h3>
+  <p>In PART and TRACK the song plays on and the screen goes along with it. Change something and <b>EDIT LOCK</b> flashes on the screen: the part goes round and the keys stay where they are. It counts down from 10 seconds, and every edit starts it again, also a finger that is still down. When it is over, the song goes on to the next part. Muting a track and changing the tempo are playing, not editing. <span class="key">More</span> › <b>EDIT LOCK</b> makes it 5, 10, 20, 30 or 60 seconds.</p>
+  <p>To refine and listen for longer, tap that sign, or press the lit <span class="key">Part</span> or <span class="key">Track</span> key again: <b>PART LOCK</b>, without a countdown. Tap the sign or press the key once more and the song goes on. On a phone, PART always goes round.</p>
   <p><b>Hold a row</b> to clear that track in this part only, to keep it from DICE, or to copy, rename or delete it in every part.</p>
   <p>While something is soloed or muted, a sign at the bottom right of the screen says so in every mode. Tap it and every track plays again.</p>
   <p>The name at the top goes to another part. PART and TRACK open the part you hear. Pick another one while the song plays and you see it at once and hear it when the old one ends; until then an amber line says so: YOU EDIT DROP, YOU HEAR BUILD. <span class="key">More</span> copies, renames, clears or deletes the part, or makes it a fill. <span class="key">Grid</span> <span class="key">Text</span> switches the whole part to <a href="#code">text</a>.</p>

@@ -25,7 +25,6 @@ import { infinityLabel } from '../model/songs-infinity.js';
 export const SONG_PAGES = ['levels', 'mst'];
 export const MODES = ['set', 'song', 'part', 'track'];
 /** What the sequencer does in each mode: mix through the set, or repeat the part. */
-export const PLAYS = { set: 'dj', song: 'dj', part: 'part', track: 'part' };
 export const KEYS = 16;
 const BANKS = 4;
 
@@ -103,6 +102,8 @@ export class Modes {
     this.banks = ['1-8', '9-16'].map((name, i) => h('button.head-key', { title: `Tracks ${name}`, on: { click: () => app.setLevelBank(i) } }, name));
     this.bankSeg = either('Which tracks', ...this.banks);
     // a solo or a mute is easy to forget: it shows in every mode, and one tap ends it
+    // what keeps the part going round: EDIT LOCK counts down, a tap makes it a PART LOCK, another ends that
+    this.lock = h('button.lock', { hidden: true, on: { click: () => app.togglePartLock() } });
     this.quiet = h('button.quiet', { hidden: true, on: { click: () => app.endQuiet() } });
     this.dice = on('song', key('NEW SONG', 'A whole song at random: style, key, tempo, sounds and parts. While a song plays, it mixes in when this part ends', async () => { await app.diceSong(); this.newDie.innerHTML = this.dieFace(); }));
     this.dice.prepend(this.newDie = h('span.die', { 'aria-hidden': 'true' }));
@@ -133,7 +134,7 @@ export class Modes {
       add('set', '+ ADD SONG', 'Put songs into this set', () => app.addSongsToSet()),
       this.addPart,
       add('part', '+ ADD TRACK', 'Add a track to this song. Every part gets it, empty until you write it', () => app.addTrack()),
-      h('div.scr-foot', this.status, this.quiet), app.dials);
+      h('div.scr-foot', this.status, this.lock, this.quiet), app.dials);
     // the eight knobs, right under their names on the screen, and in TRACK the keys that say what they turn
     this.desk = h('div.desk', this.screen, app.encoders, this.keyRow = h('div.key-row', app.pageList));
     bindDrag(app, {
@@ -193,7 +194,8 @@ export class Modes {
   /** A mode key. A phone has the names only there, so pressing the lit one opens the list of its sets, songs or parts. */
   pressMode(mode) {
     const { app } = this;
-    if (!app.phone || mode !== this.mode) app.setMode(mode);
+    if (!app.phone && mode === this.mode && app.inPart) app.togglePartLock();
+    else if (!app.phone || mode !== this.mode) app.setMode(mode);
     else if (mode === 'set') app.pickSet();
     else if (mode === 'song') app.pickSong();
     else app.pickPart();
@@ -312,6 +314,16 @@ export class Modes {
 
   pickBank(b) { this.bank[this.mode] = b; this.renderPads(); }
 
+  /** The bank with the song or the part you hear, or -1. */
+  heardBank() {
+    const i = this.mode === 'set' ? (this.app.setAt()?.gone ? -1 : this.app.setAt()?.i ?? -1) : this.nowAt();
+    const at = this.mode === 'song' && i >= 0 ? this.entries().findIndex((e) => e.slot && e.at === i) : i;
+    return at < 0 ? -1 : Math.min(BANKS - 1, Math.floor(at / KEYS));
+  }
+
+  /** The running light on the sixteen keys, one step after another, in every mode. */
+  renderRun(k) { this.pads.forEach(({ el }, i) => el.classList.toggle('run', i === k)); }
+
   /** The place in keyed() of key k. */
   at(k) { return this.bank[this.keysFor] * KEYS + k; }
 
@@ -345,7 +357,7 @@ export class Modes {
     const up = (e) => {
       clearTimeout(timer);
       timer = null;
-      if (e.type === 'pointerup' && at && !this.peek?.used && performance.now() - at < 600) this.app.setMode('track');
+      if (e.type === 'pointerup' && at && !this.peek?.used && performance.now() - at < 600) this.pressMode('track');
       at = 0;
       if (this.peek?.keys !== 'part' || !this.peek.held) return;
       this.peek.held = false;
@@ -353,7 +365,7 @@ export class Modes {
     };
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, up);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('click', (e) => { if (!e.detail) this.app.setMode('track'); }); // from the keyboard
+    el.addEventListener('click', (e) => { if (!e.detail) this.pressMode('track'); }); // from the keyboard
   }
 
   /** Key k of the fills: that one plays, now and at every FILL after it. */
@@ -716,7 +728,8 @@ export class Modes {
     const { keysFor: mode, seq, project, app } = this;
     if (mode === 'track') return;
     const all = this.keyed();
-    this.bank[mode] = Math.min(this.bank[mode], this.bankCount() - 1);
+    const heard = mode === this.mode && (mode === 'set' || mode === 'song') && !app.busy ? app.heardSection() : -1;
+    this.bank[mode] = Math.min(heard < 0 ? this.bank[mode] : heard, this.bankCount() - 1);
     app.renderStepPages();
     this.keyHint.textContent = mode === 'set' ? 'KEYS: PLAY A SONG OF THE SET NEXT'
       : mode === 'song' ? 'KEYS: PLAY A PART NEXT. HOLD FILL AND THEY ARE THE FILLS'
@@ -833,6 +846,20 @@ export class Modes {
   }
 
   /** What plays, and what a press does, in a sentence. A message takes its place for a moment. */
+  /** The sign of the lock, and the key that ends it: the lit one. */
+  renderLock() {
+    const { app } = this;
+    const { lock } = app;
+    this.lock.hidden = !lock;
+    this.lock.className = `lock ${lock ?? ''}`;
+    if (lock) this.lock.textContent = lock === 'part' ? 'PART LOCK ×' : `EDIT LOCK ${String(Math.ceil((app.editUntil - performance.now()) / 1000)).padStart(2, ' ')}`;
+    this.lock.title = lock === 'part' ? 'The part goes round. Tap: the song goes on' : 'The song goes on when this is over; every edit starts it again. Tap: stay in this part';
+    for (const m of MODES) {
+      this.modeBtns[m].el.classList.toggle('locked', lock === 'part' && m === this.mode);
+      this.modeBtns[m].el.classList.toggle('locking', lock === 'edit' && m === this.mode);
+    }
+  }
+
   renderStatus() {
     const { app, seq, project, mode } = this;
     const msg = app.message;
@@ -848,9 +875,10 @@ export class Modes {
     this.modeBtns.part.el.classList.toggle('apart', !!heard);
     this.part.el.classList.toggle('apart', !!heard);
     const edit = name(app.editPart()?.id);
-    const loop = `${name(app.editPart()?.id)} ${seq.playing ? 'GOES ROUND' : 'IS OPEN'}`;
+    const loop = `${edit} ${!seq.playing ? 'IS OPEN' : app.lock || !seq.songMode ? 'GOES ROUND' : 'PLAYS'}`;
     const up = seq.playing && (app.cue || app.dicedNext);
-    const next = mode === 'set' || mode === 'song' || up ? app.nextUp()?.name : null;
+    const last = app.inPart && seq.playing && seq.songMode && !app.lock && !seq.partsLeft; // the next song is near
+    const next = mode === 'set' || mode === 'song' || up || last ? app.nextUp()?.name : null;
     const left = seq.partsLeft;
     this.modeBtns.set.el.classList.toggle('waiting', !!(up && next && seq.waits && !seq.mix));
     // a repeated part is one part: say where else a change will be heard (a phone changes nothing)
@@ -863,7 +891,8 @@ export class Modes {
       : seq.mix ? `${songName(seq.mix.b)} IS MIXING IN`
         : heard ? `YOU EDIT ${edit}, YOU HEAR ${part}${seq.queued === app.editPart().id ? `. ${edit} COMES WHEN ${part} ENDS` : ''}`
         : seq.playing && seq.queued ? `${name(seq.queued)} COMES NEXT, WHEN ${part} ENDS`
-          : up && next && seq.waits ? `NEXT: ${next}. IT WAITS WHILE ${part} GOES ROUND. SET OR SONG MOVES ON`
+          : (up || last) && next && seq.waits ? `${next} WAITS${app.lock ? ` WHILE ${part} IS LOCKED` : app.phone ? ` WHILE ${part} GOES ROUND. SET OR SONG MOVES ON` : ': SAVE OR UNDO YOUR CHANGES FIRST'}`
+          : last && next && project.song.length ? `${next} COMES WHEN THE SONG ENDS`
           : up && next && (seq.comesNow || !left) ? `${next} COMES WHEN ${part} ENDS`
             : up && next ? `${next} COMES AFTER ${left} MORE PART${left > 1 ? 'S' : ''}`
             : reach ? reach

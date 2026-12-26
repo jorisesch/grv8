@@ -23,7 +23,7 @@ export class Host {
   // ---------------------------------------------------------------- what is going on
 
   get playing() { return this.seq.playing; }
-  get songMode() { return this.seq.songMode; }
+  get songMode() { return !['part', 'track'].includes(this.app.mode); }
   get page() { return this.app.page; }
   get trackIndex() { return this.app.track; }
   get trackCount() { return this.project.tracks.length; }
@@ -70,7 +70,7 @@ export class Host {
   play() { this.app.play(); }
   stop() { this.app.stop(); }
   togglePlay() { this.app.togglePlay(); }
-  toggleSong() { this.app.setMode(this.seq.songMode ? 'part' : 'song'); }
+  toggleSong() { this.app.setMode(this.songMode ? 'part' : 'song'); }
   undo() { this.app.undo(); }
   redo() { this.app.store.redo(); }
 
