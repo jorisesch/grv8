@@ -349,6 +349,7 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p>Every part in the list has a <b>die</b>. Tap it and every track of that part gets new steps, in key, in time and over the same chords. On the part you hear, the change is there at once and the part plays one round more, so you hear all of it before the song goes on. On another part, tap its row to hear it next. <span class="key">Undo</span> goes back roll by roll. On a keyboard, <kbd>D</kbd> rolls the part you hear.</p>
   <p>The sounds and the lengths stay. A track that is empty in this part but plays elsewhere stays empty, so an intro stays an intro; in a part without any steps every track joins in. Risers, cymbals and samples stay where they are. Something you like? <b>Hold its row</b> in PART and choose KEEP: it says KEPT there, and the next rolls work around it.</p>
   <p><span class="key">New song</span>, the key with the die at the top, writes a whole song at random: house, techno, acid, body music, melodic, trance, garage, breaks, drum and bass or something slower for a night drive, with its own tempo, key, sounds, parts, fills and name. While a song plays, the new one stands below the line as the next song and mixes in when the part you hear ends. Don't like the look of it? Press again before it comes in. It then goes round until you roll or pick another. It is an ordinary song: change what you like, and <span class="key">Save</span> keeps it. One you never changed or saved is gone when the next comes in. In SET, <span class="key">+ Add song</span> › <span class="key">+ New song</span> › <b>Dice</b> puts one at the end of the set.</p>
+  <p>A <b>trance</b> song takes its time: a long intro, an arpeggio that opens up and may go over into thirty-seconds, a break where the lead comes in, a climb, and then everything at once. It is easy to change by hand: the arpeggio is one chord per bar with ARP on, its way from left to right is an LFO on PAN, and the filter sweeps are the CUTOFF of the steps, which new notes from a part's die keep. To make a whole track darker, sweep and all, turn LOWPASS under <span class="key">FX</span>.</p>
   <h3>The whole song</h3>
   <div class="table"><table>
     <tbody>
@@ -391,14 +392,15 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p class="intro">One track of the part, sixteen steps at a time, large on the screen and on the sixteen keys below.</p>
   <figure><a class="zoom" href="img/track.jpg"><img class="shot" src="img/track.jpg" width="1180" height="820" alt="TRACK with a hi-hat: sixteen steps as bars that show how hard each one hits." loading="lazy"></a><figcaption>A <b>drum</b>: the higher the bar, the harder the hit.</figcaption></figure>
   <ul class="list">
-    <li>Tap a key, or a spot on the screen, to add a hit. Tap it again to take it out. Drag a hit up or down for how hard it is.</li>
+    <li>Tap a key to add a hit, tap it again to take it out. On the screen, tap an empty spot to add one and <b>double-tap</b> a hit to take it out.</li>
+    <li><b>Drag</b> a hit sideways to another step, or up and down for how hard it is.</li>
     <li><b>To another track:</b> hold <span class="key">Track</span>, in any mode, and the sixteen keys are the tracks. Tap one and it is open; let go and the keys are the steps again.</li>
     <li><span class="key">‹</span> and <span class="key">›</span> at the top left go to the track before or after. The page and the sixteen steps you look at stay. <span class="key">Part</span> shows all tracks again.</li>
     <li>The name beside them lists the tracks, and the box after it changes the machine.</li>
   </ul>
   <h3>Notes</h3>
   <figure><a class="zoom" href="img/app.jpg"><img class="shot" src="img/app.jpg" width="1180" height="820" alt="TRACK with a lead: steps 17 to 32 as notes on rows of the scale." loading="lazy"></a><figcaption><b>Notes</b>: every row is a note of the scale. These are steps 17 to 32.</figcaption></figure>
-  <p><b>Tap</b> an empty spot to add a note, or a note to remove it. <b>Drag</b> a note to change its pitch (<kbd>Shift</kbd> moves an octave). <b>Chords:</b> tap above or below a note to add another to the same step; dragging moves only the note you grab, the NOTE knob moves the whole chord. The scale is SCALE and ROOT on the GEN page; pick ALL 12 for every semitone.</p>
+  <p><b>Tap</b> an empty spot to add a note, a note to select it. <b>Double-tap</b> a note to remove it. <b>Drag</b> a note up or down to another pitch (<kbd>Shift</kbd> moves an octave), or sideways to another step. Selected notes move together. <b>Longer:</b> tap a note and drag the small handle at its right end; it goes on up to the next note, and past step 16 too (the LENGTH knob does the same). <b>Chords:</b> tap above or below a note to add another to the same step; dragging moves only the note you grab when nothing is selected, the NOTE knob moves the whole chord. The scale is SCALE and ROOT on the GEN page; pick ALL 12 for every semitone.</p>
   <p><b>Other octaves:</b> drag an empty spot or the note names up or down, scroll, or press <kbd>↑</kbd> <kbd>↓</kbd>. An arrow at the edge marks a note that is out of view.</p>
 
   <h3>The key of the song</h3>
@@ -409,17 +411,18 @@ footer { margin-top: 90px; padding-top: 26px; border-top: 1px solid var(--line);
   <p>To repeat everything and vary the second half, use <span class="key">More</span> › <b>Pattern tools</b> › <b>Double part length</b>.</p>
 
   <h3>One step at a time</h3>
-  <p><b>Hold</b> a step (or right-click it) to select it. The knobs then change that step only:</p>
+  <p><b>Tap a note</b> or hit on the screen, or hold its key, to select it. It lights up red and the knobs then change only what is lit. <b>Hold</b> more notes on the screen to select them as well. Tap a lit one again, or <b>Let go</b> under the notes, when you are done.</p>
   <div class="table"><table>
     <tbody>
       <tr><td>NOTE, VELOCITY, LENGTH</td><td>Its pitch, how hard it hits and how many steps it lasts.</td></tr>
       <tr><td>CHANCE</td><td>How often it plays: at 50% about every other time.</td></tr>
-      <tr><td>RETRIG</td><td>2 to 8 hits inside the step.</td></tr>
+      <tr><td>RETRIG</td><td>2 to 8 hits inside the step. 2 makes thirty-seconds.</td></tr>
+      <tr><td>ARP</td><td>Plays the notes of a step one after another for as long as it lasts, so one chord with LENGTH 16 is a whole bar. A single note plays the chord of the song's key on it. A step of length 1 gets longer when you turn ARP on, up to the next step. With no step selected, ARP works on the whole track in this part, and RETRIG then sets its speed. UP, DOWN and UP+DOWN go at the speed RETRIG sets. RIPPLE, CASCADE, OCTAVES and FLUTTER are figures in thirty-seconds, over two octaves or more. Change the chord and the arpeggio follows. Its own CUTOFF or PAN slides to that of the next chord.</td></tr>
       <tr><td><span class="key">Sound</span> <span class="key">Mix</span> <span class="key">FX</span></td><td>Turn any knob there and this step keeps its own value. It gets a <b style="color:var(--accent)">red bar</b>. Double-tap the knob to give the step the track's value again.</td></tr>
     </tbody>
   </table></div>
-  <p>The line under the keys lists what a step holds. Tap the step again when you are done.</p>
-  <p>With a step selected, <span class="key">Copy</span> (<kbd>Ctrl C</kbd>) takes its velocity, length, chance, retrig and own knob values. Hold another step and press <span class="key">Paste</span> (<kbd>Ctrl V</kbd>); it keeps its note. <span class="key">Paste+Note</span> (<kbd>Ctrl Shift V</kbd>) brings the note too.</p>
+  <p>The line under the keys lists what a step holds. A chord is one step, so its notes light up together.</p>
+  <p>With a step selected, <span class="key">Copy</span> (<kbd>Ctrl C</kbd>) takes its velocity, length, chance, retrig, arp and own knob values. Select another step and press <span class="key">Paste</span> (<kbd>Ctrl V</kbd>); it keeps its note. <span class="key">Paste+Note</span> (<kbd>Ctrl Shift V</kbd>) brings the note too.</p>
 
   <h3>More</h3>
   <ul class="list">

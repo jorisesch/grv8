@@ -26,7 +26,7 @@ import { nextDjSong } from '../model/dj.js';
 import { infinityLabel } from '../model/songs-infinity.js';
 import { FORMS, addSlot, buildForm, chainBars, moveSlot } from '../model/forms.js';
 import { randomFill } from '../model/drum-moves.js';
-import { euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
+import { ARP_FIGURES, ARP_WAYS, startArp, euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
 import { dicePart, rollRole } from '../model/roll.js';
 import { diceAbout, diceSong } from '../model/song-dice.js';
 import { keyOf, pc, songKey } from '../model/key.js';
@@ -307,7 +307,7 @@ export class App {
 
   copyStep() {
     const src = this.selectedStepObjs()[0];
-    if (!src) { this.say('HOLD A STEP FIRST, THEN COPY', true); return; }
+    if (!src) { this.say('SELECT A STEP FIRST, THEN COPY', true); return; }
     this.stepClip = structuredClone(src);
     const i = [...this.selSteps].sort((a, b) => a - b)[0];
     this.say(`COPIED STEP ${i + 1}. HOLD ANOTHER STEP AND PRESS PASTE`, false, 2600);
@@ -316,7 +316,7 @@ export class App {
   /** Paste the copied step onto every selected step: its settings, and with withNote its note too. */
   pasteStep(withNote) {
     const clip = this.stepClip;
-    if (!clip) { this.say('NOTHING COPIED YET: HOLD A STEP AND PRESS COPY', true, 2400); return; }
+    if (!clip) { this.say('NOTHING COPIED YET: SELECT A STEP AND PRESS COPY', true, 2400); return; }
     const targets = this.selectedStepObjs();
     if (!targets.length) { this.say('HOLD THE STEP TO PASTE ONTO', true); return; }
     this.store.edit('steps', () => {
@@ -353,7 +353,7 @@ export class App {
       const pageOk = ['src', 'fx', 'mix'].includes(this.page);
       const glide = MACHINES[this.curTrack().machine]?.glide && this.page === 'trig';
       const away = this.seq.playing && part.id !== this.seq.partId ? ` IN ${part.name} (NOT PLAYING NOW)` : '';
-      text = `${name}${away} SELECTED: ${glide ? 'LENGTH 2 OR MORE SLIDES INTO THE NEXT NOTE, VELOCITY 100 IS AN ACCENT' : this.page === 'trig' ? 'THE KNOBS CHANGE ITS NOTE, VELOCITY, LENGTH AND CHANCE' : pageOk ? 'KNOBS NOW CHANGE THIS STEP ONLY' : 'OPEN SOUND OR FX, KNOBS THEN CHANGE THIS STEP ONLY'}. ${locks ? `OWN VALUES: ${locks}` : 'NO OWN VALUES YET'}. TAP IT AGAIN (OR ESC) WHEN DONE`;
+      text = `${name}${away} SELECTED: ${glide ? 'LENGTH 2 OR MORE SLIDES INTO THE NEXT NOTE, VELOCITY 100 IS AN ACCENT' : this.page === 'trig' ? 'THE KNOBS CHANGE ITS NOTE, VELOCITY, LENGTH AND CHANCE' : pageOk ? 'KNOBS NOW CHANGE THIS STEP ONLY' : 'OPEN SOUND OR FX, KNOBS THEN CHANGE THIS STEP ONLY'}. ${locks ? `OWN VALUES: ${locks}` : 'NO OWN VALUES YET'}. ${this.selSteps.size > 1 ? 'LET GO' : 'TAP IT AGAIN'} (OR ESC) WHEN DONE`;
       hot = true;
     } else if (this.hoverStep != null && steps[this.hoverStep]?.locks) {
       text = `STEP ${this.hoverStep + 1} HAS ITS OWN ${this.lockText(steps[this.hoverStep])}. HOLD IT TO CHANGE`;
@@ -366,6 +366,14 @@ export class App {
     this.stepTools.hidden = !sel.length;
     this.stepHint.textContent = text;
     this.stepHint.classList.toggle('hot', hot);
+  }
+
+  /** The steps ARP and its RETRIG work on: the selected ones, else all of the track in this part. */
+  arpSteps() {
+    const part = this.editPart();
+    const steps = part.tracks[this.track];
+    const all = this.selSteps.size ? [...this.selSteps].sort((a, b) => a - b) : steps.slice(0, trackLen(part, this.track)).map((_, i) => i);
+    return all.filter((i) => steps[i]);
   }
 
   selectedStepObjs() {
@@ -457,7 +465,7 @@ export class App {
     // copy and paste of a step's settings; shown while a step is selected
     const tool = (label, title, fn) => h('button.step-page.step-tool', { title, on: { click: fn } }, label);
     this.stepTools = h('div.step-tools', { hidden: true },
-      tool('COPY', 'Copy the selected step: accent and velocity, length, chance, retrig and its own knob values (Ctrl/Cmd+C)', () => this.copyStep()),
+      tool('COPY', 'Copy the selected step: accent and velocity, length, chance, retrig, arp and its own knob values (Ctrl/Cmd+C)', () => this.copyStep()),
       tool('PASTE', 'Paste those settings onto the selected steps and keep their notes (Ctrl/Cmd+V)', () => this.pasteStep(false)),
       tool('PASTE+NOTE', 'Paste the settings and the note as well (Ctrl/Cmd+Shift+V)', () => this.pasteStep(true)));
     const stepKeyRow = h('div.step-keys', ...groups);
@@ -638,7 +646,8 @@ export class App {
       { spec: { key: 'vel', label: 'VELOCITY', min: 0.05, max: 1, def: 0.8 }, scope: 'step' },
       { spec: { key: 'len', label: 'LENGTH', min: 1, max: 32, def: 1 }, scope: 'step' },
       { spec: { key: 'prob', label: 'CHANCE', min: 0, max: 1, def: 1 }, scope: 'step' },
-      { spec: { key: 'retrig', label: 'RETRIG', min: 0, max: RETRIGS.length - 1, def: 0 }, scope: 'step' },
+      { spec: { key: 'retrig', label: this.selSteps.size || !this.arpSteps().some((i) => this.editPart().tracks[this.track][i].arp) ? 'RETRIG' : 'RETRIG ALL', min: 0, max: RETRIGS.length - 1, def: 0 }, scope: 'step' },
+      { spec: { key: 'arp', label: this.selSteps.size ? 'ARP' : 'ARP ALL', min: 0, max: ARP_WAYS.length - 1, def: 0 }, scope: 'step' },
     ];
   }
 
@@ -694,7 +703,8 @@ export class App {
         if (['range', 'scale', 'root'].includes(spec.key)) disabled = !t.pitched;
         if (spec.key !== 'amount') stepUnit = 1 / (spec.max - spec.min);
       } else {
-        const s = this.selectedStepObjs()[0];
+        // with no step selected ARP is for the whole track, and RETRIG is the speed of what it turned on
+        const s = this.selectedStepObjs()[0] ?? (spec.key === 'retrig' ? this.arpSteps().map((i) => this.editPart().tracks[this.track][i]).find((x) => x.arp) : undefined);
         if (spec.key === 'note') {
           disabled = !t.pitched;
           v = s?.notes?.[0] ?? t.baseNote;
@@ -708,7 +718,16 @@ export class App {
           else if (spec.key === 'retrig') {
             const n = s?.retrig ?? 1;
             v = Math.max(0, RETRIGS.indexOf(n));
-            text = s ? (n > 1 ? `×${n}` : 'OFF') : '--';
+            const own = ARP_FIGURES.includes(s?.arp); // this arpeggio has a speed of its own
+            disabled ||= own;
+            text = s && !own ? (n > 1 ? `×${n}` : 'OFF') : '--';
+            stepUnit = 1 / spec.max;
+          } else if (spec.key === 'arp') {
+            const steps = this.arpSteps().map((i) => this.editPart().tracks[this.track][i]);
+            const now = steps[0]?.arp ?? '';
+            disabled = !steps.length || !t.pitched;
+            v = Math.max(0, ARP_WAYS.findIndex(([way]) => way === now));
+            text = disabled ? '--' : steps.every((x) => (x.arp ?? '') === now) ? ARP_WAYS[v][1] : 'MIXED';
             stepUnit = 1 / spec.max;
           }
           else text = s ? `${Math.round(v * 100)}${spec.key === 'prob' ? '%' : ''}` : '--';
@@ -1748,12 +1767,39 @@ export class App {
         }, group);
         if (steps.length) this.seq.audition(ti, { ...steps[0], len: 2 });
       } else {
-        const v = spec.key === 'len' ? Math.round(raw) : spec.key === 'retrig' ? RETRIGS[Math.round(raw)] : raw;
+        const v = spec.key === 'len' ? Math.round(raw) : spec.key === 'retrig' ? RETRIGS[Math.round(raw)] : spec.key === 'arp' ? ARP_WAYS[Math.round(raw)][0] : raw;
+        if (spec.key === 'arp') { this.setArp(v, group); return; }
         this.store.edit('steps', () => {
-          for (const s of this.selectedStepObjs()) { if (spec.key === 'retrig' && v === 1) delete s.retrig; else s[spec.key] = v; }
+          const chosen = this.selSteps.size || spec.key !== 'retrig' ? this.selectedStepObjs() : this.arpSteps().map((i) => this.editPart().tracks[this.track][i]).filter((s) => s.arp);
+          for (const s of chosen) { if (v === (spec.key === 'retrig' ? 1 : '')) delete s[spec.key]; else s[spec.key] = v; }
         }, group);
       }
     }
+  }
+
+  /** ARP on the selected steps, or without any on the whole track in this part. Turned back to OFF in the same go, a step is as long as it was. */
+  setArp(way, group) {
+    const part = this.editPart();
+    const steps = part.tracks[this.track];
+    const chosen = this.arpSteps();
+    if (!chosen.length || chosen.every((i) => (steps[i].arp ?? '') === way)) return;
+    const was = this.arpFrom?.group === group && this.arpFrom.steps === steps ? this.arpFrom : (this.arpFrom = { group, steps, of: {} });
+    this.store.edit('steps', () => {
+      for (const i of chosen) {
+        const s = steps[i];
+        if (way) {
+          const before = { len: s.len, retrig: s.retrig };
+          const off = !s.arp;
+          startArp(steps, i, trackLen(part, this.track), way);
+          if (off) was.of[i] = { ...before, made: s.len };
+        } else {
+          delete s.arp;
+          if (was.of[i]?.made === s.len) { s.len = was.of[i].len; if (was.of[i].retrig) s.retrig = was.of[i].retrig; else delete s.retrig; }
+        }
+      }
+    }, group);
+    if (!this.selSteps.size) this.say(`ARP ${ARP_WAYS.find(([w]) => w === way)[1]} ON ALL OF ${this.curTrack().name} IN ${part.name}. SELECT NOTES TO CHANGE ONLY THOSE`, false, 3000);
+    if (!this.seq.playing) this.seq.audition(this.track, steps[chosen[0]]);
   }
 
   /** The selected track's GEN settings with the root that AUTO stands for (see model/key.js). */
