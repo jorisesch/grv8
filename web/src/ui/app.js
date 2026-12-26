@@ -1636,7 +1636,7 @@ export class App {
     } else {
       let n = 0;
       this.store.edit('all', (p) => { n = applyKit(p, choice.kit); });
-      this.say(`KIT ${choice.kit.name}: ${n} SOUNDS CHANGED`, false, 3000);
+      this.say(n ? `KIT ${choice.kit.name}: ${n} SOUNDS CHANGED` : 'THE ORCHESTRA KEEPS ITS OWN SOUNDS', false, 3000);
     }
   }
 

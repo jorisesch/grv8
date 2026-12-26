@@ -353,6 +353,63 @@ export const MACHINES = {
       p('release', 'RELEASE', 0.01, 4, 0.15, 'exp', 's'),
     ],
   },
+  // The orchestra (gb_bow ... gb_timp in groovebox.scd): acoustic instruments, synthesized, for the
+  // REMAKES set. They play notes like any synth; the timpani's note tunes the kettle.
+  bow: {
+    def: 'gb_bow', label: 'STRINGS', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('attack', 'ATTACK', 0.005, 3, 0.12, 'exp', 's'),
+      p('release', 'RELEASE', 0.05, 4, 0.4, 'exp', 's'),
+      p('ens', 'ENSEMBLE', 0, 1, 0.5),
+      p('bright', 'BOW', 0, 1, 0.5),
+      p('vib', 'VIBRATO', 0, 1, 0.4),
+      p('trem', 'TREMOLO', 0, 1, 0),
+    ],
+  },
+  pizz: {
+    def: 'gb_pizz', label: 'PIZZICATO', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('decay', 'DECAY', 0.1, 4, 0.5, 'exp', 's'),
+      p('bright', 'BRIGHT', 0, 1, 0.4),
+      p('body', 'BODY', 0, 1, 0.5),
+    ],
+  },
+  harpsi: {
+    def: 'gb_harpsi', label: 'HARPSI', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('bright', 'BRIGHT', 0, 1, 0.6),
+      p('four', 'OCTAVE', 0, 1, 0.5),
+      p('decay', 'DECAY', 0.2, 8, 2.5, 'exp', 's'),
+      p('release', 'RELEASE', 0.02, 2, 0.09, 'exp', 's'),
+    ],
+  },
+  piano: {
+    def: 'gb_piano', label: 'PIANO', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('hard', 'HAMMER', 0, 1, 0.5),
+      p('decay', 'DECAY', 0.3, 8, 3, 'exp', 's'),
+      p('release', 'RELEASE', 0.02, 3, 0.25, 'exp', 's'),
+      p('detune', 'DETUNE', 0, 1, 0.3),
+    ],
+  },
+  brass: {
+    def: 'gb_brass', label: 'BRASS', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('attack', 'ATTACK', 0.005, 2, 0.05, 'exp', 's'),
+      p('release', 'RELEASE', 0.02, 3, 0.25, 'exp', 's'),
+      p('bright', 'BRIGHT', 0, 1, 0.4),
+      p('swell', 'SWELL', 0, 1, 0),
+      p('vib', 'VIBRATO', 0, 1, 0.15),
+    ],
+  },
+  timp: {
+    def: 'gb_timp', label: 'TIMPANI', kind: 'synth', pitched: true, orchestra: true,
+    params: [
+      p('decay', 'DECAY', 0.2, 5, 1.8, 'exp', 's'),
+      p('hard', 'STICKS', 0, 1, 0.4),
+      p('tone', 'TONE', 0, 1, 0.5),
+    ],
+  },
 };
 
 /**
@@ -418,6 +475,9 @@ export const MACHINE_GROUPS = [
   { label: 'UMBRA', detail: 'umbra, penumbra', machines: {
     umbra: 'five saws, sub', umbrahs: 'stacked saws', umbrava: 'pulse, saw, sub', umbrawt: 'harmonic frames', umbragr: 'FM grains',
     u2hs: 'penumbra saws', u2va: 'penumbra bass', u2wt: 'penumbra frames', u2gr: 'penumbra grains', u2pls: 'penumbra sync',
+  } },
+  { label: 'ORCHESTRA', detail: 'strings, keys, brass', machines: {
+    bow: 'bowed section', pizz: 'plucked strings', harpsi: 'harpsichord', piano: '', brass: 'horns, trumpets', timp: 'tuned drums',
   } },
   { label: 'SAMPLES, FX', detail: 'sampler, sweep', machines: { smp: '15 samples', sweep: 'noise sweep' } },
 ];

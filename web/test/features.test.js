@@ -30,8 +30,8 @@ test('a kit changes the sounds of every song and leaves the patterns alone', () 
       const pitched = p.tracks.map((t) => t.pitched);
       const names = p.tracks.map((t) => t.name);
       const n = applyKit(p, kit);
-      // samplers keep their samples under any kit
-      const swappable = p.tracks.filter((t) => t.machine !== 'smp').length;
+      // samplers keep their samples under any kit, and the orchestra its instruments
+      const swappable = p.tracks.filter((t) => t.machine !== 'smp' && !MACHINES[t.machine].orchestra).length;
       assert.ok(n >= Math.min(6, swappable), `${kit.name} on ${song.name} changed ${n} tracks`);
       assert.equal(JSON.stringify(p.parts), before);
       assert.deepEqual(p.tracks.map((t) => t.pitched), pitched, 'drums stay drums, notes stay notes');
