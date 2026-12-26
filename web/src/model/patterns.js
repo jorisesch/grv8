@@ -93,7 +93,7 @@ export const ARP_FIGURES = Object.keys(FIGURES);
  */
 export function startArp(steps, i, len, way) {
   const step = steps[i];
-  if (!step.arp && (step.len ?? 1) === 1) {
+  if ((step.len ?? 1) === 1 && !(step.arp && step.retrig)) {
     let n = 1;
     while (n < 16 && i + n < len && !steps[i + n]) n++;
     step.len = n;

@@ -368,6 +368,14 @@ export class App {
     this.stepHint.classList.toggle('hot', hot);
   }
 
+  /** The steps ARP and its RETRIG work on: the selected ones, else all of the track in this part. */
+  arpSteps() {
+    const part = this.editPart();
+    const steps = part.tracks[this.track];
+    const all = this.selSteps.size ? [...this.selSteps].sort((a, b) => a - b) : steps.slice(0, trackLen(part, this.track)).map((_, i) => i);
+    return all.filter((i) => steps[i]);
+  }
+
   selectedStepObjs() {
     const part = this.editPart();
     return [...this.selSteps].map((i) => part.tracks[this.track][i]).filter(Boolean);
@@ -695,7 +703,8 @@ export class App {
         if (['range', 'scale', 'root'].includes(spec.key)) disabled = !t.pitched;
         if (spec.key !== 'amount') stepUnit = 1 / (spec.max - spec.min);
       } else {
-        const s = this.selectedStepObjs()[0];
+        // with no step selected ARP is for the whole track, and RETRIG is the speed of what it turned on
+        const s = this.selectedStepObjs()[0] ?? (spec.key === 'retrig' ? this.arpSteps().map((i) => this.editPart().tracks[this.track][i]).find((x) => x.arp) : undefined);
         if (spec.key === 'note') {
           disabled = !t.pitched;
           v = s?.notes?.[0] ?? t.baseNote;
@@ -714,9 +723,11 @@ export class App {
             text = s && !own ? (n > 1 ? `×${n}` : 'OFF') : '--';
             stepUnit = 1 / spec.max;
           } else if (spec.key === 'arp') {
-            disabled = !s || !t.pitched;
-            v = Math.max(0, ARP_WAYS.findIndex(([way]) => way === (s?.arp ?? '')));
-            text = disabled ? '--' : ARP_WAYS[v][1];
+            const steps = this.arpSteps().map((i) => this.editPart().tracks[this.track][i]);
+            const now = steps[0]?.arp ?? '';
+            disabled = !steps.length || !t.pitched;
+            v = Math.max(0, ARP_WAYS.findIndex(([way]) => way === now));
+            text = disabled ? '--' : steps.every((x) => (x.arp ?? '') === now) ? ARP_WAYS[v][1] : 'MIXED';
             stepUnit = 1 / spec.max;
           }
           else text = s ? `${Math.round(v * 100)}${spec.key === 'prob' ? '%' : ''}` : '--';
@@ -1759,31 +1770,35 @@ export class App {
         const v = spec.key === 'len' ? Math.round(raw) : spec.key === 'retrig' ? RETRIGS[Math.round(raw)] : spec.key === 'arp' ? ARP_WAYS[Math.round(raw)][0] : raw;
         if (spec.key === 'arp') { this.setArp(v, group); return; }
         this.store.edit('steps', () => {
-          for (const s of this.selectedStepObjs()) { if (v === (spec.key === 'retrig' ? 1 : '')) delete s[spec.key]; else s[spec.key] = v; }
+          const chosen = this.selSteps.size || spec.key !== 'retrig' ? this.selectedStepObjs() : this.arpSteps().map((i) => this.editPart().tracks[this.track][i]).filter((s) => s.arp);
+          for (const s of chosen) { if (v === (spec.key === 'retrig' ? 1 : '')) delete s[spec.key]; else s[spec.key] = v; }
         }, group);
       }
     }
   }
 
-  /** ARP on the selected steps. Turned back to OFF in the same go, a step is as long as it was. */
+  /** ARP on the selected steps, or without any on the whole track in this part. Turned back to OFF in the same go, a step is as long as it was. */
   setArp(way, group) {
     const part = this.editPart();
     const steps = part.tracks[this.track];
-    const chosen = [...this.selSteps].filter((i) => steps[i]);
+    const chosen = this.arpSteps();
     if (!chosen.length || chosen.every((i) => (steps[i].arp ?? '') === way)) return;
     const was = this.arpFrom?.group === group && this.arpFrom.steps === steps ? this.arpFrom : (this.arpFrom = { group, steps, of: {} });
     this.store.edit('steps', () => {
       for (const i of chosen) {
         const s = steps[i];
         if (way) {
-          if (!s.arp) was.of[i] = { len: s.len, retrig: s.retrig };
+          const before = { len: s.len, retrig: s.retrig };
+          const off = !s.arp;
           startArp(steps, i, trackLen(part, this.track), way);
+          if (off) was.of[i] = { ...before, made: s.len };
         } else {
           delete s.arp;
-          if (was.of[i]) { s.len = was.of[i].len; if (was.of[i].retrig) s.retrig = was.of[i].retrig; else delete s.retrig; }
+          if (was.of[i]?.made === s.len) { s.len = was.of[i].len; if (was.of[i].retrig) s.retrig = was.of[i].retrig; else delete s.retrig; }
         }
       }
     }, group);
+    if (!this.selSteps.size) this.say(`ARP ${ARP_WAYS.find(([w]) => w === way)[1]} ON ALL OF ${this.curTrack().name} IN ${part.name}. HOLD A STEP FOR THAT ONE ONLY`, false, 3000);
     if (!this.seq.playing) this.seq.audition(this.track, steps[chosen[0]]);
   }
 
