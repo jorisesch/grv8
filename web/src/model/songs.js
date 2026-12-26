@@ -643,7 +643,7 @@ export const SETS = [
   { name: 'BASS & BREAKS', about: 'DRUM & BASS, GARAGE, DUBSTEP', songs: ['night-bus', 'afterburn', 'overpass', 'low-tide', 'kite-string', 'low-orbit'] },
   { name: 'PENUMBRA', about: 'DARK MELODIC TECHNO', songs: ['afterglow', 'wire', 'penumbra', 'black-ice-umbra', 'dark-matter'] },
   { name: 'CLASSICAL', about: 'PACHELBEL, BACH, BEETHOVEN, GRIEG · PLAYED STRAIGHT', songs: ['canon-in-d', 'fifth-symphony', 'fur-elise', 'mountain-king', 'prelude-in-c-minor'] },
-  { name: 'REMAKES', about: 'THE SAME FIVE AS CLUB TRACKS', songs: ['ground-bass', 'fate-knocks', 'elise-after-dark', 'acid-king', 'well-tempered'] },
+  { name: 'REMAKES', about: 'PACHELBEL, BACH, BEETHOVEN, GRIEG AS CLUB TRACKS', songs: ['ground-bass', 'baithoven', 'elise-after-dark', 'acid-king', 'well-tempered'] },
   { name: 'UMBRA', about: 'PLAYS FOREVER · DARK MELODIC TECHNO', songs: ['umbra'] },
   { name: 'INFINITY', about: 'PLAYS FOREVER · MIXED STYLES', songs: ['infinity'] },
 ];

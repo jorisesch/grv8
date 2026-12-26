@@ -1,10 +1,10 @@
-// The five pieces of songs-classical.js again, as club tracks. The tunes are Pachelbel's,
-// Bach's, Beethoven's and Grieg's (all long out of copyright); the grooves, sounds and forms are
+// Five classical pieces as club tracks. The tunes are Pachelbel's, Bach's, Beethoven's and
+// Grieg's (all long out of copyright, see classical-tunes.js); the grooves, sounds and forms are
 // ours, and nobody else's remake was a model. The orchestra comes along for the breakdowns.
 
 import { bars, buildSong, hold } from './song-build.js';
 import { smp } from './machines.js';
-import { CANON_TUNE, KING_ANSWER, KING_TUNE, n, octaves, preludeBars, score, shift, twice } from './songs-classical.js';
+import { CANON_TUNE, KING_ANSWER, KING_TUNE, n, octaves, preludeBars, score, shift, twice } from './classical-tunes.js';
 
 const FOUR = 'x... x... x... x...';
 const BACKBEAT = '.... x... .... x...';
@@ -77,7 +77,7 @@ const groundBass = () => buildSong({
     ['GROOVE', 1], ['CANON', 1], ['BUILD', 1], ['DROP', 1], ['RUN', 1], ['RUN 2', 1], ['DROP', 1], ['OUTRO', 1]],
 });
 
-// ---------------------------------------------------------------- FATE KNOCKS
+// ---------------------------------------------------------------- BAITHOVEN
 // The Fifth as hard EBM, 128 BPM, C minor. Four notes were always a riff: orchestra hits play
 // them off the beat and land on the three. The horn call announces the drop, and the second
 // theme gets the breakdown to itself.
@@ -95,8 +95,8 @@ const FATE = {
   pad: ['g3+a#3+d#4', 'g#3+c4+f4', 'g3+a#3+d#4', 'g#3+a#3+d4'].map((c) => hold(c)).join(' '),
   call: n('./2 g4!/2 g4!/2 g4!/2 c4!/8 | d4!/8 g3!/8'),
 };
-const fateKnocks = () => buildSong({
-  name: 'FATE KNOCKS',
+const baithoven = () => buildSong({
+  name: 'BAITHOVEN',
   bpm: 128,
   tracks: [
     ['KICK', 'kick', { amp: 0.95 }, { tune: 52, sweep: 6, pdecay: 0.05, decay: 0.32, click: 0.75, drive: 0.7 }],
@@ -291,7 +291,7 @@ const wellTempered = () => buildSong({
 
 export const REMAKE_SONGS = [
   { id: 'ground-bass', name: 'GROUND BASS', style: 'CANON IN D · TRANCE · 138', build: groundBass },
-  { id: 'fate-knocks', name: 'FATE KNOCKS', style: 'THE FIFTH · HARD EBM · 128', build: fateKnocks },
+  { id: 'baithoven', name: 'BAITHOVEN', style: 'THE FIFTH · HARD EBM · 128', build: baithoven },
   { id: 'elise-after-dark', name: 'ELISE AFTER DARK', style: 'FUR ELISE · MELODIC TECHNO · 124', build: eliseAfterDark },
   { id: 'acid-king', name: 'ACID KING', style: 'MOUNTAIN KING · ACID TECHNO · 140', build: acidKing },
   { id: 'well-tempered', name: 'WELL TEMPERED', style: 'BACH PRELUDE · TECHNO · 132', build: wellTempered },
