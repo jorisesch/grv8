@@ -189,7 +189,7 @@ const funElise = () => buildSong({
     },
     DROP: { len: 64, text: score({ ...EL.drums, bass: EL.bass, piano: EL.theme, lead: octaves(EL.theme), pad: EL.stab }), locks: { pad: { attack: 0.008, release: 0.15, cutoff: 2600, amp: 0.15 }, lead: { amp: 0.27 }, piano: { amp: 0.54 } } },
     'DROP 2': { len: 64, text: score({ ...EL.drums, bass: EL.bassMid, piano: EL.middleDrop, lead: octaves(EL.middleDrop), pad: EL.padDrop }), locks: { pad: { cutoff: 2400, attack: 0.05, amp: 0.15 }, lead: { amp: 0.27 }, piano: { amp: 0.54 } } },
-    HOOK: { len: 64, text: score({ ...EL.drums, ...EL.hook }), locks: { piano: { amp: 0.42 }, pad: { cutoff: 2200, amp: 0.15 } } },
+    HOOK: { len: 64, text: score({ ...EL.drums, ...EL.hook }), locks: { piano: { amp: 0.42 }, lead: { pos: 0.1, scan: 0, detune: 0.3, cutoff: 5000, res: 0, attack: 0.006, release: 0.35, amp: 0.38 }, pad: { cutoff: 2200, amp: 0.15 } } },
     FILL: { text: score({ kick: EL.rampKick, clap: ROLL32.slice(-19), shaker: rep('xxxx', 4) }), locks: { clap: { amp: 0.7 } } },
     OUTRO: { len: 64, text: score({ kick: FOUR, hat: OFF, shaker: EL.drums.shaker, bass: EL.bass, piano: EL.theme }), locks: { piano: { fxLpf: 900, amp: 0.45 }, bass: { cutoff: 300 } } },
   },
