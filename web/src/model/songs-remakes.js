@@ -77,62 +77,6 @@ const groundBass = () => buildSong({
     ['GROOVE', 1], ['CANON', 1], ['BUILD', 1], ['DROP', 1], ['RUN', 1], ['RUN 2', 1], ['DROP', 1], ['OUTRO', 1]],
 });
 
-// ---------------------------------------------------------------- BAITHOVEN
-// The Fifth as hard EBM, 128 BPM, C minor. Four notes were always a riff: orchestra hits play
-// them off the beat and land on the three. The horn call announces the drop, and the second
-// theme gets the breakdown to itself.
-
-const gallop = (r, o, t) => `${r} . ${r} ${r} ${o} . ${r} ${r} ${r} . ${r} ${r} ${o} . ${r} ${t}`;
-const FATE = {
-  drums: { kick: 'X... x... X... x...', snare: '.... X... .... X...', hat: 'x.x. x.xx x.x. x.xx' },
-  bass: bars(gallop, [['c1', 'c2', 'c1'], ['g1', 'g2', 'b1'], ['c1', 'c2', 'd#1'], ['g#1', 'g#2', 'g1']]),
-  bass2: bars(gallop, [['c1', 'c2', 'c1'], ['c1', 'c2', 'd#1'], ['g#1', 'g#2', 'g#1'], ['g1', 'g2', 'b1']]),
-  // da da da DUM: G G G Eb, F F F D, then the answers that climb
-  motto: n('./2 g4/2 g4/2 g4/2 d#4!/8 | ./2 f4/2 f4/2 f4/2 d4!/8 | ./2 g#4/2 g#4/2 g#4/2 g4!/8 | ./2 d#5/2 d#5/2 d#5/2 c5!/8'),
-  storm: n('./2 g4/2 g4/2 f4/2 d#4!/6 d4/2 | g4/2 g4/2 f4/2 d#4!/6 d4/2 g4/2 | g4/2 f4/2 d#4!/4 c5/2 c5/2 a#4/2 g#4/2 | b4!/2 b4/2 d5/2 d5/2 g4! g4 g4 g4 g4 g4 g4 g4'),
-  // the tune in the middle, in his E flat major
-  theme: n('a#4/4 d#5/4 d5/4 d#5/4 | f5/4 c5/4 c5/4 a#4/4 | a#5/4 d#6/4 d6/4 d#6/4 | f6/4 c6/4 c6/4 a#5/4'),
-  pad: ['g3+a#3+d#4', 'g#3+c4+f4', 'g3+a#3+d#4', 'g#3+a#3+d4'].map((c) => hold(c)).join(' '),
-  call: n('./2 g4!/2 g4!/2 g4!/2 c4!/8 | d4!/8 g3!/8'),
-};
-const baithoven = () => buildSong({
-  name: 'BAITHOVEN',
-  bpm: 128,
-  tracks: [
-    ['KICK', 'kick', { amp: 0.95 }, { tune: 52, sweep: 6, pdecay: 0.05, decay: 0.32, click: 0.75, drive: 0.7 }],
-    ['SNARE', 'snare', { amp: 0.64, revSend: 0.25 }, { tune: 215, decay: 0.19, snap: 0.9, tone: 0.5 }],
-    ['HAT', 'hat', { amp: 0.26, pan: 0.2 }, { decay: 0.03, tone: 9800, metal: 0.7 }],
-    ['TIMPANI', 'timp', { amp: 0.6, revSend: 0.25, fxDist: 0.12 }, { decay: 0.6, hard: 0.85, tone: 0.6 }],
-    ['BASS', 'bass', { amp: 0.6, fxDist: 0.32 }, { wave: 1, sub: 0.35, cutoff: 900, res: 0.4, envAmt: 0.6, fdecay: 0.07, drive: 0.65, release: 0.03 }],
-    sampler('ORCH', 'orch', { amp: 0.62, revSend: 0.22, fxDist: 0.12 }, { len: 0.5 }),
-    ['STRINGS', 'bow', { amp: 0.44, pan: -0.1, revSend: 0.35, dlySend: 0.12 }, { attack: 0.01, release: 0.12, ens: 0.6, bright: 0.85, vib: 0.2 }],
-    ['HORNS', 'brass', { amp: 0.42, pan: 0.15, revSend: 0.35 }, { attack: 0.012, release: 0.18, bright: 0.7, swell: 0, vib: 0 }],
-  ],
-  master: { volume: 0.58, duck: 0.4, duckRelease: 0.13, revSize: 0.72, revDamp: 0.45, dlyFb: 0.38 },
-  parts: {
-    MOTTO: {
-      len: 64,
-      text: score({ orch: n('./8 . . g4!/2 g4!/2 g4!/2 | d#4!/16 | ./8 . . f4!/2 f4!/2 f4!/2 | d4!/16'), strings: octaves(n('./8 . . g4!/2 g4!/2 g4!/2 | d#4!/12 ./4 | ./8 . . f4!/2 f4!/2 f4!/2 | d4!/12 ./4')), timpani: n('./10 g2!/2 g2!/2 g2!/2 | c2!/16 | ./10 g2!/2 g2!/2 g2!/2 | g2!/8 g2 g2 g2 g2 g2! g2! g2! g2!') }),
-      locks: { orch: { len: 1.6 } },
-    },
-    INTRO: { len: 64, text: score({ kick: FOUR, bass: FATE.bass, timpani: rep(n('./12 g2/2 g2 g2'), 4) }), locks: { bass: { fxLpf: 500 } } },
-    VERSE: { len: 64, text: score({ ...FATE.drums, bass: FATE.bass, strings: FATE.motto, timpani: rep(n('./12 g2/2 g2 g2'), 4) }), locks: { bass: { fxLpf: 2600 } } },
-    CALL: {
-      len: 32,
-      text: score({ kick: 'x... x... x... x... x... x... x.x. ....', snare: ROLL32, bass: rep(gallop('g1', 'g2', 'g1'), 2), horns: octaves(FATE.call) }),
-      locks: { bass: { fxLpf: 1400 } },
-    },
-    DROP: { len: 64, text: score({ ...FATE.drums, bass: FATE.bass, orch: FATE.motto, horns: shift(FATE.motto, -1), timpani: rep(n('./12 g2/2 g2 g2'), 4) }) },
-    STORM: { len: 64, text: score({ ...FATE.drums, bass: FATE.bass2, orch: FATE.storm, strings: octaves(shift(FATE.storm, 1)) }) },
-    THEME: { len: 64, text: score({ strings: FATE.theme, horns: FATE.pad, timpani: n('./48 ./8 a#2 a#2 a#2 a#2 a#2 a#2 a#2 a#2') }), locks: { strings: { attack: 0.07, release: 0.4, vib: 0.5, bright: 0.6 }, horns: { attack: 0.2, release: 0.6, bright: 0.2, amp: 0.26 } } },
-    'THEME 2': { len: 64, text: score({ kick: FOUR, hat: OFF, bass: bars((r, o) => rep(`${r} . ${o} ${r}`, 4), [['d#1', 'd#2'], ['f1', 'f2'], ['d#1', 'd#2'], ['a#1', 'a#2']]), strings: octaves(FATE.theme), horns: FATE.pad }), locks: { strings: { attack: 0.04, release: 0.3, vib: 0.4 }, horns: { attack: 0.1, release: 0.4, bright: 0.25, amp: 0.24 }, bass: { fxLpf: 1800 } } },
-    FILL: { text: score({ kick: 'X... x... X... ....', snare: '.... x... ..x. xXxX', orch: n('./10 g4!/2 g4!/2 g4!/2') }) },
-    OUTRO: { len: 64, text: score({ kick: FOUR, hat: OFF, bass: FATE.bass, timpani: rep(n('./12 g2/2 g2 g2'), 4) }), locks: { bass: { fxLpf: 700 } } },
-  },
-  fill: 'FILL',
-  song: [['MOTTO', 1], ['INTRO', 1], ['VERSE', 2], ['CALL', 1], ['DROP', 2], ['STORM', 2], ['THEME', 1], ['THEME 2', 1], ['CALL', 1], ['DROP', 2], ['STORM', 2], ['OUTRO', 1]],
-});
-
 // ---------------------------------------------------------------- FUN ELISE
 // Fur Elise as melodic techno, 124 BPM, A minor. The theme is moved from three to four beats: the
 // trembling notes fill the first half of the bar, the chord it falls into the second.
@@ -302,7 +246,6 @@ const wellTempered = () => buildSong({
 
 export const REMAKE_SONGS = [
   { id: 'ground-bass', name: 'GROUND BASS', style: 'CANON IN D · TRANCE · 138', build: groundBass },
-  { id: 'baithoven', name: 'BAITHOVEN', style: 'THE FIFTH · HARD EBM · 128', build: baithoven },
   { id: 'fun-elise', name: 'FUN ELISE', style: 'FUR ELISE · MELODIC TECHNO · 124', build: funElise },
   { id: 'acid-king', name: 'ACID KING', style: 'MOUNTAIN KING · ACID TECHNO · 140', build: acidKing },
   { id: 'well-tempered', name: 'WELL TEMPERED', style: 'BACH PRELUDE · TECHNO · 132', build: wellTempered },
