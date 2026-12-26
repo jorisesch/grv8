@@ -134,6 +134,11 @@ built-in sound back. It works where MIDI in works: Chrome on a computer, and the
 * **What is sent**: notes with velocity, CC 7 for LEVEL and CC 10 for PAN on the track's channel. Drum
   tracks send their General MIDI note (kick 36, snare 38, clap 39, hat 42, open hat 46). When several
   tracks share a channel, LEVEL scales the velocity instead. Tied ACID notes overlap, so a mono synth slides.
+* **Sound changes**: a step's own values and the LFOs go out just before the note, and an LFO keeps going while
+  a note sounds. They are made for the GRV8 SYN and say how far the sound is from the track's own knob, 64 being no
+  difference: CC 102 cutoff (FM DEPTH on FM), 103 resonance, 104 envelope, 105 envelope time, 106 decay, 107 attack,
+  108 release, 109 position, shape or vowel, 110 tune. CC 111 and 112 are LOWPASS and HIGHPASS on the FX page as
+  they stand. Tracks that share a channel don't send these.
 * **Clock**: while a song with a MIDI track plays, the output also gets start, clock (24 a beat) and stop.
 * **Timing**: notes are stamped with the moment GRV8's own sound is heard. A synth that answers late is
   pulled forward with a negative TIMING, in ms.
@@ -141,8 +146,8 @@ built-in sound back. It works where MIDI in works: Chrome on a computer, and the
 * **A synth app on the same Mac**: open Audio MIDI Setup, Window > Show MIDI Studio, double-click IAC
   Driver and tick "Device is online". It then shows up as an output, and the synth app listens to it.
 
-The SOUND and FX pages, reverb, delay and the four faders work on GRV8's own sound, so they do not reach
-the external synth. The code is in `web/src/midi/out.js`.
+Turning the SOUND knobs, DISTORT, CRUSH, reverb, delay and the four faders work on GRV8's own sound, so they do
+not reach the external synth. The code is in `web/src/midi/out.js` and `knobs.js`.
 
 ## Kits and presets
 

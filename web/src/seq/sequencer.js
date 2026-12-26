@@ -275,6 +275,7 @@ export class Sequencer extends EventTarget {
       this.midiOut?.step(this.project.tracks, this.pos, this.nextTime, dur);
       this.scheduleStep(part, this.stepIndex, this.nextTime);
       if (this.mix) this.scheduleMix(this.nextTime);
+      this.midiOut?.glide();
       this.stepIndex++;
       this.pos++;
       this.nextTime += dur;
