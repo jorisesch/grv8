@@ -4,6 +4,7 @@ import { FX_PARAMS, MACHINES, MASTER_PARAMS, MIX_PARAMS, formatParam, paramToUni
 import { LFO_WAVES, lfoValue, rateLabel } from '../model/lfo.js';
 import { noteName } from '../model/notation.js';
 import { trackLen } from '../model/project.js';
+import { moveSteps } from '../model/step-edit.js';
 import { ROOTS, SCALES, rootOf, scaleStep } from '../model/gen.js';
 import { pc } from '../model/key.js';
 import { wheelPixels } from './knob.js';
@@ -20,7 +21,8 @@ const FONT = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monosp
 
 const MAX_ROWS = 18; // on the STEPS page; a melody that spans more is scrolled
 const MIN_ROW = 17;  // a row of notes is never flatter than this, for a finger
-const HOLD_MS = 280; // a press this long selects the step, as on the step keys
+const HOLD_MS = 450; // a press this long on a note selects it beside the ones that are selected
+const TWICE_MS = 350; // two taps on a note within this time take it out
 
 /** A chord with one note more, lowest first. */
 const withNote = (notes, n) => [...new Set([...notes, n])].sort((a, b) => a - b);
@@ -99,10 +101,11 @@ export class Screen {
 
     // messages show on the line under the picture (see modes.js)
     if (app.selSteps.size) {
-      const list = [...app.selSteps].sort((a, b) => a - b).map((s) => s + 1).join(' ');
-      const pageOk = ['src', 'fx', 'mix'].includes(app.page);
-      this.text(`STEP ${list} SELECTED: ${app.page === 'trig' ? 'THE KNOBS CHANGE IT' : pageOk ? 'KNOBS CHANGE THIS STEP ONLY' : 'OPEN SOUND OR FX TO LOCK KNOBS TO IT'}`, 10, this.H - 7, { color: ACCENT, weight: 700 });
-      this.text('TAP IT AGAIN WHEN DONE', W - 10, this.H - 7, { color: DIM, align: 'right' });
+      const list = [...app.selSteps].sort((a, b) => a - b).map((s) => s + 1);
+      const pageOk = ['trig', 'src', 'fx', 'mix'].includes(app.page);
+      const what = list.length > 6 ? `${list.length} STEPS` : `STEP${list.length > 1 ? 'S' : ''} ${list.join(' ')}`;
+      this.text(`${what} SELECTED: ${pageOk ? (list.length > 1 ? 'THE KNOBS CHANGE THESE' : 'THE KNOBS CHANGE THIS ONE') : 'OPEN STEPS, SOUND OR FX TO CHANGE'}`, 10, this.H - 7, { color: ACCENT, weight: 700 });
+      this.text('LET GO \u00d7', W - 12, this.H - 7, { color: FG, align: 'right', weight: 700 });
     }
   }
 
@@ -200,7 +203,7 @@ export class Screen {
       const from = Math.max(i, first); // a long note from the page before runs on into this one
       const x = x0 + (from - first) * cw + 2;
       const w = (end - from) * cw - 3;
-      const hot = drag?.step === i;
+      const hot = drag?.at === i;
       const color = hot || app.selSteps.has(i) ? ACCENT : `rgba(237,237,237,${(0.4 + 0.55 * (s.vel ?? 0.8)) * (again ? 0.45 : 1)})`;
       if (!pitched) {
         const bh = Math.max(3, (s.vel ?? 0.8) * (h - 8));
@@ -228,7 +231,7 @@ export class Screen {
       c.beginPath(); c.moveTo(mid - 5, edge); c.lineTo(mid + 5, edge); c.lineTo(mid, tip); c.fill();
     }
     if (app.selSteps.size) return; // the footer says what is selected
-    const what = pitched ? 'TAP: ADD, REMOVE. DRAG A NOTE: MOVE IT, A GAP: SCROLL. HOLD: SELECT' : 'TAP: ADD OR REMOVE A HIT. DRAG: HOW HARD. HOLD: SELECT';
+    const what = pitched ? 'TAP: ADD OR SELECT. TWICE: REMOVE. DRAG: MOVE, A GAP: SCROLL' : 'TAP: ADD OR SELECT. TWICE: REMOVE. DRAG: MOVE, UP: LOUDER';
     this.text(what, 12, this.H - 7, { size: 10, color: DIM });
     lane.keyed = pitched && track.machine !== 'smp';
     this.text(label, W - (lane.keyed ? 24 : 12), this.H - 7, { size: 10, color: lane.keyed ? FG : DIM, align: 'right', weight: 700 });
@@ -238,23 +241,30 @@ export class Screen {
     c.beginPath(); c.moveTo(W - 19, this.H - 13); c.lineTo(W - 11, this.H - 13); c.lineTo(W - 15, this.H - 8); c.fill();
   }
 
-  /** A tap on a step of the STEPS page: adds a note beside one, else removes the note (or drum hit) itself. */
+  /** A tap on a note (or drum hit) selects it, a second one right after takes it out. Beside a note, a tap adds one. */
   tapNote(d) {
     const app = this.app;
     const row = app.editPart()?.tracks[d.ti];
     const s = row?.[d.step];
     if (!s) return;
-    // the tap that says you are done with a selected step takes nothing out
-    if (app.selSteps.has(d.step)) { app.toggleSelect(d.step); return; }
-    const rest = d.notes?.filter((_, k) => k !== d.voice) ?? [];
-    app.store.edit('steps', () => {
-      if (d.add != null) s.notes = withNote(d.notes, d.add);
-      else if (rest.length) s.notes = rest;
-      else row[d.step] = null;
-    }, d.group);
-    if (d.notes) this.sayNotes(d);
-    if (row[d.step]) app.seq.audition(d.ti, { ...s, len: 2 });
-    else if (app.selSteps.delete(d.step)) app.clearSelection();
+    const now = performance.now();
+    const last = this.lastTap;
+    this.lastTap = null;
+    if (d.add != null) {
+      app.store.edit('steps', () => { s.notes = withNote(d.notes, d.add); }, d.group);
+      this.sayNotes(d);
+      app.seq.audition(d.ti, { ...s, len: 2 });
+      return;
+    }
+    if (last && last.ti === d.ti && last.step === d.step && last.note === d.note && now - last.at < TWICE_MS) {
+      const rest = d.notes?.filter((_, k) => k !== d.voice) ?? [];
+      app.store.edit('steps', () => { if (rest.length) s.notes = rest; else row[d.step] = null; }, d.group);
+      app.clearSelection();
+      app.say(`${d.notes ? noteName(d.note).toUpperCase() : 'HIT'} REMOVED FROM STEP ${d.step + 1}`, false, 1400);
+      return;
+    }
+    this.lastTap = { ti: d.ti, step: d.step, note: d.note, at: now };
+    app.toggleOnly(d.step);
   }
 
   /** Names the notes a step holds after a tap. */
@@ -308,6 +318,13 @@ export class Screen {
     return x > W - 130 && y > L.y + L.h;
   }
 
+  /** Whether a pointer is over LET GO, at the foot of the screen while steps are selected. */
+  letGoHit(e) {
+    if (!this.app.selSteps.size || this.app.view !== 'grid' || !this.app.powered) return false;
+    const { x, y } = this.toCanvas(e); // the whole line, for a finger
+    return x >= 0 && x <= W && y > this.H - 24 && y <= this.H + 4;
+  }
+
   /** Whether a pointer is over the note names on the STEPS page. */
   namesHit(e) {
     const L = this.lane;
@@ -356,7 +373,7 @@ export class Screen {
   bindBars() {
     const cv = this.canvas;
     cv.addEventListener('pointerdown', (e) => {
-      if (e.button > 0 || this.drag) return;
+      if (e.button > 0 || this.drag || this.letGoHit(e)) return;
       const b = this.barHit(e);
       if (!b) return;
       e.preventDefault();
@@ -410,11 +427,12 @@ export class Screen {
         if (s) s.notes = withNote(s.notes ?? [app.project.tracks[ti].baseNote], note);
         else row[step] = { vel: 0.8, prob: 1, len: 1, notes: [note] };
       }, `lane${++this.dragCount}`);
+      if (app.selSteps.size) app.clearSelection();
       this.sayNotes({ ti, step });
       app.seq.audition(ti, { ...part.tracks[ti][step], len: 2 });
     };
     cv.addEventListener('pointerdown', (e) => {
-      if (e.button > 0 || this.keyHit(e)) return;
+      if (e.button > 0 || this.keyHit(e) || this.letGoHit(e)) return;
       const names = this.namesHit(e);
       if (names) { e.preventDefault(); startScroll(e, names.y); return; }
       const hit = this.laneHit(e);
@@ -443,8 +461,8 @@ export class Screen {
         app.store.edit('steps', () => { app.reach(part, L.ti, i); part.tracks[L.ti][i] = { vel: 0.8, prob: 1, len: 1 }; }, group);
       }
       const s = part.tracks[L.ti][i];
-      this.drag = { id: e.pointerId, ti: L.ti, step: i, y: hit.y, group,
-        note: s.notes?.[0] ?? track.baseNote, vel: s.vel ?? 0.8, last: null, added };
+      this.drag = { id: e.pointerId, ti: L.ti, step: i, x: hit.x, y: hit.y, group, at: i, by: 0,
+        note: track.pitched ? s.notes?.[0] ?? track.baseNote : null, vel: s.vel ?? 0.8, last: null, added };
       if (L.rows) {
         // on the STEPS page every note of a chord is its own: the one under the finger moves. Right
         // beside a note it may be either, so a tap adds and a drag moves it.
@@ -457,18 +475,31 @@ export class Screen {
       }
       cv.setPointerCapture(e.pointerId);
       app.seq.audition(L.ti, { ...s, len: 2 });
-      // holding selects the step, as on the step keys
       const d = this.drag;
       d.timer = setTimeout(() => {
-        if (this.drag !== d || d.last != null || d.added) return;
+        if (this.drag !== d || d.from || d.added) return;
         d.held = true;
-        app.toggleOnly(d.step);
+        app.toggleSelect(d.step);
       }, HOLD_MS);
     });
+    // what is lit moves together; a note that isn't moves alone
+    const startMove = (d) => {
+      const part = app.editPart();
+      const tl = trackLen(part, d.ti);
+      const lit = app.selSteps.has(d.step);
+      d.from = part.tracks[d.ti].slice(0, tl).map((s) => (s ? structuredClone(s) : null));
+      d.steps = lit ? [...app.selSteps].filter((i) => d.from[i]).sort((a, b) => a - b) : [d.step];
+      d.alone = !lit && d.notes ? d.note : null;
+      d.lit = lit;
+      // on its own a note stays on the sixteen steps you see
+      const page = this.lane?.first ?? 0;
+      d.least = (lit ? 0 : Math.min(page, d.step)) - d.steps[0];
+      d.most = (lit ? tl : Math.min(tl, page + 16)) - 1 - d.steps.at(-1);
+    };
     cv.addEventListener('pointermove', (e) => {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) {
-        if (!d) { const hit = this.laneHit(e) ?? this.namesHit(e); cv.style.cursor = hit ? (hit.col == null ? 'grab' : stepAt(this.lane, hit.col) ? 'ns-resize' : 'copy') : ''; }
+        if (!d) { const hit = this.laneHit(e) ?? this.namesHit(e); cv.style.cursor = hit ? (hit.col == null ? 'grab' : stepAt(this.lane, hit.col) ? 'grab' : 'copy') : ''; }
         return;
       }
       e.preventDefault();
@@ -479,23 +510,49 @@ export class Screen {
         if (by !== d.done) { this.scrollNotes(by - d.done); d.done = by; d.tap = null; }
         return;
       }
-      const s = app.editPart()?.tracks[d.ti]?.[d.step];
-      if (!s || !L) return;
-      const dy = d.y - this.toCanvas(e).y;   // up is positive
+      if (!L || !app.editPart()?.tracks[d.ti]?.[d.at]) return;
+      const at = this.toCanvas(e);
+      const dx = at.x - d.x;
+      const dy = d.y - at.y; // up is positive
+      const move = (by, up, change) => {
+        if (!d.from) startMove(d);
+        const to = Math.max(d.least, Math.min(d.most, by));
+        if (to === d.by && up === d.up) return;
+        d.by = to;
+        d.up = up;
+        d.at = d.step + to;
+        const part = app.editPart();
+        if (d.lit) app.selSteps = new Set(d.steps.map((i) => i + to));
+        app.store.edit('steps', () => {
+          moveSteps(d.from, { steps: d.steps, note: d.alone, by: to, ...change }).forEach((x, i) => { part.tracks[d.ti][i] = x; });
+        }, d.group);
+      };
       if (d.notes) {
-        // a row of travel is one step of the scale, shift for octaves
-        const by = Math.round(dy / d.rh);
-        const n = e.shiftKey ? Math.min(127, Math.max(0, d.note + by * 12)) : scaleStep(d.note, by, d.root, d.scale);
-        if (n === (d.last ?? d.note)) return;
-        d.last = n;
-        app.store.edit('steps', () => { s.notes = [...new Set(d.notes.map((x, k) => (k === d.voice ? n : x)))]; }, d.group);
-        this.showNote(n); // past the edge the page follows
-        app.seq.audition(d.ti, { ...s, len: 2 });
-      } else {
-        const v = Math.min(1, Math.max(0.05, Math.round((d.vel + dy / (L.h - 8)) * 100) / 100));
-        if (v === d.last) return;
-        d.last = v;
-        app.store.edit('steps', () => { s.vel = v; }, d.group);
+        // a row of travel is one step of the scale, shift for octaves; a column is one step in time
+        const up = Math.round(dy / d.rh);
+        const by = Math.round(dx / L.cw);
+        if (!d.from && !up && !by) return;
+        const before = `${d.at}:${d.up ?? 0}`;
+        const pitch = (n) => (!up ? n : e.shiftKey ? Math.min(127, Math.max(0, n + up * 12)) : scaleStep(n, up, d.root, d.scale));
+        move(by, up * (e.shiftKey ? 100 : 1), { pitch, base: app.project.tracks[d.ti].baseNote });
+        if (before === `${d.at}:${d.up}`) return;
+        d.last = pitch(d.note);
+        this.showNote(d.last); // past the edge the page follows
+        const now = app.editPart().tracks[d.ti][d.at];
+        if (now) app.seq.audition(d.ti, { ...now, ...(d.alone != null ? { notes: [d.last] } : {}), len: 2 });
+        return;
+      }
+      // a drum hit goes sideways or gets louder and softer, whichever the finger does first
+      d.axis ??= d.added || Math.abs(dy) > 8 ? 'vel' : Math.abs(dx) > L.cw / 2 ? 'time' : null;
+      if (d.axis === 'time') move(Math.round(dx / L.cw), 0, {});
+      else if (d.axis === 'vel') {
+        const change = Math.round((dy / (L.h - 8)) * 100) / 100;
+        if (change === d.last) return;
+        if (!d.from) startMove(d);
+        d.last = change;
+        app.store.edit('steps', () => {
+          for (const i of d.steps) app.editPart().tracks[d.ti][i].vel = Math.min(1, Math.max(0.05, Math.round(((d.from[i].vel ?? 0.8) + change) * 100) / 100));
+        }, d.group);
       }
     });
     const end = (e) => {
@@ -504,18 +561,18 @@ export class Screen {
       this.drag = null;
       clearTimeout(d.timer);
       if (d.scroll) { if (d.tap && e.type === 'pointerup') addNote(d.tap); return; }
-      if (d.last == null) {
+      if (!d.from) {
         if (e.type === 'pointerup' && !d.added && !d.held) this.tapNote(d);
         return;
       }
-      const s = app.editPart()?.tracks[d.ti]?.[d.step];
-      if (s) app.say(this.lane?.pitched ? `STEP ${d.step + 1}: ${(s.notes ?? []).map(noteName).join(' ').toUpperCase()}` : `STEP ${d.step + 1}: VEL ${Math.round(s.vel * 100)}`, false, 1400);
+      const s = app.editPart()?.tracks[d.ti]?.[d.at];
+      if (s) app.say(this.lane?.pitched ? `STEP ${d.at + 1}: ${(s.notes ?? []).map(noteName).join(' ').toUpperCase()}` : `STEP ${d.at + 1}: VEL ${Math.round(s.vel * 100)}`, false, 1400);
     };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
     cv.addEventListener('pointerleave', () => { if (!this.drag) cv.style.cursor = ''; });
     // the wheel scrolls the notes; on a drum track it nudges how hard a step hits
-    cv.addEventListener('click', (e) => { if (this.keyHit(e)) app.pickKey(); });
+    cv.addEventListener('click', (e) => { if (this.letGoHit(e)) app.clearSelection(); else if (this.keyHit(e)) app.pickKey(); });
     let scrolled = 0; // a trackpad sends many small scrolls: gather them into whole steps
     cv.addEventListener('wheel', (e) => {
       const hit = this.laneHit(e) ?? this.namesHit(e);

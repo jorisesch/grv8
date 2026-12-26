@@ -307,7 +307,7 @@ export class App {
 
   copyStep() {
     const src = this.selectedStepObjs()[0];
-    if (!src) { this.say('HOLD A STEP FIRST, THEN COPY', true); return; }
+    if (!src) { this.say('SELECT A STEP FIRST, THEN COPY', true); return; }
     this.stepClip = structuredClone(src);
     const i = [...this.selSteps].sort((a, b) => a - b)[0];
     this.say(`COPIED STEP ${i + 1}. HOLD ANOTHER STEP AND PRESS PASTE`, false, 2600);
@@ -316,7 +316,7 @@ export class App {
   /** Paste the copied step onto every selected step: its settings, and with withNote its note too. */
   pasteStep(withNote) {
     const clip = this.stepClip;
-    if (!clip) { this.say('NOTHING COPIED YET: HOLD A STEP AND PRESS COPY', true, 2400); return; }
+    if (!clip) { this.say('NOTHING COPIED YET: SELECT A STEP AND PRESS COPY', true, 2400); return; }
     const targets = this.selectedStepObjs();
     if (!targets.length) { this.say('HOLD THE STEP TO PASTE ONTO', true); return; }
     this.store.edit('steps', () => {
@@ -353,7 +353,7 @@ export class App {
       const pageOk = ['src', 'fx', 'mix'].includes(this.page);
       const glide = MACHINES[this.curTrack().machine]?.glide && this.page === 'trig';
       const away = this.seq.playing && part.id !== this.seq.partId ? ` IN ${part.name} (NOT PLAYING NOW)` : '';
-      text = `${name}${away} SELECTED: ${glide ? 'LENGTH 2 OR MORE SLIDES INTO THE NEXT NOTE, VELOCITY 100 IS AN ACCENT' : this.page === 'trig' ? 'THE KNOBS CHANGE ITS NOTE, VELOCITY, LENGTH AND CHANCE' : pageOk ? 'KNOBS NOW CHANGE THIS STEP ONLY' : 'OPEN SOUND OR FX, KNOBS THEN CHANGE THIS STEP ONLY'}. ${locks ? `OWN VALUES: ${locks}` : 'NO OWN VALUES YET'}. TAP IT AGAIN (OR ESC) WHEN DONE`;
+      text = `${name}${away} SELECTED: ${glide ? 'LENGTH 2 OR MORE SLIDES INTO THE NEXT NOTE, VELOCITY 100 IS AN ACCENT' : this.page === 'trig' ? 'THE KNOBS CHANGE ITS NOTE, VELOCITY, LENGTH AND CHANCE' : pageOk ? 'KNOBS NOW CHANGE THIS STEP ONLY' : 'OPEN SOUND OR FX, KNOBS THEN CHANGE THIS STEP ONLY'}. ${locks ? `OWN VALUES: ${locks}` : 'NO OWN VALUES YET'}. ${this.selSteps.size > 1 ? 'LET GO' : 'TAP IT AGAIN'} (OR ESC) WHEN DONE`;
       hot = true;
     } else if (this.hoverStep != null && steps[this.hoverStep]?.locks) {
       text = `STEP ${this.hoverStep + 1} HAS ITS OWN ${this.lockText(steps[this.hoverStep])}. HOLD IT TO CHANGE`;
@@ -646,8 +646,8 @@ export class App {
       { spec: { key: 'vel', label: 'VELOCITY', min: 0.05, max: 1, def: 0.8 }, scope: 'step' },
       { spec: { key: 'len', label: 'LENGTH', min: 1, max: 32, def: 1 }, scope: 'step' },
       { spec: { key: 'prob', label: 'CHANCE', min: 0, max: 1, def: 1 }, scope: 'step' },
-      { spec: { key: 'retrig', label: 'RETRIG', min: 0, max: RETRIGS.length - 1, def: 0 }, scope: 'step' },
-      { spec: { key: 'arp', label: 'ARP', min: 0, max: ARP_WAYS.length - 1, def: 0 }, scope: 'step' },
+      { spec: { key: 'retrig', label: this.selSteps.size || !this.arpSteps().some((i) => this.editPart().tracks[this.track][i].arp) ? 'RETRIG' : 'RETRIG ALL', min: 0, max: RETRIGS.length - 1, def: 0 }, scope: 'step' },
+      { spec: { key: 'arp', label: this.selSteps.size ? 'ARP' : 'ARP ALL', min: 0, max: ARP_WAYS.length - 1, def: 0 }, scope: 'step' },
     ];
   }
 
@@ -1798,7 +1798,7 @@ export class App {
         }
       }
     }, group);
-    if (!this.selSteps.size) this.say(`ARP ${ARP_WAYS.find(([w]) => w === way)[1]} ON ALL OF ${this.curTrack().name} IN ${part.name}. HOLD A STEP FOR THAT ONE ONLY`, false, 3000);
+    if (!this.selSteps.size) this.say(`ARP ${ARP_WAYS.find(([w]) => w === way)[1]} ON ALL OF ${this.curTrack().name} IN ${part.name}. SELECT NOTES TO CHANGE ONLY THOSE`, false, 3000);
     if (!this.seq.playing) this.seq.audition(this.track, steps[chosen[0]]);
   }
 

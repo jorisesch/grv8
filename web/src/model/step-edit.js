@@ -139,3 +139,27 @@ export function letterNote(letter, sharp, near) {
   const cands = [oct - 12 + pc, oct + pc, oct + 12 + pc];
   return cands.reduce((a, b) => (Math.abs(b - near) <= Math.abs(a - near) ? b : a));
 }
+
+/**
+ * A row of steps after a drag: `from` with some of it moved `by` steps later and its notes changed by `pitch`.
+ * What moves is one `note` of the chord at `steps[0]`, or without `note` the whole of every step in `steps`,
+ * with all its settings. A note that lands on another step joins its chord; a drum hit takes its place.
+ */
+export function moveSteps(from, { steps, note = null, by = 0, pitch = (n) => n, base = null }) {
+  const out = from.map((s) => (s ? structuredClone(s) : null));
+  const notesOf = (s) => s.notes ?? [base];
+  const moving = steps.filter((i) => from[i]).map((i) => {
+    const s = structuredClone(from[i]);
+    if (note == null) { out[i] = null; return [i + by, s]; }
+    const rest = notesOf(s).filter((n) => n !== note);
+    out[i] = rest.length ? { ...structuredClone(s), notes: rest } : null;
+    return [i + by, { ...s, notes: [note] }];
+  });
+  for (const [i, s] of moving) {
+    if (i < 0 || i >= out.length) continue;
+    if (base != null) s.notes = [...new Set(notesOf(s).map(pitch))];
+    if (out[i] && base != null) { out[i].notes = [...new Set([...notesOf(out[i]), ...s.notes])].sort((a, b) => a - b); continue; }
+    out[i] = { ...s, len: Math.min(s.len ?? 1, out.length - i) };
+  }
+  return out;
+}
