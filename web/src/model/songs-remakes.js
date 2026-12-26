@@ -133,7 +133,7 @@ const baithoven = () => buildSong({
   song: [['MOTTO', 1], ['INTRO', 1], ['VERSE', 2], ['CALL', 1], ['DROP', 2], ['STORM', 2], ['THEME', 1], ['THEME 2', 1], ['CALL', 1], ['DROP', 2], ['STORM', 2], ['OUTRO', 1]],
 });
 
-// ---------------------------------------------------------------- ELISE AFTER DARK
+// ---------------------------------------------------------------- FUN ELISE
 // Fur Elise as melodic techno, 124 BPM, A minor. The theme is moved from three to four beats: the
 // trembling notes fill the first half of the bar, the chord it falls into the second.
 
@@ -150,8 +150,8 @@ const EL = {
   middle: n('e5!/6 . . g4/2 f5/2 e5/3 . | d5!/6 . . f4/2 e5/2 d5/3 . | c5!/6 . . e4/2 d5/2 c5/3 . | b4!/4 e4 e5 . e5 e6 . . d#5 e5 d#5 e5 d#5'),
   lead: n('e5!/3 d#5/3 e5/2 b4/3 d5/3 c5/2 | b4!/6 . . e4/2 g#4/2 b4/4 | e5!/3 d#5/3 e5/2 b4/3 d5/3 c5/2 | b4!/3 c5/3 b4/2 a4!/6 . .'),
 };
-const eliseAfterDark = () => buildSong({
-  name: 'ELISE AFTER DARK',
+const funElise = () => buildSong({
+  name: 'FUN ELISE',
   bpm: 124,
   tracks: [
     ['KICK', 'kick', { amp: 0.98 }, { tune: 45, decay: 0.42, drive: 0.38, click: 0.5, sweep: 4.2 }],
@@ -292,7 +292,7 @@ const wellTempered = () => buildSong({
 export const REMAKE_SONGS = [
   { id: 'ground-bass', name: 'GROUND BASS', style: 'CANON IN D · TRANCE · 138', build: groundBass },
   { id: 'baithoven', name: 'BAITHOVEN', style: 'THE FIFTH · HARD EBM · 128', build: baithoven },
-  { id: 'elise-after-dark', name: 'ELISE AFTER DARK', style: 'FUR ELISE · MELODIC TECHNO · 124', build: eliseAfterDark },
+  { id: 'fun-elise', name: 'FUN ELISE', style: 'FUR ELISE · MELODIC TECHNO · 124', build: funElise },
   { id: 'acid-king', name: 'ACID KING', style: 'MOUNTAIN KING · ACID TECHNO · 140', build: acidKing },
   { id: 'well-tempered', name: 'WELL TEMPERED', style: 'BACH PRELUDE · TECHNO · 132', build: wellTempered },
 ];
