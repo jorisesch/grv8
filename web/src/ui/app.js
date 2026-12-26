@@ -1152,7 +1152,7 @@ export class App {
       },
       started: (plan) => {
         this.djBar = -1;
-        this.say(`MIXING INTO ${this.djNext.name}${plan.cut ? ' (ECHO OUT, TEMPOS TOO FAR APART)' : ''}`, false, 4000);
+        this.say(`MIXING INTO ${this.djNext.name}${plan.playOut ? ' (WHEN THIS PART ENDS)' : plan.cut ? ' (ECHO OUT, TEMPOS TOO FAR APART)' : ''}`, false, 4000);
         this.modes.render();
       },
       handover: (b) => {
@@ -1636,7 +1636,7 @@ export class App {
     } else {
       let n = 0;
       this.store.edit('all', (p) => { n = applyKit(p, choice.kit); });
-      this.say(`KIT ${choice.kit.name}: ${n} SOUNDS CHANGED`, false, 3000);
+      this.say(n ? `KIT ${choice.kit.name}: ${n} SOUNDS CHANGED` : 'THE ORCHESTRA KEEPS ITS OWN SOUNDS', false, 3000);
     }
   }
 

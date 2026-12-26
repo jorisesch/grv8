@@ -9,6 +9,9 @@
 // When the tempos are far apart (house into drum & bass) a glide would sound wrong, so A echoes
 // out over 4 bars and B starts from its top instead.
 //
+// A song without a kick (the CLASSICAL set) has no beat to mix on. It plays its last part to the
+// end and the next song starts; and a song with a kick echoes out into one without.
+//
 // Everything here is pure: the sequencer asks it how loud each track is and how it sounds.
 
 import { MACHINES } from './machines.js';
@@ -81,10 +84,12 @@ export function planMix(a, b, from = null) {
   let bIdx = pb.findIndex((p) => hasHits(p, kb) && (bb < 0 || hasHits(p, bb)));
   if (bIdx < 0) bIdx = pb.findIndex((p) => hasHits(p, kb));
   if (bIdx < 0) bIdx = 0;
-  const cut = Math.abs(a.bpm - b.bpm) > MAX_GLIDE;
+  const playOut = !pa.some((p) => hasHits(p, ka));
+  const cut = playOut || !pb.some((p) => hasHits(p, kb)) || Math.abs(a.bpm - b.bpm) > MAX_GLIDE;
   return {
     cut,
-    bars: cut ? CUT_BARS : MIX_BARS,
+    playOut,
+    bars: playOut ? (here ?? pa[pa.length - 1]).length / 16 : cut ? CUT_BARS : MIX_BARS,
     aPart: cut ? (here ?? pa[pa.length - 1]).id : aPart.id,
     bPart: pb[bIdx].id,
     // the chain entry B continues from once the mix is over
@@ -107,6 +112,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function mixGain(plan, side, role, bar) {
   if (plan.cut) {
     if (side === 'b') return 0;
+    if (plan.playOut) return 1;
     // the kick and bass stop half way, everything else fades out into the echo
     if (role === 'kick' || role === 'bass') return bar < 2 ? 1 : 0;
     return 1 - ramp(bar, 1, 4);
@@ -155,6 +161,6 @@ export function shapeTrack(plan, side, ti, track, bar, other = null) {
   let t = track;
   if (side === 'a' && role === 'kick' && !plan.cut) t = morphKick(track, other, bar);
   const mix = { ...t.mix, amp: (t.mix.amp ?? 1) * g };
-  if (plan.cut && side === 'a') mix.dlySend = Math.max(mix.dlySend ?? 0, 0.6 * ramp(bar, 1, 3));
+  if (plan.cut && !plan.playOut && side === 'a') mix.dlySend = Math.max(mix.dlySend ?? 0, 0.6 * ramp(bar, 1, 3));
   return { ...t, mix };
 }

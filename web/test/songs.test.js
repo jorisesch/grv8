@@ -40,7 +40,7 @@ for (const song of SONGS) {
     assert.ok(p.song.length > 0);
     for (const entry of p.song) assert.ok(p.parts.some((x) => x.id === entry.part), 'chain names a real part');
     for (const part of p.parts) {
-      assert.ok([16, 32, 64].includes(part.length), `${part.name} is ${part.length} steps`);
+      assert.ok([16, 32, 48, 64].includes(part.length), `${part.name} is ${part.length} steps`);
       assert.ok(part.tracks.some((t) => t.some(Boolean)), `${part.name} has steps`);
       // every printed line must parse back to the same length (no line longer than its part)
       for (const line of printPart(part, p.tracks).split('\n').slice(1)) {
