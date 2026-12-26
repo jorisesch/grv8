@@ -14,6 +14,7 @@ import { BEACH_SONGS } from './songs-beach.js';
 import { STEEL_SONGS } from './songs-steel.js';
 import { CLIFF_SONGS } from './songs-cliff.js';
 import { REMAKE_SONGS } from './songs-remakes.js';
+import { REMAKE_SONGS_2 } from './songs-remakes-2.js';
 import { SESSION_SONGS } from './songs-sessions.js';
 import { SUPERSAW_SONGS } from './songs-supersaw.js';
 import { INFINITY_NAME, UMBRA_NAME, buildInfinity, buildUmbra } from './songs-infinity.js';
@@ -595,6 +596,7 @@ export const SONGS = [
   ...CLIFF_SONGS,
   ...SUPERSAW_SONGS,
   ...REMAKE_SONGS,
+  ...REMAKE_SONGS_2,
   ...SESSION_SONGS,
   // written afresh every time it plays; DJ mode keeps the selected channel playing (songs-infinity.js)
   { id: 'umbra', name: UMBRA_NAME, channel: true, style: 'DARK MELODIC TECHNO · PENUMBRA', build: () => buildUmbra() },
@@ -640,7 +642,7 @@ export const SETS = [
   { name: 'ST BARTHS', about: 'BEACH CLUB AT SUNSET', songs: ['salt-linen', 'sundowner', 'palm-shadow'] },
   { name: 'BASS & BREAKS', about: 'DRUM & BASS, GARAGE, DUBSTEP', songs: ['night-bus', 'afterburn', 'overpass', 'low-tide', 'kite-string', 'low-orbit'] },
   { name: 'PENUMBRA', about: 'DARK MELODIC TECHNO', songs: ['afterglow', 'wire', 'penumbra', 'black-ice-umbra', 'dark-matter'] },
-  { name: 'REMAKES', about: 'PACHELBEL, BACH, BEETHOVEN, GRIEG AS CLUB TRACKS', songs: ['ground-bass', 'baithoven', 'fun-elise', 'acid-king', 'well-tempered'] },
+  { name: 'REMAKES', about: 'CLASSICAL PIECES AS CLUB TRACKS', songs: ['ground-bass', 'baithoven', 'fun-elise', 'acid-king', 'well-tempered', 'vaivaildi', 'baich', 'mozairt', 'waigner', 'tchaikovsky'] },
   { name: 'UMBRA', about: 'PLAYS FOREVER · DARK MELODIC TECHNO', songs: ['umbra'] },
   { name: 'INFINITY', about: 'PLAYS FOREVER · MIXED STYLES', songs: ['infinity'] },
 ];
