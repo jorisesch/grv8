@@ -1,0 +1,22 @@
+// How Cloudflare serves GRV8: the built files, no server code.
+//   branch main -> npx wrangler deploy          -> grv8.music
+//   branch qa   -> npx wrangler deploy --env qa -> qa.grv8.music, to try things before a release
+// The workers.dev and preview addresses are off: each would be one more place that keeps its own
+// songs, and for QA a way around the login.
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "grv8",
+  "compatibility_date": "2026-12-25",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "grv8.music", "custom_domain": true }],
+  "env": {
+    "qa": {
+      "name": "grv8-qa",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "qa.grv8.music", "custom_domain": true }]
+    }
+  }
+}

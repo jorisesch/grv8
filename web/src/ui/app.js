@@ -21,6 +21,7 @@ import {
 import {
   allSets, allSongs, createSet, deleteSet, draftOf, draftSlots, findSet, findSong, locate, makeSlot, placeOf, renameSet, savePartOf, saveSlots, saveSong, saveSongKit, setDraft, songOf, freeSongName, keepDraft, keepSong, dropDrafts, moreToSave, savedTwin,
 } from '../model/sets.js';
+import { isMove } from '../model/move.js';
 import { bindListening } from './listening.js';
 import { nextDjSong } from '../model/dj.js';
 import { infinityLabel } from '../model/songs-infinity.js';
@@ -35,6 +36,7 @@ import { whatChanged } from '../model/changes.js';
 import { ROOTS, SCALES, floorNote, genDefaults, genOf, generate, lockPattern, rootOf, setSongKey, withKey } from '../model/gen.js';
 import { askText, pick, pickGrouped, closeDialogs } from './dialog.js';
 import { NO_ROOM, addSongs, keepOpenSong, newSet, pickFromSongs } from './sets.js';
+import { bringOver } from './move.js';
 import { MODES, Modes, PLAYS, SONG_PAGES, songName } from './modes.js';
 import { usesSamples } from '../engine/samples.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
@@ -2438,7 +2440,9 @@ export class App {
   async importFile(file) {
     if (!file) return;
     try {
-      const project = validateProject(JSON.parse(await file.text())); // a bad file leaves the open song alone
+      const json = JSON.parse(await file.text());
+      if (isMove(json)) { await bringOver(this, json); return; } // all songs from another address
+      const project = validateProject(json); // a bad file leaves the open song alone
       const wasPlaying = this.seq.playing || !!this.pendingPlay;
       keepDraft(this.project);
       this.openSong(project);
