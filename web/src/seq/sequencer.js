@@ -96,6 +96,8 @@ export class Sequencer extends EventTarget {
     this.songIndex = 0;
     this.songRepeat = 0;
     this.slotGone = false; // the slot that plays was taken out of the form: songIndex is what follows it
+    this.held = false;     // the part goes round for as long as this is on, and the next song waits
+    this.startHere = false; // PLAY starts with the open part, wherever it is in the form
     this.extra = false;    // the part plays one round more than the form says (see oneMore)
     this.fillHeld = false;
     this.fillUntil = 0;    // FILL tapped: the fill runs until this.pos reaches this step
@@ -131,7 +133,9 @@ export class Sequencer extends EventTarget {
     if (this.songMode && this.project.song.length) {
       this.songIndex = Math.min(this.songIndex, this.project.song.length - 1);
       this.songRepeat = 0;
-      this.partId = this.project.song[this.songIndex].part;
+      const { song } = this.project;
+      if (!this.startHere || song[this.songIndex].part === this.partId) this.partId = song[this.songIndex].part;
+      else this.findOpen();
     }
     this.playing = true;
     this.stepIndex = 0;
@@ -144,6 +148,13 @@ export class Sequencer extends EventTarget {
     this.emit('part', { partId: this.partId });
     this.tick();
     return true;
+  }
+
+  /** The place in the form of the open part. One that is not in the form plays before the slot the song was at. */
+  findOpen() {
+    const at = this.project.song.findIndex((e) => e.part === this.partId);
+    this.slotGone = at < 0;
+    if (at >= 0) this.songIndex = at;
   }
 
   stop() {
@@ -166,7 +177,12 @@ export class Sequencer extends EventTarget {
    * otherwise move on. songIdx: the song chain entry to continue from, when one was picked.
    */
   cue(partId, songIdx = null) {
-    if (!this.playing) { this.partId = partId; this.emit('part', { partId }); return; }
+    if (!this.playing) {
+      this.partId = partId;
+      if (this.project.song[songIdx]?.part === partId) this.songIndex = songIdx;
+      this.emit('part', { partId });
+      return;
+    }
     this.queued = partId;
     this.queuedSong = songIdx;
     this.emit('queue', { partId: this.queued });
@@ -184,7 +200,7 @@ export class Sequencer extends EventTarget {
 
   /** The part you hear, or when stopped the one PLAY starts with. */
   heardPart() {
-    const start = !this.playing && this.songMode ? this.project.song[this.songIndex]?.part : null;
+    const start = !this.playing && this.songMode && !this.startHere ? this.project.song[this.songIndex]?.part : null;
     return this.part(start ?? this.partId) ?? this.project.parts[0];
   }
 
@@ -194,8 +210,8 @@ export class Sequencer extends EventTarget {
     this.emit('queue', { partId: null });
   }
 
-  /** Is a part held, so that the next song waits? */
-  get waits() { return !!this.dj?.waits?.(); }
+  /** Does the next song wait: a part is held, or there are changes it would take away? */
+  get waits() { return this.held || !!this.dj?.waits?.(); }
 
   /** Is a next song asked for by hand? */
   get picked() { return !!this.dj?.picked?.(); }
@@ -268,7 +284,7 @@ export class Sequencer extends EventTarget {
         if (index == null && song[this.songIndex]?.part !== this.partId) {
           this.songIndex = Math.max(0, song.findIndex(e => e.part === this.partId));
         }
-        if (!this.playing) {
+        if (!this.playing && !this.startHere) {
           this.partId = song[this.songIndex].part;
           this.emit('part', { partId: this.partId });
         }
@@ -306,6 +322,10 @@ export class Sequencer extends EventTarget {
     const more = this.extra && !this.queued;
     this.extra = false;
     if (more) return;
+    if (this.held && !this.queued && !this.mix) { // these rounds count: once let go, the song goes on to the next part
+      if (this.songMode && !this.slotGone) this.songRepeat = Math.min(this.songRepeat + 1, (this.project.song[this.songIndex]?.repeat ?? 1) - 1);
+      return;
+    }
     const asked = this.comesNow && !this.queued && !this.mix;
     if (asked) this.startMix(this.partId);
     const gone = this.slotGone;
@@ -339,7 +359,7 @@ export class Sequencer extends EventTarget {
       this.partId = song[this.songIndex].part;
       // DJ mode: reaching the last entry of the chain (or coming round to the top) starts the mix
       const last = song.length - 1;
-      if ((this.playMode === 'dj' || this.picked) && this.dj && !this.mix && ((this.songIndex === last && prevIdx !== last) || (prevIdx === last && this.songIndex === 0))) this.startMix();
+      if ((this.playMode === 'dj' || this.picked) && this.dj && !this.mix && !this.waits && ((this.songIndex === last && prevIdx !== last) || (prevIdx === last && this.songIndex === 0))) this.startMix();
     }
     this.emit('queue', { partId: this.queued });
     const at = this.nextTime;

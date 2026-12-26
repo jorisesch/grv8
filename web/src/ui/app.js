@@ -33,9 +33,9 @@ import { keyOf, pc, songKey } from '../model/key.js';
 import { onHold } from './drag.js';
 import { whatChanged } from '../model/changes.js';
 import { ROOTS, SCALES, floorNote, genDefaults, genOf, generate, lockPattern, rootOf, setSongKey, withKey } from '../model/gen.js';
-import { askText, pick, pickGrouped, closeDialogs } from './dialog.js';
+import { asking, askText, pick, pickGrouped, closeDialogs } from './dialog.js';
 import { NO_ROOM, addSongs, keepOpenSong, newSet, pickFromSongs } from './sets.js';
-import { MODES, Modes, PLAYS, SONG_PAGES, songName } from './modes.js';
+import { MODES, Modes, SONG_PAGES, songName } from './modes.js';
 import { usesSamples } from '../engine/samples.js';
 import { Sequencer, stepDuration } from '../seq/sequencer.js';
 import { b64 } from '../model/synthdef.js';
@@ -45,6 +45,8 @@ import { Midi } from '../midi/midi.js';
 import { TRIM_MS } from '../midi/out.js';
 
 const PLACE_KEY = 'grv8.place.v1';
+const LOCK_KEY = 'grv8.editlock.v1';
+const LOCK_TIMES = [5, 10, 20, 30, 60];
 const MODE_KEY = 'grv8.mode.v1';
 const UNSAVED_KEY = 'grv8.unsaved.v1'; // the song as it was saved, while it has changes, or LOOSE when it never was
 const LOOSE = 'file';
@@ -104,6 +106,10 @@ export class App {
     this.track = 0;
     this.stepPage = 0;
     this.ahead = null; // a part picked while another one plays: on the screen already, not heard yet
+    this.lockTime = LOCK_TIMES.find((s) => String(s) === storage.get(LOCK_KEY)) ?? 10; // seconds of EDIT LOCK
+    this.editUntil = 0;    // when the EDIT LOCK ends
+    this.partLock = false; // the part goes round until you let go of it
+    this.fingers = new Set(); // on the keys, the notes or the knobs now
     this.selSteps = new Set();
     this.hoverStep = null;
     this.playStep = -1;
@@ -125,7 +131,9 @@ export class App {
     // where the song sits in a set, so DJ knows what is next (see model/sets.js)
     try { this.place = JSON.parse(storage.get(PLACE_KEY)); } catch { this.place = null; }
     this.bindDj();
-    this.seq.setPlayMode(PLAYS[this.mode], 0);
+    this.seq.startHere = this.inPart;
+    this.seq.setPlayMode(this.plays, 0);
+    this.bindLock();
     this.bindKeys();
     store.addEventListener('change', (e) => { this.onChange(e.detail.what); this.noteUnsaved(); });
     // undo and redo of KEEP KIT also reach the song in the list
@@ -215,10 +223,9 @@ export class App {
     if (!steps(mode) || !steps(this.mode)) this.ahead = null;
     // a part that was only opened to look at or work on is not one to play next
     if (!steps(mode) && steps(was) && this.seq.queued && this.seq.queuedSong == null) this.seq.unqueue();
-    // what you change has to stay: a song on its way in steps back, and waits as it does for any open part
-    const held = steps(mode) && !this.phone && this.seq.mix ? this.djNext.name : null;
-    if (held) { this.seq.cancelMix(); this.renderBpm(); }
     this.mode = mode;
+    if (!steps(mode)) this.partLock = false;
+    if (!steps(mode) || !steps(was)) this.editUntil = 0;
     this.heldKey = null;
     if (this.message && !this.message.error) this.message = null; // what was said about a press in the last mode
     storage.set(MODE_KEY, mode);
@@ -228,7 +235,7 @@ export class App {
     this.syncPlayMode();
     // PART and TRACK open the part you hear; one that was picked in SONG still comes next, and the screen goes along
     if (steps(mode) && !steps(was) && queued && !this.seq.queued) this.seq.cue(queued, queuedSong);
-    if (held) this.say(`${held} WAITS UNTIL YOU ARE BACK IN SONG OR SET`, false, 4000);
+    this.renderLock();
     this.modes.renderMode();
     this.showEntry();
     this.renderKnobs();
@@ -265,16 +272,28 @@ export class App {
     this.renderKnobs();
   }
 
-  /** The sequencer goes round what the mode says. A song without an order has only its part to go round. */
+  /** The song plays on in every mode; only PART on a phone goes round. So does a song without an order: it has just its parts. */
+  get plays() { return this.project.song.length && (!this.phone || this.mode === 'set' || this.mode === 'song') ? 'dj' : 'part'; }
+
   syncPlayMode() {
-    const want = this.project.song.length ? PLAYS[this.mode] : 'part';
-    if (this.seq.playMode !== want) this.seq.setPlayMode(want);
+    const { seq } = this;
+    const left = seq.startHere && !this.inPart;
+    seq.startHere = this.inPart;
+    if (seq.playMode !== this.plays) seq.setPlayMode(this.plays);
+    // stopped, back in SONG or SET: PLAY goes on from the part that was open
+    else if (left && !seq.playing && seq.songMode && this.project.song[seq.songIndex]?.part !== seq.partId) {
+      seq.findOpen();
+      seq.slotGone = false;
+      seq.partId = this.project.song[Math.min(seq.songIndex, this.project.song.length - 1)].part;
+    }
   }
 
   /** Phone layout on or off, following the window size. */
   applyPhone() {
     document.documentElement.classList.toggle('phone', this.phone);
     if (this.phone && SONG_PAGES.includes(this.page)) this.page = this.pageBack;
+    this.dropLocks();
+    this.syncPlayMode();
     this.modes.arrange();
     this.modes.renderMode();
     this.showEntry();
@@ -792,7 +811,7 @@ export class App {
     const steps = this.shown === 'part' || this.shown === 'track';
     const pages = steps ? Math.ceil(this.shownLen() / 16) : modes.bankCount();
     const on = steps ? this.stepPage : modes.bank[modes.mode];
-    const now = steps && this.seq.playing && this.playStep >= 0 && part.id === this.playPart ? Math.floor((this.playStep % part.length) / 16) : -1;
+    const now = this.heardSection();
     this.stepPages.style.setProperty('--beat', `${(60 / this.project.bpm).toFixed(3)}s`);
     this.sections.forEach((el, pg) => {
       el.classList.toggle('lit', pg < pages);
@@ -838,11 +857,131 @@ export class App {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('click', () => {
       if (held) { held = false; return; }
-      if (this.shown === 'set' || this.shown === 'song') { this.modes.pickBank(pg); return; }
-      this.showSection(pg);
+      this.pickSection(pg);
+      if (this.shown === 'set' || this.shown === 'song') return;
       const len = this.shownLen();
       if (pg * 16 >= len) this.say(this.shown === 'track' ? `${this.curTrack().name} IS ${len} STEPS, THIS IS A REPEAT. ADD A NOTE OR HOLD THE KEY TO MAKE IT ${pg * 16 + 16}` : `${this.editPart().name} IS ${len} STEPS, THIS IS A REPEAT`, false, 3500);
     });
+  }
+
+  /**
+   * The section that plays now: of the open track's own steps, of the part in PART, or the sixteen songs
+   * or parts the one you hear is among. -1 when stopped, or when the part on the screen is not the one you hear.
+   */
+  heardSection() {
+    if (!this.seq.playing || this.playStep < 0) return -1;
+    if (this.shown === 'set' || this.shown === 'song') return this.modes.heardBank();
+    const part = this.editPart();
+    return part?.id === this.playPart ? Math.floor((this.playStep % (this.shown === 'track' ? this.editLen() : part.length)) / 16) : -1;
+  }
+
+  /** The keys and the notes go to the section that plays, but never under a finger, away from a selected step or while you edit. */
+  moveAlong() {
+    if (this.busy || this.selSteps.size || this.screen.drag || (this.shown !== 'track' && this.shown !== 'part')) return;
+    const pg = this.heardSection();
+    if (pg < 0 || pg === this.stepPage) return;
+    this.stepPage = pg;
+    this.hoverStep = null;
+    this.renderSteps();
+  }
+
+  /** A section picked by hand. While the song plays that is the start of an edit: it stays for the time of the EDIT LOCK. */
+  pickSection(pg) {
+    this.touch();
+    if (this.shown === 'set' || this.shown === 'song') this.modes.pickBank(pg);
+    else this.showSection(pg);
+  }
+
+  // ------------------------------------------------------------------ EDIT LOCK and PART LOCK
+
+  /** Did you edit something a moment ago? Then the keys stay where they are. */
+  get busy() { return this.editUntil > performance.now(); }
+
+  /** PART or TRACK, where the part can be locked. A phone only plays, there PART goes round by itself. */
+  get inPart() { return !this.phone && (this.mode === 'part' || this.mode === 'track'); }
+
+  /** What keeps the part going round: 'part' until you let go of it, 'edit' for a while after every edit, or null. */
+  get lock() { return !this.inPart ? null : this.partLock ? 'part' : this.busy && this.seq.playing ? 'edit' : null; }
+
+  /** Every edit comes by here: the part goes round and the keys stay for another few seconds. */
+  touch() {
+    const was = this.lock;
+    this.editUntil = performance.now() + this.lockTime * 1000;
+    if (this.inPart && this.seq.playing) this.callOffMix();
+    if (this.lock !== was) this.renderLock();
+    else this.modes?.renderLock();
+  }
+
+  /** What you change has to stay: a song on its way in steps back and waits. */
+  callOffMix() {
+    if (!this.seq.mix) return;
+    const { name } = this.djNext;
+    this.seq.cancelMix();
+    this.renderBpm();
+    this.modes.render();
+    this.say(`${name} WAITS: YOU ARE CHANGING ${songName(this.project)}`, false, 4000);
+  }
+
+  /** PART LOCK on or off: the lit PART or TRACK key pressed again, or a tap on the sign. */
+  togglePartLock() {
+    if (!this.inPart) return;
+    this.partLock = !this.partLock;
+    this.editUntil = 0;
+    if (this.partLock && this.seq.playing) this.callOffMix();
+    if (!this.partLock) this.clearSelection();
+    this.renderLock();
+    this.moveAlong();
+    this.say(this.partLock ? `${this.editPart().name} GOES ROUND UNTIL YOU PRESS ${this.mode.toUpperCase()} AGAIN` : this.seq.playing ? 'THE SONG GOES ON AFTER THIS PART' : 'THE SONG PLAYS ON AFTER THIS PART', false, 3000);
+  }
+
+  /** Neither lock: another mode, another song. */
+  dropLocks() {
+    this.partLock = false;
+    this.editUntil = 0;
+    this.renderLock();
+  }
+
+  renderLock() {
+    this.seq.held = !!this.lock;
+    this.modes?.renderLock();
+    this.modes?.renderStatus();
+  }
+
+  /** Counts the EDIT LOCK down. A finger that is still down, or an open question, is still an edit. */
+  tickLock() {
+    if (!this.editUntil) return;
+    if (this.busy && (this.fingers.size || asking())) { this.touch(); return; }
+    if (this.busy) { this.modes.renderLock(); return; }
+    this.codeView.leave(); // text typed but not applied yet: that is an edit
+    if (this.busy) return;
+    this.editUntil = 0;
+    if (!this.partLock && this.inPart && this.seq.playing && this.selSteps.size) this.clearSelection();
+    this.renderLock();
+    if (this.shown === 'set' || this.shown === 'song') this.modes.renderPads();
+    this.moveAlong();
+  }
+
+  bindLock() {
+    const on = (e) => { if (e.target.closest?.('canvas, .keys, .sections, .encoders')) this.fingers.add(e.pointerId); };
+    const off = (e) => { if (this.fingers.delete(e.pointerId) && this.lock) this.touch(); };
+    window.addEventListener('pointerdown', on, true);
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, off, true);
+    this.store.addEventListener('edit', (e) => { if (!['tempo', 'mute'].includes(e.detail.what)) this.touch(); }); // those two are playing, not editing
+    this.seq.addEventListener('transport', () => {
+      // an edit made just before PLAY counts too
+      if (this.seq.playing && this.busy) this.touch(); else this.editUntil = 0;
+      this.renderLock();
+    });
+    setInterval(() => this.tickLock(), 200);
+  }
+
+  /** How long EDIT LOCK lasts after the last edit. */
+  async pickLockTime() {
+    const secs = await pick('EDIT LOCK: AFTER YOUR LAST EDIT THE PART GOES ROUND FOR', LOCK_TIMES.map((s) => ({ label: `${s === this.lockTime ? '● ' : ''}${s} SECONDS`, value: s })));
+    if (!secs) return;
+    this.lockTime = secs;
+    storage.set(LOCK_KEY, String(secs));
+    this.touch();
   }
 
   /** Shows another sixteen steps. A step that is no longer on the screen is no longer selected, or the knobs would still turn it. */
@@ -869,6 +1008,7 @@ export class App {
     const ti = this.track;
     const len = (pg + 1) * 16;
     const old = trackLen(part, ti);
+    this.touch();
     const lost = part.tracks[ti].slice(len, old).some(Boolean);
     if (len !== old) this.store.edit('steps', () => endTrack(part, ti, len));
     for (const i of [...this.selSteps]) if (i >= len) this.selSteps.delete(i);
@@ -881,6 +1021,7 @@ export class App {
     const part = this.editPart();
     const name = (pg) => `${pg * 16 + 1}-${pg * 16 + 16}`;
     this.selSteps.clear();
+    this.touch();
     this.store.edit('steps', () => copyBar(part, this.track, from, to));
     this.stepPage = to;
     this.renderSteps();
@@ -903,6 +1044,7 @@ export class App {
     const at = part && this.playStep >= 0 ? this.playStep % (this.stepPage * 16 < tlen ? tlen : part.length) : -1;
     const k = this.seq.playing && this.playPart === part?.id && Math.floor(at / 16) === this.stepPage ? at % 16 : -1;
     this.stepKeys.forEach((key, i) => key.el.classList.toggle('play', i === k));
+    this.modes.renderRun(this.seq.playing && this.playStep >= 0 ? this.playStep % 16 : -1);
     const step = part && this.playStep >= 0 && this.playPart === part.id ? this.playStep % part.length : -1;
     this.modes.renderPlayhead(Math.floor(step / 16) === this.stepPage ? (step % 16) / 16 : -1);
   }
@@ -1003,7 +1145,8 @@ export class App {
     this.markSaved();
     const { song, parts } = this.project;
     this.seq.fillIndex = 0;
-    this.seq.setPlayMode(PLAYS[this.mode], 0);
+    this.dropLocks();
+    this.seq.setPlayMode(this.plays, 0);
     this.seq.partId = song[0]?.part ?? parts[0].id;
   }
 
@@ -1143,6 +1286,7 @@ export class App {
     }
     if (!this.store.undoStack.length) { this.say('NOTHING TO UNDO'); return; }
     const was = structuredClone(this.project);
+    this.touch();
     this.store.undo();
     const what = whatChanged(was, this.project);
     this.say(what ? `UNDONE: ${what}` : `UNDONE IN ${songName(this.project)}`, false, 2000);
@@ -1161,7 +1305,7 @@ export class App {
     this.seq.dj = {
       picked: () => !!this.cue || !!this.dicedNext,
       soon: () => !!this.dicedNext,
-      waits: () => this.mode === 'part' || this.mode === 'track', // the part goes round for as long as it is edited
+      waits: () => (this.mode === 'part' || this.mode === 'track') && (this.phone || this.unsaved), // it would take your changes away
       next: () => {
         this.djNext = this.nextUp();
         const b = this.djNext?.build();
@@ -1186,6 +1330,7 @@ export class App {
         this.markSaved();
         if (diced) this.freshDice();
         this.track = 0;
+        this.dropLocks();
         this.selSteps.clear();
         this.stepPage = 0;
         this.renderAll();
@@ -1406,7 +1551,7 @@ export class App {
         const bar = Math.floor(this.seq.mix.step / 16);
         if (bar !== this.djBar) { this.djBar = bar; this.modes.render(); this.bpmEl.innerHTML = `<b>${this.seq.tempo().toFixed(1)}</b><small>BPM</small>`; }
       }
-      // the sixteen steps on the screen stay put; the buttons under it show where the part is
+      this.moveAlong();
       if (step >= 0 && step % 16 === 0) this.renderStepPages();
       this.renderPlayhead();
     });
@@ -1431,6 +1576,7 @@ export class App {
 
   /** A track row of PART, held: what can be done with the track, in this part first. */
   async pickTrackMenu(i) {
+    this.touch();
     const t = this.project.tracks[i];
     const part = this.editPart();
     const run = await pick(`${t.name} IN ${part.name}`, [
@@ -1507,13 +1653,13 @@ export class App {
   }
 
   toggleMute(i) {
-    this.store.edit('tracks', (p) => { p.tracks[i].mute = !p.tracks[i].mute; });
+    this.store.edit('mute', (p) => { p.tracks[i].mute = !p.tracks[i].mute; });
     if (this.mode === 'part' && !this.phone && this.project.tracks[i].mute) this.say(`${this.project.tracks[i].name} IS MUTED IN EVERY PART. TO TAKE IT OUT OF THIS ONE, HOLD ITS ROW`, false, 3500);
   }
   /** M on a row. A phone has no S, so there it first ends a solo that keeps tracks quiet. */
   tapMute(i) {
     if (!this.phone || !this.project.tracks.some((t) => t.solo)) { this.toggleMute(i); return; }
-    this.store.edit('tracks', (p) => { for (const t of p.tracks) delete t.solo; });
+    this.store.edit('mute', (p) => { for (const t of p.tracks) delete t.solo; });
     this.say('SOLO OFF');
   }
   /** What keeps tracks quiet, for the sign on the screen: a solo first, then the mutes. Null when nothing does. */
@@ -1528,11 +1674,11 @@ export class App {
   endQuiet() {
     const q = this.quiet();
     if (!q) return;
-    this.store.edit('tracks', (p) => { for (const t of p.tracks) if (t[q.key]) flip(t, q.key); });
+    this.store.edit('mute', (p) => { for (const t of p.tracks) if (t[q.key]) flip(t, q.key); });
     this.say(q.key === 'solo' ? 'SOLO OFF' : `${q.names} ${q.names.includes(',') ? 'PLAY' : 'PLAYS'} AGAIN`);
   }
 
-  toggleSolo(i) { this.store.edit('tracks', (p) => { flip(p.tracks[i], 'solo'); }); }
+  toggleSolo(i) { this.store.edit('mute', (p) => { flip(p.tracks[i], 'solo'); }); }
   toggleArm(i) {
     this.store.edit('tracks', (p) => { flip(p.tracks[i], 'fillArm'); });
     const lit = this.project.tracks.filter((t) => t.fillArm).map((t) => t.name);
@@ -1949,6 +2095,7 @@ export class App {
     el.addEventListener('pointerdown', (e) => {
       skipMenu = false;
       if (e.button === 2) return;
+      this.touch();
       const i = this.stepPage * 16 + k;
       if (e.shiftKey || e.metaKey || e.ctrlKey) { select(() => this.toggleSelect(i)); return; }
       longPressed = false;
@@ -1982,6 +2129,7 @@ export class App {
   editLen() { const part = this.editPart(); return part ? trackLen(part, this.track) : 0; }
 
   holdSelect(i) {
+    this.touch();
     const part = this.editPart();
     this.ownStep(part, i);
     this.pinId = part.id;
@@ -1999,6 +2147,7 @@ export class App {
   }
 
   toggleSelect(i) {
+    this.touch();
     const part = this.editPart();
     this.ownStep(part, i);
     this.pinId = part.id;
@@ -2372,6 +2521,8 @@ export class App {
     const part = this.editPart();
     const track = this.curTrack();
     const item = (label, detail, value) => ({ label, detail, value });
+    if (mode === 'part' || mode === 'track') this.touch();
+    const lockTime = item('EDIT LOCK', `the song goes on ${this.lockTime} seconds after your last edit. Longer or shorter`, () => this.pickLockTime());
     const items = {
       set: () => [
         item('NEW SET', 'empty, any songs in your order', () => this.newSet()),
@@ -2398,6 +2549,7 @@ export class App {
         item((project.fills ?? []).includes(part.id) ? 'NOT A FILL ANY MORE' : 'MAKE IT A FILL', 'a fill plays at once', () => this.setFillPart()),
         item('CLEAR PART', 'takes out all its steps', () => this.clearPart()),
         item('DELETE PART', 'everywhere in the song', () => this.deletePart()),
+        lockTime,
       ],
       track: () => [
         item('PATTERN TOOLS', 'euclid, random, shift, clear, double', () => this.pickTool()),
@@ -2406,6 +2558,7 @@ export class App {
         item('DELETE TRACK', 'from all parts', () => this.removeTrack()),
         ...(this.view === 'synth' ? [item('STEPS AND KNOBS', 'back to the picture', () => this.showEntry())] : []),
         item('HOW IT IS MADE', 'the SuperCollider source of this sound', () => this.showSource()),
+        lockTime,
       ],
     }[mode]();
     const name = { set: set?.name, song: project.name, part: part.name, track: track.name }[mode];
@@ -2654,7 +2807,7 @@ export class App {
       if (e.ctrlKey || e.metaKey) return;
       if (e.code === 'Space') { e.preventDefault(); this.togglePlay(); return; }
       const mode = { z: 'set', x: 'song', c: 'part', v: 'track' }[e.key.toLowerCase()];
-      if (mode && !e.repeat) { this.setMode(mode); return; }
+      if (mode && !e.repeat) { this.modes.pressMode(mode); return; }
       const editing = this.shown === 'track';
       if (e.key === 'Tab' && (editing || this.shown === 'part')) { e.preventDefault(); this.setEntry(this.entry === 'grid' ? 'text' : 'grid'); return; }
       if (e.key.toLowerCase() === 'y' && !this.phone) { this.toggleSongPage('mst'); return; }
@@ -2679,7 +2832,7 @@ export class App {
         this.screen.scrollNotes(e.key === 'ArrowUp' ? 1 : -1);
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        this.showSection((this.stepPage + (e.key === 'ArrowRight' ? 1 : 3)) % 4);
+        this.pickSection((this.stepPage + (e.key === 'ArrowRight' ? 1 : 3)) % 4);
       }
     });
     window.addEventListener('keyup', (e) => {

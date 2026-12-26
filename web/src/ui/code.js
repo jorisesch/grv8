@@ -71,6 +71,7 @@ export class CodeView {
       h('div.code-editor', this.hl, this.text),
       this.status);
     this.text.addEventListener('input', () => {
+      this.app.touch();
       this.dirty = true;
       this.renderHl();
       if (this.live) this.apply(true);
