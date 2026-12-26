@@ -4,8 +4,9 @@
 // timing trim belong to this device, not to the song, so they are kept in localStorage. With no
 // output connected the track plays its built-in machine, so a song never falls silent.
 //
-// Per channel: note on / off, CC 7 (track level) and CC 10 (pan). While a song with such a track
-// plays, the output also gets start, clock (24 a beat) and stop.
+// Per channel: note on / off, CC 7 (track level), CC 10 (pan) and how far the steps and LFOs move
+// the sound (see knobs.js). While a song with such a track plays, the output also gets start, clock
+// (24 a beat) and stop.
 //
 // Timing: everything waits in a queue in engine time and leaves together with the engine's own
 // bundles, about `engine.latency` ahead, stamped with the moment the engine's sound is heard.
@@ -14,12 +15,15 @@ import { applyLfos } from '../model/lfo.js';
 import { MACHINES, MIX_PARAMS, paramToUnit } from '../model/machines.js';
 import { roleOfTrack } from '../model/presets.js';
 import { storage } from '../storage.js';
+import { REST, knobValues } from './knobs.js';
 
 const KEY = 'grv8.midiout.v1';
 const LEVEL = MIX_PARAMS.find((s) => s.key === 'amp');
 export const TRIM_MS = 200; // the trim goes this far either way
 // General MIDI drum notes, for tracks that have no pitch of their own
 const DRUM_NOTES = { kick: 36, snare: 38, clap: 39, hat: 42, tom: 45, ohat: 46, cym: 49, perc: 56 };
+const GLIDE = 4; // times a step a knob on an LFO is sent while a note sounds
+const TAIL = 4; // seconds that goes on after the note, for the synth's release
 const RANK = { off: 0, cc: 1, start: 2, clock: 3, on: 4 }; // order of events at the same moment
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -38,6 +42,8 @@ export class MidiOut {
     this.on = new Map(); // `ch:note` -> id of the note sounding there
     this.used = new Set(); // channels that got a note since the last stop
     this.sentCc = new Map(); // `ch:cc` -> last value sent
+    this.sounding = new Map(); // channel -> its last note: { track, locks, seed, t, end }
+    this.at = null; // the step being scheduled: { pos, t, dur }
     this.shared = new Set(); // channels more than one track plays on
     this.ids = 0;
     this.reads = 0;
@@ -75,6 +81,7 @@ export class MidiOut {
     this.on.clear();
     this.used.clear();
     this.sentCc.clear();
+    this.sounding.clear();
     this.clocking = false;
     this.lastAt = 0;
   }
@@ -97,6 +104,12 @@ export class MidiOut {
     const gate = m.glide && (step.len ?? 1) >= 2 ? 1.02 : 0.92;
     const len = m.pitched || m.sustained ? (step.len ?? 1) * gate * (ctx.lenScale ?? 1) : 0.5;
     const end = t + Math.max(0.02, len * stepDur);
+    if (this.shared.has(ch)) this.sounding.delete(ch); // several sounds, one set of knobs
+    else {
+      const note = { track, locks, seed: ctx.seed ?? 0, t, end };
+      this.sounding.set(ch, note);
+      for (const [num, value] of knobValues(track, locks, this.posAt(t) ?? ctx.pos, note.seed)) this.cc(ch, num, value, t);
+    }
     for (const n of notesOf(track, m, step.notes, mix)) {
       const key = `${ch}:${n}`;
       const id = ++this.ids;
@@ -106,7 +119,7 @@ export class MidiOut {
   }
 
   /**
-   * Sends a track's level and pan when they changed; returns what to scale velocity by. On a
+   * Sends a track's level and pan; returns what to scale velocity by. On a
    * channel several tracks share (a drum machine) level goes into the velocity instead.
    */
   levels(ch, mix, t) {
@@ -117,15 +130,35 @@ export class MidiOut {
     return 1;
   }
 
+  /** Place in the song at time `t` in the step being scheduled, null outside it. */
+  posAt(t) {
+    const { at } = this;
+    return at && t >= at.t && t < at.t + at.dur ? at.pos + (t - at.t) / at.dur : null;
+  }
+
+  /** After a step's notes: turns the knobs that are on an LFO on through the step, under the notes that sound. */
+  glide() {
+    const { pos, t, dur } = this.at;
+    for (const [ch, note] of this.sounding) {
+      if (t > note.end + TAIL || this.shared.has(ch)) { this.sounding.delete(ch); continue; }
+      const turned = (note.track.lfos ?? []).filter((l) => l?.dest && l.depth && note.locks[l.dest] == null).map((l) => l.dest);
+      if (!turned.length) continue;
+      for (let k = 0; k < GLIDE; k++) {
+        const at = t + (k * dur) / GLIDE;
+        if (at <= note.t) continue;
+        for (const [num, value] of knobValues(note.track, note.locks, pos + k / GLIDE, note.seed, turned)) this.cc(ch, num, value, at);
+      }
+    }
+  }
+
+  /** Queues a control change. What the synth already has is left out when it is due, in flush. */
   cc(ch, num, value, t) {
-    const key = `${ch}:${num}`;
-    if (this.sentCc.get(key) === value) return;
-    this.sentCc.set(key, value);
     this.queue.push({ t, kind: 'cc', data: [0xb0 | ch, num, value] });
   }
 
   /** Every step of the song: keeps the clock running while a track plays outside. */
   step(tracks, pos, t, dur) {
+    this.at = { pos, t, dur };
     this.follow(tracks);
     const want = tracks.some((tr) => this.plays(tr));
     if (want && !this.clocking && pos % 16 === 0) {
@@ -165,6 +198,11 @@ export class MidiOut {
     for (; i < this.queue.length && this.queue[i].t <= horizon; i++) {
       const e = this.queue[i];
       const at = this.heardAt(e.t);
+      if (e.kind === 'cc') {
+        const key = `${e.data[0] & 15}:${e.data[1]}`;
+        if ((this.sentCc.get(key) ?? REST.get(e.data[1])) === e.data[2]) continue;
+        this.sentCc.set(key, e.data[2]);
+      }
       if (e.kind === 'off') {
         if (this.on.get(e.key) !== e.id) continue; // the note was played again since
         this.on.delete(e.key);
@@ -213,8 +251,14 @@ export class MidiOut {
       this.send([0x80 | ch, n, 0], at);
     }
     for (const ch of this.used) this.send([0xb0 | ch, 123, 0], at);
+    for (const [key, value] of this.sentCc) {
+      const [ch, num] = key.split(':').map(Number);
+      if (REST.has(num) && value !== REST.get(num)) this.send([0xb0 | ch, num, REST.get(num)], at);
+    }
     this.on.clear();
     this.used.clear();
+    this.sounding.clear();
+    this.at = null;
     this.sentCc.clear(); // levels go out again at the next start, in case the synth was switched off
   }
 
