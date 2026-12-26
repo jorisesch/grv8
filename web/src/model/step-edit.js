@@ -163,3 +163,14 @@ export function moveSteps(from, { steps, note = null, by = 0, pitch = (n) => n, 
   }
   return out;
 }
+
+const MAX_LEN = 32;
+/**
+ * How long the step at i can get by dragging its end: up to the next note, the end of the track or two bars.
+ * One that was made longer than that with the LENGTH knob may stay so.
+ */
+export function roomFor(steps, i) {
+  let n = 1;
+  while (n < MAX_LEN && i + n < steps.length && !steps[i + n]) n++;
+  return Math.max(n, steps[i]?.len ?? 1);
+}

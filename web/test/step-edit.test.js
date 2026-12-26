@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addToChord, clearStep, lastNote, letterNote, moveSteps, nudgeVel, setOctave, tieStep, toggleChance, transposeStep, writeStep } from '../src/model/step-edit.js';
+import { addToChord, clearStep, lastNote, letterNote, moveSteps, roomFor, nudgeVel, setOctave, tieStep, toggleChance, transposeStep, writeStep } from '../src/model/step-edit.js';
 import { printPart } from '../src/model/notation.js';
 
 const tracks = [{ name: 'KICK', machine: 'kick', pitched: false }, { name: 'BASS', machine: 'bass', pitched: true, baseNote: 36 }];
@@ -66,4 +66,12 @@ test('a dragged note leaves its chord with its settings, joins another one, and 
   assert.deepEqual(up[0].notes, [62, 64]);
   const drums = moveSteps([{ vel: 1 }, { vel: 0.3 }], { steps: [0], by: 1 });
   assert.deepEqual([drums[0], drums[1].vel], [null, 1]);
+});
+
+test('a note can be stretched up to the next one or the end of the track', () => {
+  const row = new Array(16).fill(null);
+  row[2] = { len: 1 }; row[6] = { len: 1 }; row[10] = { len: 9 }; row[12] = { len: 1 };
+  assert.deepEqual([roomFor(row, 2), roomFor(row, 6), roomFor(row, 12)], [4, 4, 4]);
+  assert.equal(roomFor(row, 10), 9, 'longer by the knob stays');
+  assert.equal(roomFor([{ len: 1 }, ...new Array(63).fill(null)], 0), 32);
 });
