@@ -142,16 +142,24 @@ const EL = {
   theme: n('e5 d#5 e5 d#5 e5 b4 d5 c5 a4!/3 . . c4 e4 a4 | b4!/3 . . e4 g#4 b4 c5!/3 . . e4 e5 d#5 | e5 d#5 e5 d#5 e5 b4 d5 c5 a4!/3 . . c4 e4 a4 | b4!/3 . . e4 c5 b4 a4!/4 ./4'),
   bass: bars((r, o, q, u) => `. ${r} ${r} ${o} . ${r} ${r} ${r} . ${q} ${q} ${u}' . ${q} ${u} ${q}`, [['a1', 'a2', 'a1', 'a2'], ['e1', 'e2', 'a1', 'a2'], ['a1', 'a2', 'a1', 'a2'], ['e1', 'e2', 'a1', 'a2']]),
   bassMid: bars((r, o) => `. ${r} ${r} ${o} . ${r} ${r} ${r} . ${r} ${r} ${o}' . ${r} ${o} ${r}`, [['c2', 'c3'], ['g1', 'g2'], ['a1', 'a2'], ['e1', 'e2']]),
-  // the second and fourth bar fall from E back to A minor halfway
-  pad: n('a3+c4+e4/16 g#3+b3+e4/8 a3+c4+e4/8 a3+c4+e4/16 g#3+b3+e4/8 a3+c4+e4/8'),
   padMid: ['g3+c4+e4', 'g3+b3+d4', 'a3+c4+e4', 'g#3+b3+e4'].map((c) => hold(c)).join(' '),
+  // the second and fourth bar fall from E back to A minor halfway
   stab: bars((c, d) => `. . ${c} . . ${c}' . . ${d} . . ${d}' . . ${d} .`, [['a3+c4+e4', 'a3+c4+e4'], ['g#3+b3+e4', 'a3+c4+e4'], ['a3+c4+e4', 'a3+c4+e4'], ['g#3+b3+e4', 'a3+c4+e4']]),
   // the classic clap ramp: quarters, eighths, sixteenths, and the kick lets go on the last beat.
   // Both bars lead into the drops; the FILL is the second one.
   rampKick: 'x... x... x.x. ....',
   // the middle section, one bar for each of his
   middle: n('e5!/6 . . g4/2 f5/2 e5/3 . | d5!/6 . . f4/2 e5/2 d5/3 . | c5!/6 . . e4/2 d5/2 c5/3 . | b4!/4 e4 e5 . e5 e6 . . d#5 e5 d#5 e5 d#5'),
-  lead: n('e5!/3 d#5/3 e5/2 b4/3 d5/3 c5/2 | b4!/6 . . e4/2 g#4/2 b4/4 | e5!/3 d#5/3 e5/2 b4/3 d5/3 c5/2 | b4!/3 c5/3 b4/2 a4!/6 . .'),
+  // the same with a plain way back to the theme, for the drop
+  middleDrop: n('e5!/6 . . g4/2 f5/2 e5/3 . | d5!/6 . . f4/2 e5/2 d5/3 . | c5!/6 . . e4/2 d5/2 c5/3 . | b4!/3 . . e4 g#4 b4 . . e5 d#5 e5 d#5 e5 d#5'),
+  padDrop: [...['g3+c4+e4', 'g3+b3+d4', 'a3+c4+e4'].map((c) => hold(c)), hold('g#3+b3')].join(' '),
+  // the hook: the lead slows the tune down, so the piano only fills in the chord under it
+  hook: {
+    lead: octaves(n('e5!/3 d#5 e5/2 . b4 d5 . c5/2 a4!/4 | b4!/4 . . e4/2 g#4/2 b4/2 e5/4 | e5!/3 d#5 e5/2 . b4 d5 . c5/2 a4!/4 | b4!/3 c5 b4/2 g#4/2 a4!/6 . .')),
+    piano: n('a4 . . . c4 e4 a4 . . . . . c4 e4 a4 . | . . e4 g#4 b4 . . . . . . . e4 g#4 b4 . | a4 . . . c4 e4 a4 . . . . . c4 e4 a4 . | . . . . e4 . . . . . c4 e4 a4 . . .'),
+    pad: n('a3+c4+e4/16 g#3+b3+e4/16 a3+c4+e4/16 g#3+b3+e4/8 a3+c4+e4/8'),
+    bass: bars((r, o, q, u) => `. ${r} ${r} ${o} . ${r} ${r} ${r} . ${q} ${q} ${u}' . ${q} ${u} ${q}`, [['a1', 'a2', 'a1', 'a2'], ['e1', 'e2', 'e1', 'e2'], ['a1', 'a2', 'a1', 'a2'], ['e1', 'e2', 'a1', 'a2']]),
+  },
 };
 const funElise = () => buildSong({
   name: 'FUN ELISE',
@@ -180,8 +188,8 @@ const funElise = () => buildSong({
       hits: { piano: { fxLpf: Array.from({ length: 32 }, (_, i) => Math.round(700 * 24 ** (i / 31))) } },
     },
     DROP: { len: 64, text: score({ ...EL.drums, bass: EL.bass, piano: EL.theme, lead: octaves(EL.theme), pad: EL.stab }), locks: { pad: { attack: 0.008, release: 0.15, cutoff: 2600, amp: 0.15 }, lead: { amp: 0.27 }, piano: { amp: 0.54 } } },
-    'DROP 2': { len: 64, text: score({ ...EL.drums, bass: EL.bassMid, piano: EL.middle, lead: octaves(EL.middle), pad: EL.padMid }), locks: { pad: { cutoff: 2400, attack: 0.05, amp: 0.15 }, lead: { amp: 0.27 }, piano: { amp: 0.54 } } },
-    HOOK: { len: 64, text: score({ ...EL.drums, bass: EL.bass, piano: EL.theme, lead: octaves(EL.lead), pad: EL.pad }), locks: { piano: { amp: 0.36 }, pad: { cutoff: 2200, amp: 0.15 } } },
+    'DROP 2': { len: 64, text: score({ ...EL.drums, bass: EL.bassMid, piano: EL.middleDrop, lead: octaves(EL.middleDrop), pad: EL.padDrop }), locks: { pad: { cutoff: 2400, attack: 0.05, amp: 0.15 }, lead: { amp: 0.27 }, piano: { amp: 0.54 } } },
+    HOOK: { len: 64, text: score({ ...EL.drums, ...EL.hook }), locks: { piano: { amp: 0.42 }, pad: { cutoff: 2200, amp: 0.15 } } },
     FILL: { text: score({ kick: EL.rampKick, clap: ROLL32.slice(-19), shaker: rep('xxxx', 4) }), locks: { clap: { amp: 0.7 } } },
     OUTRO: { len: 64, text: score({ kick: FOUR, hat: OFF, shaker: EL.drums.shaker, bass: EL.bass, piano: EL.theme }), locks: { piano: { fxLpf: 900, amp: 0.45 }, bass: { cutoff: 300 } } },
   },
