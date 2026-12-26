@@ -140,11 +140,12 @@ const fateKnocks = () => buildSong({
 const EL = {
   drums: { kick: FOUR, clap: BACKBEAT, hat: OFF, shaker: '.xxx .xxx .xxx .xXx' },
   theme: n('e5 d#5 e5 d#5 e5 b4 d5 c5 a4!/3 . . c4 e4 a4 | b4!/3 . . e4 g#4 b4 c5!/3 . . e4 e5 d#5 | e5 d#5 e5 d#5 e5 b4 d5 c5 a4!/3 . . c4 e4 a4 | b4!/3 . . e4 c5 b4 a4!/4 ./4'),
-  bass: bars((r, o) => `. ${r} ${r} ${o} . ${r} ${r} ${r} . ${r} ${r} ${o}' . ${r} ${o} ${r}`, [['a1', 'a2'], ['e1', 'e2'], ['a1', 'a2'], ['e1', 'e2']]),
+  bass: bars((r, o, q, u) => `. ${r} ${r} ${o} . ${r} ${r} ${r} . ${q} ${q} ${u}' . ${q} ${u} ${q}`, [['a1', 'a2', 'a1', 'a2'], ['e1', 'e2', 'a1', 'a2'], ['a1', 'a2', 'a1', 'a2'], ['e1', 'e2', 'a1', 'a2']]),
   bassMid: bars((r, o) => `. ${r} ${r} ${o} . ${r} ${r} ${r} . ${r} ${r} ${o}' . ${r} ${o} ${r}`, [['c2', 'c3'], ['g1', 'g2'], ['a1', 'a2'], ['e1', 'e2']]),
-  pad: ['a3+c4+e4', 'g#3+b3+e4', 'a3+c4+e4', 'g#3+b3+e4'].map((c) => hold(c)).join(' '),
+  // the second and fourth bar fall from E back to A minor halfway
+  pad: n('a3+c4+e4/16 g#3+b3+e4/8 a3+c4+e4/8 a3+c4+e4/16 g#3+b3+e4/8 a3+c4+e4/8'),
   padMid: ['g3+c4+e4', 'g3+b3+d4', 'a3+c4+e4', 'g#3+b3+e4'].map((c) => hold(c)).join(' '),
-  stab: bars((c) => `. . ${c} . . ${c}' . . ${c} . . ${c}' . . ${c} .`, ['a3+c4+e4', 'g#3+b3+e4', 'a3+c4+e4', 'g#3+b3+e4']),
+  stab: bars((c, d) => `. . ${c} . . ${c}' . . ${d} . . ${d}' . . ${d} .`, [['a3+c4+e4', 'a3+c4+e4'], ['g#3+b3+e4', 'a3+c4+e4'], ['a3+c4+e4', 'a3+c4+e4'], ['g#3+b3+e4', 'a3+c4+e4']]),
   // the middle section, one bar for each of his
   middle: n('e5!/6 . . g4/2 f5/2 e5/3 . | d5!/6 . . f4/2 e5/2 d5/3 . | c5!/6 . . e4/2 d5/2 c5/3 . | b4!/4 e4 e5 . e5 e6 . . d#5 e5 d#5 e5 d#5'),
   lead: n('e5!/3 d#5/3 e5/2 b4/3 d5/3 c5/2 | b4!/6 . . e4/2 g#4/2 b4/4 | e5!/3 d#5/3 e5/2 b4/3 d5/3 c5/2 | b4!/3 c5/3 b4/2 a4!/6 . .'),
@@ -197,8 +198,8 @@ const AK = {
   fast: `${shiftKing(KING_TUNE, -1)} ${shiftKing(KING_TUNE, -1)}`.replace(/b1 c#2/g, 'b1! c#2').replace(/f2 c#2 f2 _/g, 'f2! c#2 f2 _'),
   fastUp: `${shiftKing(KING_ANSWER, -1)} ${shiftKing(KING_ANSWER, -1)}`.replace(/d3 a#2 d3 _/g, 'd3! a#2 d3 _'),
   rumble: bars((r) => rep(`. . ${r} .`, 4), ['b1', 'b1', 'b1', 'b1']), rumbleUp: bars((r) => rep(`. . ${r} .`, 4), ['f#1', 'f#1', 'f#1', 'f#1']),
-  stab: rep('. . b3+d4+f#4! . . . b3+d4+f#4 . . . . b3+d4+f#4 . . . .', 4),
-  stabUp: rep('. . a#3+c#4+f#4! . . . a#3+c#4+f#4 . . . . a#3+c#4+f#4 . . . .', 4),
+  stab: rep('. . b3+d4+f#4! . . . b3+d4+f#4 . . . . . c4+e4+g4 . . . . . b3+d4+f#4! . . . b3+d4+f#4 . . . . . a3+d4+f#4 . . .', 2),
+  stabUp: rep('. . a#3+c#4+f#4! . . . a#3+c#4+f#4 . . . . . a#3+c#4+f#4 . . .', 4),
 };
 const acidKing = () => buildSong({
   name: 'ACID KING',
@@ -272,7 +273,7 @@ const wellTempered = () => buildSong({
     BREAK: { len: 64, text: score({ clavinet: preludeBars(8, 0), stab: preludeBars(8, 2), choir: bars((r) => `${r} ${rep('.', 15)}`, ['c4', 'a#3', 'a#3', 'g#3']) }), locks: { clavinet: { decay: 2, release: 0.1 }, stab: { attack: 0.4, release: 1.2, cutoff: 1700, amp: 0.36 } } },
     BUILD: {
       len: 32,
-      text: score({ kick: 'x... x... x... x... x... x... x.x. ....', clap: ROLL32, hat: rep('xxxx', 8), bass: rep('. g1 g2 g1', 8), clavinet: preludeBars(18, 0, 2), stab: rep('g3+c4+d#4 .', 8) + ' ' + rep('g3+b3+f4 .', 8) }),
+      text: score({ kick: 'x... x... x... x... x... x... x.x. ....', clap: ROLL32, hat: rep('xxxx', 8), bass: rep('. g1 g2 g1', 8), clavinet: preludeBars(18, 0, 2), stab: rep('g3+c4+d#4 .', 8) + ' ' + rep('a3+c4+f#4 .', 8) }),
       hits: { stab: opening(600, 8000, 16) },
       locks: { bass: { cutoff: 1300 } },
     },
