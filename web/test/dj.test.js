@@ -33,9 +33,7 @@ test('DJ goes round the songs of a set; UMBRA and INFINITY keep playing themselv
 });
 
 test('every song can mix into the next: a kick on both sides, a part to loop and one to carry on from', () => {
-  const club = songSets().filter((s) => s.name !== 'CLASSICAL' && !s.songs[0].channel).flatMap((s) => s.songs.map((x) => x.id));
-  assert.ok(club.length > djOrder().length);
-  for (const id of club) {
+  for (const id of djOrder()) {
     const a = build(id);
     const b = build(nextSongId(id));
     const plan = planMix(a, b);
@@ -47,27 +45,6 @@ test('every song can mix into the next: a kick on both sides, a part to loop and
     const bLen = b.parts.find((p) => p.id === plan.bPart).length;
     assert.equal((plan.bars * 16) % bLen, 0, `${id}: B part fits the mix`);
   }
-});
-
-test('a song without a kick plays to its end, and one with a kick echoes out into it', () => {
-  const classical = songSets().find((s) => s.name === 'CLASSICAL').songs.map((x) => x.id);
-  for (const id of classical) {
-    const a = build(id);
-    const plan = planMix(a, build(nextSongId(id)));
-    const last = a.parts.find((p) => p.id === a.song.at(-1).part);
-    assert.ok(plan.cut && plan.playOut, id);
-    assert.equal(plan.aPart, last.id, id);
-    assert.equal(plan.bars * 16, last.length, `${id}: its last part once`);
-    assert.equal(plan.bNext, 0, `${id}: the next piece starts at its top`);
-    const track = a.tracks[0];
-    assert.deepEqual(shapeTrack(plan, 'a', 0, track, plan.bars - 0.1).mix, track.mix, `${id}: no fade, no echo`);
-    assert.equal(mixGain(plan, 'b', 'music', 0), 0);
-  }
-  const into = planMix(build('skyline'), build('canon-in-d'));
-  assert.ok(into.cut && !into.playOut);
-  const outOf = planMix(build('canon-in-d'), build('skyline'));
-  assert.ok(outOf.playOut);
-  assert.equal(outOf.bNext, 0);
 });
 
 test('kick and bass hand over on the swap bar, never two at once', () => {

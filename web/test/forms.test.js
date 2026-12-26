@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SONGS } from '../src/model/songs.js';
-import { CLASSICAL_SONGS } from '../src/model/songs-classical.js';
 import { FORMS, buildForm, chainBars, roleOf } from '../src/model/forms.js';
 import { euclid, euclidFill, randomize, reverse, shift, thin } from '../src/model/patterns.js';
 
@@ -14,7 +13,7 @@ test('part names map to roles', () => {
 });
 
 test('every form builds a playable chain for every song', () => {
-  for (const song of SONGS.filter((s) => !CLASSICAL_SONGS.includes(s))) { // those have the form their composer gave them
+  for (const song of SONGS) {
     const p = song.build();
     for (const form of FORMS) {
       const chain = buildForm(p, form.id);

@@ -624,7 +624,7 @@ defs.add(SynthDef(\gb_smp, { |out=18, rev=20, dly=22, key=24, amp=0.6, pan=0, re
 }));
 
 // ---------------------------------------------------------------- orchestra
-// Acoustic instruments for the CLASSICAL and REMAKES sets, synthesized like the rest. All
+// Acoustic instruments for the REMAKES set, synthesized like the rest. All
 // pitched; the note sets the pitch.
 
 // Strings: a bowed section. Six sawtooth players drift apart (ens), each starting a touch late

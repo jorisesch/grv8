@@ -6,7 +6,6 @@ import { addTrack, copyTrack, demoProject, removeTrack, toggleFill, validateProj
 import { KITS, PRESETS, restoreOriginalKit, applyKit, kitFromProject, roleOfTrack } from '../src/model/presets.js';
 import { voiceMessages } from '../src/seq/sequencer.js';
 import { SONGS, songFromSearch } from '../src/model/songs.js';
-import { CLASSICAL_SONGS } from '../src/model/songs-classical.js';
 
 const arg = (msg, key) => { const i = msg.indexOf(key, 5); return i < 0 ? undefined : msg[i + 1].v ?? msg[i + 1]; };
 
@@ -131,7 +130,6 @@ test('every built-in song keeps its own fill and adds two drum fills that no oth
   for (const song of SONGS) {
     const p = song.build();
     if (p.infinity) continue; // generated on the spot
-    if (CLASSICAL_SONGS.includes(song)) { assert.equal(p.fills.length, 0, song.name); continue; } // played straight
     assert.equal(p.fills.length, 3, song.name);
     assert.equal(p.fills[0], p.fillPart, song.name);
     for (const id of p.fills.slice(1)) {

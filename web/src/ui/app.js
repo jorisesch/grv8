@@ -1152,7 +1152,7 @@ export class App {
       },
       started: (plan) => {
         this.djBar = -1;
-        this.say(`MIXING INTO ${this.djNext.name}${plan.playOut ? ' (WHEN THIS PART ENDS)' : plan.cut ? ' (ECHO OUT, TEMPOS TOO FAR APART)' : ''}`, false, 4000);
+        this.say(`MIXING INTO ${this.djNext.name}${plan.cut ? ' (ECHO OUT, TEMPOS TOO FAR APART)' : ''}`, false, 4000);
         this.modes.render();
       },
       handover: (b) => {

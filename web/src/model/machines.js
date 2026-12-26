@@ -354,7 +354,7 @@ export const MACHINES = {
     ],
   },
   // The orchestra (gb_bow ... gb_timp in groovebox.scd): acoustic instruments, synthesized, for the
-  // CLASSICAL and REMAKES sets. They play notes like any synth; the timpani's note tunes the kettle.
+  // REMAKES set. They play notes like any synth; the timpani's note tunes the kettle.
   bow: {
     def: 'gb_bow', label: 'STRINGS', kind: 'synth', pitched: true, orchestra: true,
     params: [
