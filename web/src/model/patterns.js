@@ -87,9 +87,33 @@ export const ARP_WAYS = [['', 'OFF'], ['up', 'UP'], ['down', 'DOWN'], ['updown',
 /** Those that have a speed of their own; the others go as fast as RETRIG says. */
 export const ARP_FIGURES = Object.keys(FIGURES);
 
-/** What an ARP step plays in its step number `k` (0 is where it starts): the notes, spread evenly over that step. */
-export function arpNotes({ notes, arp, retrig }, k) {
-  const up = [...new Set(notes)].sort((a, b) => a - b);
+/**
+ * Turns ARP on for a step so that it can be heard: a step of length 1 has no time for a second note, so it is
+ * held until the next one (a bar at most), and where that is still short RETRIG goes to 2.
+ */
+export function startArp(steps, i, len, way) {
+  const step = steps[i];
+  if (!step.arp && (step.len ?? 1) === 1) {
+    let n = 1;
+    while (n < 16 && i + n < len && !steps[i + n]) n++;
+    step.len = n;
+    if (n < 4 && !step.retrig) step.retrig = 2;
+  }
+  step.arp = way;
+}
+
+/**
+ * What an ARP step plays in its step number `k` (0 is where it starts): the notes, spread evenly over that step.
+ * A single note stands for the chord on it, which `chordOf` gives.
+ */
+export function arpNotes({ notes, arp, retrig }, k, chordOf = (n) => [n]) {
+  let up = [...new Set(notes)].sort((a, b) => a - b);
+  if (up.length === 1) up = chordOf(up[0]);
+  if (FIGURES[arp]) {
+    // a figure climbs through the octaves by itself, so a note counts once
+    const once = (list) => list.filter((n, i) => list.findIndex((x) => (n - x) % 12 === 0) === i);
+    up = once(up).length > 1 ? once(up) : once(chordOf(up[0]));
+  }
   if (FIGURES[arp]) return FIGURES[arp](k % 16, up.length).map((n) => Math.min(127, up[n % up.length] + 12 * Math.floor(n / up.length)));
   const order = arp === 'down' ? up.reverse() : arp === 'updown' ? [...up, ...up.slice(1, -1).reverse()] : up;
   const n = Math.max(1, Math.min(8, Math.round(retrig ?? 1)));

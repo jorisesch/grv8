@@ -26,7 +26,7 @@ import { nextDjSong } from '../model/dj.js';
 import { infinityLabel } from '../model/songs-infinity.js';
 import { FORMS, addSlot, buildForm, chainBars, moveSlot } from '../model/forms.js';
 import { randomFill } from '../model/drum-moves.js';
-import { ARP_FIGURES, ARP_WAYS, euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
+import { ARP_FIGURES, ARP_WAYS, startArp, euclidFill, randomize, reverse, shift, thin } from '../model/patterns.js';
 import { dicePart, rollRole } from '../model/roll.js';
 import { diceAbout, diceSong } from '../model/song-dice.js';
 import { keyOf, pc, songKey } from '../model/key.js';
@@ -714,7 +714,7 @@ export class App {
             text = s && !own ? (n > 1 ? `×${n}` : 'OFF') : '--';
             stepUnit = 1 / spec.max;
           } else if (spec.key === 'arp') {
-            disabled = !s || !t.pitched || !(s.notes?.length > 1); // it goes through a chord
+            disabled = !s || !t.pitched;
             v = Math.max(0, ARP_WAYS.findIndex(([way]) => way === (s?.arp ?? '')));
             text = disabled ? '--' : ARP_WAYS[v][1];
             stepUnit = 1 / spec.max;
@@ -1757,11 +1757,34 @@ export class App {
         if (steps.length) this.seq.audition(ti, { ...steps[0], len: 2 });
       } else {
         const v = spec.key === 'len' ? Math.round(raw) : spec.key === 'retrig' ? RETRIGS[Math.round(raw)] : spec.key === 'arp' ? ARP_WAYS[Math.round(raw)][0] : raw;
+        if (spec.key === 'arp') { this.setArp(v, group); return; }
         this.store.edit('steps', () => {
           for (const s of this.selectedStepObjs()) { if (v === (spec.key === 'retrig' ? 1 : '')) delete s[spec.key]; else s[spec.key] = v; }
         }, group);
       }
     }
+  }
+
+  /** ARP on the selected steps. Turned back to OFF in the same go, a step is as long as it was. */
+  setArp(way, group) {
+    const part = this.editPart();
+    const steps = part.tracks[this.track];
+    const chosen = [...this.selSteps].filter((i) => steps[i]);
+    if (!chosen.length || chosen.every((i) => (steps[i].arp ?? '') === way)) return;
+    const was = this.arpFrom?.group === group && this.arpFrom.steps === steps ? this.arpFrom : (this.arpFrom = { group, steps, of: {} });
+    this.store.edit('steps', () => {
+      for (const i of chosen) {
+        const s = steps[i];
+        if (way) {
+          if (!s.arp) was.of[i] = { len: s.len, retrig: s.retrig };
+          startArp(steps, i, trackLen(part, this.track), way);
+        } else {
+          delete s.arp;
+          if (was.of[i]) { s.len = was.of[i].len; if (was.of[i].retrig) s.retrig = was.of[i].retrig; else delete s.retrig; }
+        }
+      }
+    }, group);
+    if (!this.seq.playing) this.seq.audition(this.track, steps[chosen[0]]);
   }
 
   /** The selected track's GEN settings with the root that AUTO stands for (see model/key.js). */

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sequencer } from '../src/seq/sequencer.js';
-import { ARP_FIGURES, ARP_WAYS, arpNotes } from '../src/model/patterns.js';
+import { ARP_FIGURES, ARP_WAYS, arpNotes, startArp } from '../src/model/patterns.js';
+import { chordOn } from '../src/model/key.js';
 import { makeTrack, validateProject } from '../src/model/project.js';
 import { buildTrance } from '../src/model/song-trance.js';
 import { seeded } from '../src/model/gen.js';
@@ -14,6 +15,7 @@ const locked = (msg, key) => { const at = msg.indexOf(key); return at < 0 ? null
 /** What a row of steps plays: [time in steps, note, cutoff]. */
 function played(steps, rng = null) {
   const seq = Object.create(Sequencer.prototype);
+  seq.store = { project: { key: { root: 5, scale: 0 }, tracks: [], parts: [] } }; // F minor
   const track = makeTrack('ARP', 'ssaw', {}, {});
   const row = Array.from({ length: Math.ceil(steps.length / 16) * 16 }, (_, i) => steps[i] ?? null);
   const part = { id: 1, length: row.length, tracks: [row] };
@@ -45,6 +47,29 @@ test('an ARP step plays its chord one note after another, and RETRIG says how fa
 test('without ARP a chord still sounds together, also with RETRIG', () => {
   assert.deepEqual(heard([chord(), null]).map(([t]) => t), [0, 0, 0]);
   assert.deepEqual(heard([chord({ retrig: 2 })]).map(([t]) => t), [0, 0, 0, 0.5, 0.5, 0.5]);
+});
+
+test('on a single note ARP goes through the chord of the key', () => {
+  assert.deepEqual(heard([chord({ notes: [65], len: 5, arp: 'up' })]).map(([, n]) => n), [65, 68, 72, 77, 65]);
+  assert.deepEqual(chordOn(68, 5), [68, 72, 75, 80]); // A flat major in F minor
+  assert.deepEqual(chordOn(67, 5), [67, 70, 75, 79]); // no diminished fifth on G
+  assert.equal(new Set(heard([chord({ notes: [65], len: 16, arp: 'ripple' })]).map(([, n]) => n)).size, 7);
+  // two notes stay those two; a figure needs more than a note and its octave
+  assert.deepEqual(heard([chord({ notes: [65, 77], len: 4, arp: 'up' })]).map(([, n]) => n), [65, 77, 65, 77]);
+  assert.ok(heard([chord({ notes: [65, 77], len: 16, arp: 'ripple' })]).every(([, n]) => [0, 5, 8].includes(n % 12)));
+});
+
+test('turning ARP on makes room for it', () => {
+  const row = [chord({ notes: [65, 77] }), null, null, chord(), chord({ len: 8 }), ...Array(11).fill(null)];
+  startArp(row, 0, 16, 'up');
+  assert.deepEqual([row[0].len, row[0].retrig], [3, 2]);
+  startArp(row, 3, 16, 'up');
+  assert.deepEqual([row[3].len, row[3].retrig], [1, 2]);
+  startArp(row, 4, 16, 'down');
+  assert.deepEqual([row[4].len, row[4].retrig], [8, undefined]);
+  const alone = [chord(), ...Array(63).fill(null)];
+  startArp(alone, 0, 64, 'up');
+  assert.deepEqual([alone[0].len, alone[0].retrig], [16, undefined]);
 });
 
 test('one chord with a figure is a whole bar, and another chord gives the same figure on its own notes', () => {

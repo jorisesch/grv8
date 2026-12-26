@@ -6,8 +6,9 @@ import { FX_PARAMS, MACHINES } from '../model/machines.js';
 import { applyLfos, lfoSlots } from '../model/lfo.js';
 import { arpNotes } from '../model/patterns.js';
 import { fillParts, stepAt, trackLen } from '../model/project.js';
-import { GenHomes, evolve, genOf, withKey } from '../model/gen.js';
+import { GenHomes, SCALES, evolve, genOf, withKey } from '../model/gen.js';
 import { mixBpm, planMix, shapeTrack } from '../model/dj.js';
+import { chordOn, keyOf, pc } from '../model/key.js';
 import { BUS, GROUP_VOICES, lfoBus } from '../engine/engine.js';
 import { f } from '../engine/osc.js';
 
@@ -32,7 +33,7 @@ export function arpAt(part, ti, i) {
   let j = at;
   while (j > 0 && !row[j]) j--;
   const step = row[j];
-  if (!step?.arp || !(step.notes?.length > 1) || j + (step.len ?? 1) <= at) return null;
+  if (!step?.arp || !step.notes?.length || j + (step.len ?? 1) <= at) return null;
   const end = j + (step.len ?? 1);
   return { step, k: at - j, next: end < len ? row[end] : null };
 }
@@ -407,7 +408,7 @@ export class Sequencer extends EventTarget {
       const shaped = shapeTrack(plan, 'b', ti, track, bar);
       if (!shaped) return;
       // B's LFOs are sampled per note: the engine's LFO slots belong to A until the handover
-      this.playStep(part, i, shaped, ti, mix.tied, dur, t, { pos: this.pos, seed: ti, buses: {} }, msgs, later);
+      this.playStep(part, i, shaped, ti, mix.tied, dur, t, { pos: this.pos, seed: ti, buses: {}, song: b }, msgs, later);
     });
     if (msgs.length) this.engine.bundle(t, msgs);
     for (const [at, m] of later) this.engine.bundle(at, m);
@@ -483,7 +484,7 @@ export class Sequencer extends EventTarget {
    * slide to those of the ARP step that follows, so a sweep over many bars needs one value per chord.
    */
   arpHits(track, { step, k, next }, dur, t, ctx, msgs, later) {
-    const notes = arpNotes(step, k);
+    const notes = arpNotes(step, k, (n) => this.keyChord(n, track, ctx.song));
     ctx.from = null;
     ctx.lenScale = 1 / notes.length;
     notes.forEach((note, i) => {
@@ -498,6 +499,16 @@ export class Sequencer extends EventTarget {
       else if (i) later.push([at, voiceMessages(track, hit, dur, ctx)]);
       else msgs.push(...voiceMessages(track, hit, dur, ctx));
     });
+  }
+
+  /** The chord of the song's key on a note, for ARP on a single note. The key is worked out again once a bar. */
+  keyChord(note, track, song = this.project) {
+    const bar = Math.floor(this.pos / 16);
+    if (this.key?.song !== song || this.key.bar !== bar || !this.playing) {
+      this.key = { song, bar, root: keyOf(song)?.minor ?? pc(note), scale: SCALES[song.key?.scale]?.[1] };
+    }
+    const up = Math.round(track.mix?.transpose ?? 0); // the key is that of what is heard
+    return chordOn(note + up, this.key.root, this.key.scale).map((n) => n - up);
   }
 
   scheduleStep(part, i, time) {
@@ -564,7 +575,18 @@ export class Sequencer extends EventTarget {
     const s = track.pitched && !step.notes ? { ...step, notes: [track.baseNote] } : step;
     const at = this.engine.now() + 0.03;
     const dur = stepDuration(this.project.bpm);
-    if (this.midiOut?.plays(track)) {
+    if (s.arp && s.notes?.length && MACHINES[track.machine].pitched) {
+      // an arpeggio: its first beat at most
+      if (this.midiOut?.plays(track)) this.midiOut.follow(this.project.tracks);
+      for (let k = 0; k < Math.min(4, s.len ?? 1); k++) {
+        const msgs = [];
+        const later = [];
+        this.arpHits(track, { step: s, k }, dur, at + k * dur, { pos: this.pos, seed: ti, buses: this.lfoBuses(track, ti) }, msgs, later);
+        if (msgs.length) this.engine.bundle(at + k * dur, msgs);
+        for (const [t, m] of later) this.engine.bundle(t, m);
+      }
+      this.midiOut?.flush(this.engine);
+    } else if (this.midiOut?.plays(track)) {
       this.midiOut.follow(this.project.tracks);
       this.midiOut.note(track, s, dur, at, { pos: this.pos, seed: ti });
       this.midiOut.flush(this.engine);

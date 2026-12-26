@@ -7,6 +7,7 @@
 import { trackLen } from './project.js';
 
 const MINOR = [0, 2, 3, 5, 7, 8, 10];
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const BASS = 0.3; // how much the lowest sounding note counts beside all notes together
 export const pc = (n) => ((n % 12) + 12) % 12;
 
@@ -56,4 +57,15 @@ export function songKey(project) {
   }
   // the major key with the same notes sits three semitones up (A minor and C major)
   return { minor: root, major: pc(root + 3) };
+}
+
+/**
+ * The chord on a note with only notes of the key: the note, a third, a fifth and the octave. `scale` is a list
+ * of semitones (gen.js); one with fewer or more than seven notes counts as the minor or major it fits. Where the
+ * key has no plain fifth on the note, the sixth takes its place.
+ */
+export function chordOn(note, root = 0, scale = MINOR) {
+  const seven = scale.length === 7 ? scale : scale.includes(4) && !scale.includes(3) ? MAJOR : MINOR;
+  const has = (n) => seven.includes(pc(note + n - root));
+  return [note, note + (has(3) ? 3 : 4), note + (has(7) || !has(8) ? 7 : 8), note + 12];
 }
