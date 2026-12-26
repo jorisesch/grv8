@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { REST, knobValues } from '../src/midi/knobs.js';
 import { MidiOut } from '../src/midi/out.js';
+import { MACHINES } from '../src/model/machines.js';
 import { Sequencer } from '../src/seq/sequencer.js';
 import { demoProject, makePart, makeTrack, validateProject } from '../src/model/project.js';
 
@@ -140,4 +142,70 @@ test('a project keeps a good channel and drops a bad one', () => {
   const q = validateProject(JSON.parse(JSON.stringify(p)));
   assert.deepEqual(q.tracks[0].midi, { ch: 16 });
   assert.equal(q.tracks[1].midi, undefined);
+});
+
+const ccs = (port, ch, num) => port.sent.filter((e) => e.data[0] === (0xb0 | (ch - 1)) && (num == null || e.data[1] === num));
+
+test('a step\'s own sound goes out just before its note, as the distance from the knob', () => {
+  const r = rig([track('ACID', 'acid', 3), track('KICK', 'kick')], 'acid: a1 a1 a1 a1  . . . .  . . . .  . . . .');
+  const steps = r.project.parts[0].tracks[0];
+  steps[1].locks = { cutoff: 1600, res: 0.3, release: 1 }; // the knob is at 400 and 0.8; acid has no release
+  steps[2].locks = { cutoff: 1600, fdecay: 0.09, fxLpf: 100 };
+  r.seq.play();
+  r.run(0.6);
+  const ms = (e) => Math.round(e.at - r.out.heardAt(1000)) - r.start;
+  const sent = ccs(r.port, 3).filter((e) => e.data[1] > 100);
+  assert.deepEqual(sent.map((e) => [ms(e), e.data[1], e.data[2]]), [
+    [120, 102, 88], [120, 103, 33], // two octaves up, resonance down by half
+    [240, 103, 64], [240, 105, 56], [240, 111, 0],
+    [360, 102, 64], [360, 105, 64], [360, 111, 127], // a step without: back to the knob
+  ]);
+  for (const c of sent) {
+    const note = r.port.sent.findIndex((e) => e.data[0] === 0x92 && e.at === c.at);
+    assert.ok(note > r.port.sent.indexOf(c));
+  }
+});
+
+test('stop puts the synth back at rest', () => {
+  const r = rig([track('BASS', 'bass', 2), track('KICK', 'kick')], 'bass: a1 . . .  . . . .  . . . .  . . . .');
+  r.project.parts[0].tracks[0][0].locks = { cutoff: 1200 };
+  r.seq.play();
+  r.run(0.5);
+  r.seq.stop();
+  assert.deepEqual(ccs(r.port, 2, 102).map((e) => e.data[2]), [76, 64]);
+});
+
+test('an LFO keeps turning its knob under a long note, but not under a note with its own value', () => {
+  const pad = { ...track('PAD', 'pad', 1), lfos: [{ dest: 'cutoff', wave: 2, rate: 16, depth: 1 }] };
+  const r = rig([pad, track('KICK', 'kick')], 'pad: a3 _ _ _  _ _ _ _  a3 _ _ _  _ _ _ _');
+  r.project.parts[0].tracks[0][8].locks = { cutoff: 3600 }; // an octave over the knob
+  r.seq.play();
+  r.run(1.9);
+  const ms = (e) => Math.round(e.at - r.out.heardAt(1000)) - r.start;
+  const cut = ccs(r.port, 1, 102);
+  const first = cut.filter((e) => ms(e) < 960);
+  assert.ok(first.length > 15);
+  for (let i = 1; i < first.length; i++) assert.ok(first[i].data[2] > first[i - 1].data[2]);
+  assert.deepEqual(cut.filter((e) => ms(e) >= 960).map((e) => [ms(e), e.data[2]]), [[960, 76]]);
+});
+
+test('FM depth goes where cutoff does, and tune is in semitones for drums and samples', () => {
+  const values = (machine, locks) => Object.fromEntries(knobValues(track('X', machine), locks, null, 0));
+  assert.equal(values('fm', { index: 7 })[102], 76); // from 3: 1 + depth doubles
+  assert.equal(values('pluck', { index: 7 })[102], 64); // a pluck has a cutoff
+  assert.equal(values('tom', { tune: 220 })[110], 76);
+  assert.equal(values('smp', { tune: -5 })[110], 59);
+  assert.equal(values('stab', { release: 0.01, attack: 1 })[108], 33);
+});
+
+test('every machine is at rest when nothing moves its knobs', () => {
+  for (const m of Object.keys(MACHINES)) assert.deepEqual(new Map(knobValues(track('X', m), {}, 0, 0)), REST);
+});
+
+test('tracks that share a channel send no sound knobs', () => {
+  const r = rig([track('KICK', 'kick', 10), track('HAT', 'hat', 10)], 'kick: x... x... x... x...\nhat: x.x. x.x. x.x. x.x.');
+  r.project.parts[0].tracks[1][0].locks = { decay: 0.5 };
+  r.seq.play();
+  r.run(0.5);
+  assert.equal(ccs(r.port, 10).length, 0);
 });
