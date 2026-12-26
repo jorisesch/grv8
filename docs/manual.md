@@ -27,6 +27,7 @@ The built-in sets are one table, `SETS` in [`web/src/model/songs.js`](../web/src
 * **UNDO** takes back changes, one at a time, and stops at the last SAVE, where it goes dim. Opening a song, or the set moving on, is not a change, so UNDO never brings back another song. A reload opens the song and the sets as they were saved (`grv8.unsaved.v1` holds the saved song while it has changes); only a new song that was never saved, or one from a file, stays as it was, with SAVE flashing. After saving one part of a song with more changes, one step takes back all the rest. In SET it takes back changes to the set first, then to the open song.
 * **SAVE in PART and TRACK** writes only that part and the sounds, and says so when more of the song changed (`savePartOf`, `moreToSave`).
 * **Adding**: the bar under each list, + ADD SONG, + ADD PART, + ADD TRACK. Your own songs are at the top of the song list.
+* **REMAKES** has five classical pieces as club tracks ([`songs-remakes.js`](../web/src/model/songs-remakes.js)): Pachelbel's Canon, Beethoven's Fifth, Für Elise, In the Hall of the Mountain King and Bach's C minor prelude.
 * **UMBRA** and **INFINITY** are sets of one song that write fresh episodes for ever, with gradual tempo changes and related keys. In a set with other songs they play one episode and move on.
 * After an hour of playback without user input, GRV8 asks “Are you still there?” Playback continues while the question is open. Yes resets the hour and No stops playback.
 
@@ -134,6 +135,11 @@ built-in sound back. It works where MIDI in works: Chrome on a computer, and the
 * **What is sent**: notes with velocity, CC 7 for LEVEL and CC 10 for PAN on the track's channel. Drum
   tracks send their General MIDI note (kick 36, snare 38, clap 39, hat 42, open hat 46). When several
   tracks share a channel, LEVEL scales the velocity instead. Tied ACID notes overlap, so a mono synth slides.
+* **Sound changes**: a step's own values and the LFOs go out just before the note, and an LFO keeps going while
+  a note sounds. They are made for the GRV8 SYN and say how far the sound is from the track's own knob, 64 being no
+  difference: CC 102 cutoff (FM DEPTH on FM), 103 resonance, 104 envelope, 105 envelope time, 106 decay, 107 attack,
+  108 release, 109 position, shape or vowel, 110 tune. CC 111 and 112 are LOWPASS and HIGHPASS on the FX page as
+  they stand. Tracks that share a channel don't send these.
 * **Clock**: while a song with a MIDI track plays, the output also gets start, clock (24 a beat) and stop.
 * **Timing**: notes are stamped with the moment GRV8's own sound is heard. A synth that answers late is
   pulled forward with a negative TIMING, in ms.
@@ -141,8 +147,8 @@ built-in sound back. It works where MIDI in works: Chrome on a computer, and the
 * **A synth app on the same Mac**: open Audio MIDI Setup, Window > Show MIDI Studio, double-click IAC
   Driver and tick "Device is online". It then shows up as an output, and the synth app listens to it.
 
-The SOUND and FX pages, reverb, delay and the four faders work on GRV8's own sound, so they do not reach
-the external synth. The code is in `web/src/midi/out.js`.
+Turning the SOUND knobs, DISTORT, CRUSH, reverb, delay and the four faders work on GRV8's own sound, so they do
+not reach the external synth. The code is in `web/src/midi/out.js` and `knobs.js`.
 
 ## Kits and presets
 
@@ -154,7 +160,7 @@ the external synth. The code is in `web/src/midi/out.js`.
 
 The machine list is in groups that fold (DRUMS, 808, SYNTHS, UMBRA, SAMPLES, FX) and opens at the group of the machine that is on.
 
-Machines: kick, clap, snare, hat, perc, tom, cymbal, sweep; the 808 drums BD8, SD8, CP8, HH8 (closed or open by its decay), CY8, CB8 (cowbell) and TM8 (toms and congas); bass, acid (303 style: tie two notes and the second slides, accents open the filter), FM bass, stab (saw chords), supersaw (a wide one of eighteen saws), wave (scans a row of waveforms like a wavetable), vox (a talkbox-like voice: VOWEL picks a vowel, TALK moves it during each note, and an LFO on VOWEL makes it speak), pad and pluck. SAMPLER plays 15 built-in samples: shouts (HEY, HA, HUH), an orchestra hit, a brass stab, a choir, metal, anvil, hammer, glass, steam, boom, a gated snare, radio chatter and a chain. SAMPLE picks the sample, notes set its speed (C4 = as recorded, so ORCH and BRASS play riffs), START moves the start point, REVERSE plays it backwards and CUT stops each hit at the end of its step for hard chopped stutters; give single steps their own SAMPLE to chop between samples. The samples are synthesized in [`synthdefs/samples.scd`](../synthdefs/samples.scd) (re-render with `synthdefs/build-samples.sh`), none are taken from records. Sources are in [`synthdefs/groovebox.scd`](../synthdefs/groovebox.scd); kits and presets in [`web/src/model/presets.js`](../web/src/model/presets.js).
+Machines: kick, clap, snare, hat, perc, tom, cymbal, sweep; the 808 drums BD8, SD8, CP8, HH8 (closed or open by its decay), CY8, CB8 (cowbell) and TM8 (toms and congas); bass, acid (303 style: tie two notes and the second slides, accents open the filter), FM bass, stab (saw chords), supersaw (a wide one of eighteen saws), wave (scans a row of waveforms like a wavetable), vox (a talkbox-like voice: VOWEL picks a vowel, TALK moves it during each note, and an LFO on VOWEL makes it speak), pad and pluck; the orchestra: STRINGS (a bowed section: BOW is bow pressure, TREMOLO a fast bowed shake), PIZZICATO (plucked strings, a harp with a long decay), HARPSI (harpsichord, OCTAVE is its second, higher string), PIANO, BRASS (horns to trumpets, SWELL makes each note grow) and TIMPANI (the note tunes the kettle). Kits leave the orchestra's instruments alone. SAMPLER plays 15 built-in samples: shouts (HEY, HA, HUH), an orchestra hit, a brass stab, a choir, metal, anvil, hammer, glass, steam, boom, a gated snare, radio chatter and a chain. SAMPLE picks the sample, notes set its speed (C4 = as recorded, so ORCH and BRASS play riffs), START moves the start point, REVERSE plays it backwards and CUT stops each hit at the end of its step for hard chopped stutters; give single steps their own SAMPLE to chop between samples. The samples are synthesized in [`synthdefs/samples.scd`](../synthdefs/samples.scd) (re-render with `synthdefs/build-samples.sh`), none are taken from records. `node scripts/render-song.mjs <song id> out.wav` (in `web/`, needs SuperCollider's scsynth) renders a built-in song to a file. Sources are in [`synthdefs/groovebox.scd`](../synthdefs/groovebox.scd); kits and presets in [`web/src/model/presets.js`](../web/src/model/presets.js).
 
 ## Steps as text
 
